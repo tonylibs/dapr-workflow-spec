@@ -53,7 +53,7 @@ controller:
   replicaCount: 1
   image:
     repository: ghcr.io/tonylibs/dws-controller
-    tag: "1.0.0"
+    tag: "2.0.0"
     pullPolicy: IfNotPresent
   service:
     port: 80
@@ -102,7 +102,7 @@ controller:
         tag: "0.2.0"
     orchestrator:
       repository: ghcr.io/tonylibs/dws-orchestrator
-      tag: "0.1.0"
+      tag: "0.3.0"
 
 # dws-schedule-time: fires the time triggers of the DSL `schedule` block (`every`, `cron`,
 # `after`) for v1 workflows (scheduling Phase 6a, docs/adr/0013-time-triggers-in-dws-schedule-time.md).
@@ -119,7 +119,7 @@ scheduleTime:
   replicaCount: 1
   image:
     repository: ghcr.io/tonylibs/dws-schedule-time
-    tag: "0.1.0"
+    tag: "0.2.0"
     pullPolicy: IfNotPresent
   # How often the current instance of an `after` workflow is polled for a terminal status
   # (ISO-8601 duration, at least 1 s). Rendered as DWS_SCHEDULE_TIME_AFTER_POLL_INTERVAL.
@@ -336,7 +336,7 @@ admin:
   replicaCount: 1
   image:
     repository: ghcr.io/tonylibs/dws-admin
-    tag: "0.2.1"
+    tag: "0.4.0"
     pullPolicy: IfNotPresent
   service:
     port: 3000
