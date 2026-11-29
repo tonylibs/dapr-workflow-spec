@@ -2,7 +2,7 @@
 # kubectl, Helm, Docker CLI, git/gh/jq, uv, Omnigent, Claude Code, Codex, GitHub Copilot CLI, Antigravity CLI (agy, pinned by tarball SHA512),
 # OpenSpec, OpenWiki, Superpowers, and ClawTeam. Every toolchain below is
 # copied from the exact base image the corresponding component already builds with, so
-# `docker build agent-sandbox/` matches what CI ships:
+# `docker build sandbox/agent-sandbox/` matches what CI ships:
 #   - JDK:  dws-orchestrator/Dockerfile      -> eclipse-temurin:25-jdk
 #   - Go:   dws-call-http/Dockerfile, dws-run/Dockerfile.* -> golang:1.26 (go.mod: go 1.26)
 #   - Node: dws-call-openapi/Dockerfile      -> node:24-slim

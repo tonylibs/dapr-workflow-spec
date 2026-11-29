@@ -5,7 +5,7 @@ description: Create, connect to, operate, inspect, and clean up Docker-backed Op
 
 # OpenSandbox Docker Sandbox
 
-Use the project MCP server configured in `.codex/config.toml`. Its lifecycle service uses `localhost:8080` and `agent-sandbox/opensandbox/docker.toml`. Keep the sandbox ID returned by `sandbox_create` or `sandbox_connect`; every later MCP operation needs it.
+Use the project MCP server configured in `.codex/config.toml`. Its lifecycle service uses `localhost:8080` and `sandbox/agent-sandbox/opensandbox/docker.toml`. Keep the sandbox ID returned by `sandbox_create` or `sandbox_connect`; every later MCP operation needs it.
 
 ## Start and validate the lifecycle service
 
@@ -13,13 +13,13 @@ Docker Desktop or Docker Engine must be running. Start the lifecycle service bef
 
 ```powershell
 $env:OPENSANDBOX_INSECURE_SERVER = "YES"
-./agent-sandbox/start-opensandbox.ps1
+./sandbox/agent-sandbox/start-opensandbox.ps1
 ```
 
 On Windows, use the checked-in launcher: it materializes the host kubeconfig path into a
 temporary config because OpenSandbox TOML does not expand environment variables. It mounts
 only `~/.kube/config` read-only into each sandbox. Starting the server directly with
-`agent-sandbox/opensandbox/docker.toml` leaves its host-path placeholder unresolved.
+`sandbox/agent-sandbox/opensandbox/docker.toml` leaves its host-path placeholder unresolved.
 
 Insecure mode is acceptable only for this profile while it remains bound to `127.0.0.1`. For a durable or exposed service, configure `OPENSANDBOX_SERVER_API_KEY` instead and make the same key available to the MCP process through `OPEN_SANDBOX_API_KEY`; set it before starting Codex so the MCP process inherits it. Never print either key.
 
@@ -39,7 +39,7 @@ Use `sandbox_renew` before expiration if work is still active. Pass resource val
 
 ## Create and operate a sandbox
 
-1. Choose an image available to the Docker runtime. For the DWS Agent Sandbox, use a published image built from `agent-sandbox/Dockerfile`, normally `ghcr.io/tonylibs/dws-agent-sandbox:latest` unless the user requests a pinned tag.
+1. Choose an image available to the Docker runtime. For the DWS Agent Sandbox, use a published image built from `sandbox/agent-sandbox/Dockerfile`, normally `ghcr.io/tonylibs/dws-agent-sandbox:latest` unless the user requests a pinned tag.
 2. Call `sandbox_create` with the chosen image, timeout, and appropriate resource settings.
 3. For a normal HTTP workload, use the default readiness check, then call `sandbox_connect` and run commands with `command_run`.
 4. Verify the resulting state with `sandbox_get_info` before reporting success.

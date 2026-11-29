@@ -35,7 +35,7 @@ Docker profile:
 
 ```powershell
 $env:OPENSANDBOX_SERVER_API_KEY = "replace-with-a-local-secret"
-./agent-sandbox/start-opensandbox.ps1
+./sandbox/agent-sandbox/start-opensandbox.ps1
 ```
 
 The launcher resolves the host's `~/.kube/config`, generates a temporary server
@@ -79,7 +79,7 @@ The image includes the Docker CLI and buildx plugin (client only, no daemon). To
 drive the host's Docker Desktop (`docker pull`, `run`, `build`, ...), start the server with:
 
 ```powershell
-./agent-sandbox/start-opensandbox.ps1 -MountDockerSocket
+./sandbox/agent-sandbox/start-opensandbox.ps1 -MountDockerSocket
 ```
 
 Every sandbox that server creates then gets `/var/run/docker.sock` bind mounted, the CLI's
@@ -95,7 +95,7 @@ without the switch to turn it off; existing sandboxes keep the mount until they 
 To create a fully configured local SSH sandbox with a fresh localhost SSH port for Orca, run:
 
 ```powershell
-py -3 .\agent-sandbox\new_ssh_sandbox.py
+py -3 .\sandbox\agent-sandbox\new_ssh_sandbox.py
 ```
 
 The helper creates a sandbox through the OpenSandbox Python SDK, provisions `~/.ssh/dws_sandbox.pub`, creates a
@@ -104,15 +104,18 @@ Use `root` as the SSH username and `/workspace` as Orca's remote project directo
 repository is cloned directly into `/workspace`, not `/home/workspace/dapr-workflow-spec`.
 If a restored terminal reports `chdir(2) failed`, check that its saved remote project path
 exists in the current sandbox and reopen the project from `/workspace`.
-Edit `agent-sandbox/ssh-sandbox.json` to change the image,
+Edit `sandbox/agent-sandbox/ssh-sandbox.json` to change the image,
 resource limits, lifetime, or set a fixed local SSH port. Leaving `ssh_port` null avoids
 Orca host-key cache conflicts between freshly provisioned sandboxes. The default profile uses
 manual cleanup (`null` timeout), so remember to kill the sandbox when finished.
+Killing a sandbox through OpenSandbox leaves its `dws-ssh-forward-<id>` bridge container behind;
+each helper run removes bridges whose sandbox is gone or stopped, or remove one directly with
+`docker rm -f dws-ssh-forward-<id>`.
 By default, the helper reuses the local image. Pass `--pull-image` to refresh the configured
 image before creating a sandbox:
 
 ```powershell
-py -3 .\agent-sandbox\new_ssh_sandbox.py --pull-image
+py -3 .\sandbox\agent-sandbox\new_ssh_sandbox.py --pull-image
 ```
 
 SSH does not inherit the image's Docker `ENV` values. The image sets Java, Go, pnpm, and uv
@@ -120,7 +123,7 @@ paths for direct SSH commands and restores them in Bash shells. After changing t
 rebuild or pull the updated image and create a new sandbox; existing containers keep their
 original SSH configuration.
 
-Its settings are in `agent-sandbox/ssh-sandbox.json`. It uses the OpenSandbox Python SDK for
+Its settings are in `sandbox/agent-sandbox/ssh-sandbox.json`. It uses the OpenSandbox Python SDK for
 lifecycle and sandbox file operations, and Docker only for the localhost-only SSH bridge and for
 copying Codex auth and forwarding agent tokens (below).
 
@@ -158,7 +161,7 @@ scope is for Copilot Requests, not repository access.
 
 ```powershell
 $env:CLAUDE_CODE_OAUTH_TOKEN = "..."   # plus any of the others
-py -3 .\agent-sandbox\new_ssh_sandbox.py
+py -3 .\sandbox\agent-sandbox\new_ssh_sandbox.py
 ```
 
 The tokens are streamed over `docker exec -i` stdin into `agent-auth-setup`, so they never appear

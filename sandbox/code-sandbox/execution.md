@@ -1,23 +1,23 @@
 # DWS OpenSandbox execution
 
-The trusted host helpers require Python 3.11+, Git, the Docker CLI, a dedicated Linux Docker daemon, the installed OpenSandbox server and MCP executable, and the `osb` CLI. The bootstrap uses the installed server on PATH or the locally cached `opensandbox-server==0.2.3` package through offline `uvx`. The execution profile contains no host bind mounts, Docker socket, Kubernetes credentials, or SSH bootstrap.
+The trusted host helpers require Python 3.11+, Git, Docker Desktop (Docker CLI context `desktop-linux`), the installed OpenSandbox server and MCP executable, and the `osb` CLI. The bootstrap uses the installed server on PATH or the locally cached `opensandbox-server==1.2.1` package through offline `uvx`. The execution profile contains no host bind mounts, Docker socket, Kubernetes credentials, or SSH bootstrap.
 
-Set `DWS_CODE_EXEC_DOCKER_HOST` in the agent host environment to the dedicated daemon's loopback TCP endpoint. The daemon must also publish sandbox ports so the MCP client and the CLI can reach them at `127.0.0.1`. A separate Linux engine in a local VM with host loopback forwarding for the daemon endpoint and sandbox ports is one way to meet these requirements. OpenSandbox's Docker runtime discovers sandboxes across the engine, so the daemon must be independent of the one used for interactive sandboxes. Use Docker's standard `DOCKER_TLS_VERIFY` and `DOCKER_CERT_PATH` variables if the dedicated endpoint uses TLS.
+Sandboxes run as containers on the running Docker Desktop, the same daemon the [agent-sandbox](../agent-sandbox) server uses. The bootstrap always targets the `desktop-linux` context and ignores `DOCKER_HOST`/`DOCKER_CONTEXT` from the calling shell. The profile publishes sandbox ports on `127.0.0.1` only (`publish_host`), where the MCP client and the CLI reach them.
 
 ```powershell
-# Example endpoint. Use the port configured for your dedicated daemon.
-$env:DWS_CODE_EXEC_DOCKER_HOST = 'tcp://127.0.0.1:2376'
-py -3 code-sandbox/ensure-server.py
+py -3 sandbox/code-sandbox/ensure-server.py
 ```
 
-The listener uses `127.0.0.1:8090` and local loopback mode. Pass startup or configuration errors back to the user. When another service occupies port 8090, preserve it and report the conflict. The bootstrap writes startup diagnostics to the ignored `code-sandbox/.local` directory.
+The listener uses `127.0.0.1:8090` and local loopback mode, separate from the agent-sandbox server on `127.0.0.1:8080`. Pass startup or configuration errors back to the user. When another service occupies port 8090, preserve it and report the conflict. The bootstrap writes startup diagnostics to the ignored `sandbox/code-sandbox/.local` directory.
+
+OpenSandbox does not scope its Docker runtime to one server: it manages every container labelled `opensandbox.io/id` on the daemon. With both servers on Docker Desktop, `sandbox_list` also shows agent sandboxes, and `command_run`/`sandbox_kill` would act on them, including any that mount the host kubeconfig or Docker socket. Only operate on sandboxes this task created, identified by `metadata.purpose` `dws-code-execution` and the task ID. The server also refuses to start when it cannot restore the expiry of an existing sandbox container; report the daemon error from `server.err.log`.
 
 ## Create and prepare a sandbox
 
 Read [profiles.json](profiles.json). Use the component's profile, or select a suitable build image from the component's own manifests and CI for unmapped components. Choose an image with a shell, `tar`, `gzip`, and `sha256sum`. To prepare the local controller runtime image, run this trusted infrastructure command from the repository root. The Docker build context is limited to the code sandbox configuration directory.
 
 ```powershell
-docker --host $env:DWS_CODE_EXEC_DOCKER_HOST build --target java-node -t dws-code-exec-java-node:jdk25-node24 code-sandbox
+docker --context desktop-linux build --target java-node -t dws-code-exec-java-node:jdk25-node24 sandbox/code-sandbox
 ```
 
 For example, use `opensandbox_exec.sandbox_create`:
@@ -40,7 +40,7 @@ Use the returned `sandbox_id` for all subsequent operations. If the MCP session 
 Review the source scope first. Pass `--scope` once per component or shared path and `--include-untracked` once per required new file identified in `git status`. Tracked files come from the worktree, so unstaged edits and deletions are reflected. The helper excludes common credential paths and build outputs. Keep any other credentials out of the selected paths. Use narrow scopes to avoid unrelated worktree content.
 
 ```powershell
-py -3 code-sandbox/upload-worktree.py --sandbox-id <sandbox-id> --scope dws-controller
+py -3 sandbox/code-sandbox/upload-worktree.py --sandbox-id <sandbox-id> --scope dws-controller
 ```
 
 The helper prints the remote archive path and SHA-256. With `opensandbox_exec.command_run`, set `working_directory` to `/` and use the following preparation command after substituting the returned hash and path. The placeholders are the helper's hex digest and its fixed remote archive path.

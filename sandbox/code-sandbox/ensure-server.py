@@ -1,11 +1,10 @@
-"""Start or reuse the dedicated OpenSandbox lifecycle server."""
+"""Start or reuse the code execution OpenSandbox lifecycle server on Docker Desktop."""
 
 from contextlib import contextmanager
 import errno
 import json
 import os
 from pathlib import Path
-import re
 import shutil
 import socket
 import subprocess
@@ -19,6 +18,8 @@ HOST = "127.0.0.1"
 PORT = 8090
 STATE = ROOT / ".local"
 ENDPOINT = f"http://{HOST}:{PORT}/v1/sandboxes?pageSize=1"
+DESKTOP_CONTEXT = "desktop-linux"
+SERVER_VERSION = "1.2.1"
 
 
 @contextmanager
@@ -116,26 +117,32 @@ def wait_until_ready(pid: int, started: int | str) -> None:
     raise RuntimeError(f"OpenSandbox launcher exited. See {STATE / 'server.err.log'}.")
 
 
-def engine_id(*docker_options: str) -> str:
+def docker(*args: str) -> subprocess.CompletedProcess[str]:
+    """Run the Docker CLI against Docker Desktop, ignoring endpoint overrides in the caller's shell."""
     env = os.environ.copy()
-    env.pop("DOCKER_CONTEXT", None)
-    result = subprocess.run(
-        ["docker", *docker_options, "info", "--format", "{{.ID}}"],
+    for name in ("DOCKER_CONTEXT", "DOCKER_HOST", "DOCKER_TLS_VERIFY", "DOCKER_CERT_PATH"):
+        env.pop(name, None)
+    return subprocess.run(
+        ["docker", "--context", DESKTOP_CONTEXT, *args],
         capture_output=True,
         text=True,
         check=False,
         timeout=15,
         env=env,
     )
-    return result.stdout.strip() if result.returncode == 0 else ""
 
 
-def ensure_server(docker_host: str) -> None:
-    if not docker_host:
-        raise RuntimeError("Set DWS_CODE_EXEC_DOCKER_HOST to a dedicated Docker daemon for code execution.")
-    if not re.fullmatch(r"tcp://(?:127\.0\.0\.1|localhost):[0-9]+", docker_host, flags=re.IGNORECASE):
-        raise RuntimeError("Use a loopback TCP endpoint for the dedicated Docker daemon.")
+def desktop_endpoint() -> str:
+    endpoint = docker("context", "inspect", DESKTOP_CONTEXT, "--format", "{{.Endpoints.docker.Host}}")
+    if endpoint.returncode != 0 or not endpoint.stdout.strip():
+        raise RuntimeError(f"Docker context {DESKTOP_CONTEXT} not found. Install and start Docker Desktop.")
+    if docker("info", "--format", "{{.ID}}").returncode != 0:
+        raise RuntimeError("Docker Desktop is not running.")
+    return endpoint.stdout.strip()
 
+
+def ensure_server() -> None:
+    docker_host = desktop_endpoint()
     STATE.mkdir(exist_ok=True)
     marker = STATE / "server.json"
     with startup_lock():
@@ -144,33 +151,32 @@ def ensure_server(docker_host: str) -> None:
             pid = previous["pid"]
             started = process_start(pid)
             if started is not None and started == previous["started"]:
-                if previous["dockerHost"] != docker_host:
+                if previous.get("dockerHost") != docker_host:
                     raise RuntimeError("The code execution server is already running with a different Docker endpoint.")
+                if previous.get("version") not in (SERVER_VERSION, "path"):
+                    raise RuntimeError(
+                        f"The code execution server (PID {pid}) runs OpenSandbox {previous.get('version', '0.2.3')}, "
+                        f"not {SERVER_VERSION}. Stop it and rerun this script."
+                    )
                 wait_until_ready(pid, started)
                 return
 
         if listener_exists():
             raise RuntimeError(f"Port {PORT} is occupied by a listener this execution profile cannot verify.")
 
-        dedicated = engine_id("--host", docker_host)
-        if not dedicated:
-            raise RuntimeError("The dedicated Docker daemon is unavailable.")
-        if dedicated in {engine_id("--context", "desktop-linux"), engine_id("--context", "default")}:
-            raise RuntimeError("The execution Docker endpoint reaches the shared Docker daemon. Use an independent daemon.")
-
         server = shutil.which("opensandbox-server")
         if server:
-            command = [server]
+            command, version = [server], "path"
         else:
             uvx = shutil.which("uvx")
             if not uvx:
                 raise RuntimeError("Install opensandbox-server or provide the cached server package through uvx.")
-            command = [uvx, "--offline", "opensandbox-server==0.2.3"]
+            command, version = [uvx, "--offline", f"opensandbox-server=={SERVER_VERSION}"], SERVER_VERSION
         command.extend(["--config", str(ROOT / "opensandbox.toml")])
 
         env = os.environ.copy()
-        env.pop("DOCKER_CONTEXT", None)
-        env.pop("OPENSANDBOX_SERVER_API_KEY", None)
+        for name in ("DOCKER_CONTEXT", "DOCKER_TLS_VERIFY", "DOCKER_CERT_PATH", "OPENSANDBOX_SERVER_API_KEY"):
+            env.pop(name, None)
         env.update(DOCKER_HOST=docker_host, OPENSANDBOX_INSECURE_SERVER="YES")
         detach = (
             {"creationflags": subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP}
@@ -186,7 +192,7 @@ def ensure_server(docker_host: str) -> None:
         if started is None:
             raise RuntimeError(f"OpenSandbox launcher exited. See {STATE / 'server.err.log'}.")
         pending = marker.with_suffix(".tmp")
-        record = {"pid": process.pid, "started": started, "dockerHost": docker_host}
+        record = {"pid": process.pid, "started": started, "dockerHost": docker_host, "version": version}
         pending.write_text(json.dumps(record), encoding="utf-8")
         pending.replace(marker)
         wait_until_ready(process.pid, started)
@@ -194,6 +200,6 @@ def ensure_server(docker_host: str) -> None:
 
 if __name__ == "__main__":
     try:
-        ensure_server(os.environ.get("DWS_CODE_EXEC_DOCKER_HOST", ""))
+        ensure_server()
     except (OSError, RuntimeError, ValueError, KeyError, subprocess.SubprocessError) as error:
         sys.exit(str(error))

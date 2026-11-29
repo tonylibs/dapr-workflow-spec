@@ -1,0 +1,8 @@
+dapr:
+  enabled: false
+
+console:
+  enabled: true
+
+imagePullSecrets:
+  - name: ghcr-pull

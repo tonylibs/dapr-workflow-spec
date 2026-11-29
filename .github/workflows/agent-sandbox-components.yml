@@ -27,7 +27,7 @@ jobs:
       - name: Build sandbox image
         uses: docker/build-push-action@v6
         with:
-          context: agent-sandbox
+          context: sandbox/agent-sandbox
           tags: ${{ env.VALIDATE_TAG }}
           load: true
           cache-from: type=gha,scope=agent-sandbox
