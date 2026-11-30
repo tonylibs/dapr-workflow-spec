@@ -416,12 +416,12 @@ Follow-ups, deliberately not in this phase:
 | **2j** ✅ | `dws-jq` itself and the `conformance/expressions/` corpus (merged 2026-11-26, `dws-jq` 0.1.0) | 2.0c |
 | **2.0d** | Convergence design (O-1 to O-6 decided; follow-ups: `min-scale` rule given EX-3's scale-to-zero finding, which expressions may use `$secrets`) | 2.0c ✅; EX-3 measurements from 2j ✅ |
 | **2m.1** ✅ | Controller: find every expression, rewrite template fields into one expression, scan secret names (`controller-jq-expression-sites`, ADR 0015; not wired into `compile()` yet) | 2j ✅ |
-| **2m.2** | Controller: deploy one `dws-jq` per expression (access policy, secret scopes, `min-scale`, deploy fails on a bad expression) | 2m.1 |
-| **2k.1** | `dws-step`: `dws-jq` client, `set`/`switch`/`emit`/`raise` | 2j, 2m.1 |
+| **2m.2** | Controller: deploy one `dws-jq` per expression (access policy, secret scopes, `min-scale`, deploy fails on a bad expression). A `$secrets` name not declared in `use.secrets` is a compile error naming owner and site (2m.1 design, resolved question 4) | 2m.1 |
+| **2k.1** | `dws-step`: `dws-jq` client, `set`/`switch`/`emit`/`raise`. Acceptance item: Step sites declare `$context` once `dws-step` sends it, and the 2m.1 goldens are updated (2m.1 design, resolved question 3) | 2j, 2m.1 |
 | **2k.2** | `dws-step`: data-flow handlers (companion nodes included) | 2k.1, 2h |
 | **2k.3** | `dws-step`: `call`/`run` arguments sent to images as values | 2k.1, 2d |
 | **2k.4** | `dws-step`: jackson-jq removed, 2i retired | 2k.1–2k.3 |
-| **5.3a** | v1 compiler deploys `dws-jq` through 2m | 2m.2 |
+| **5.3a** | v1 compiler deploys `dws-jq` through 2m. Turning the finder's errors on for v1 is a deliberate tightening: the handoff lists the definitions v1 accepts today that stop compiling (2m.1 design, resolved question 2) | 2m.2 |
 | **5.3b** | v1 control-flow tasks (`set`, `switch`, `for`, `while`, catch, `raise`) | 5.3a |
 | **5.3c** | v1 data flow and call arguments | 5.3b |
 | **5.3d** | v1: jackson-jq removed, 5.2 retired | 5.3b, 5.3c |

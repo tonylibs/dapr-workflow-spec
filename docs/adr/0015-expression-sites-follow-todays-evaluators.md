@@ -1,6 +1,8 @@
 # ADR 0015: Expression Sites Follow the Rule of Each Field's Current Evaluator
 
-- **Status:** Proposed (2026-11-27), with OpenSpec change `controller-jq-expression-sites` (roadmap row 2m.1)
+- **Status:** Accepted (2026-11-30), with OpenSpec change `controller-jq-expression-sites` (roadmap
+  row 2m.1). Proposed 2026-11-27; its open questions were resolved 2026-11-30 (see that change's
+  `design.md`, "Resolved Questions")
 - **Date:** 2026-11-27
 - **Supersedes:** none. It refines [ADR 0014](0014-dws-jq-expression-function.md) Decision 7 and
   Decision 9 O-2, which stay in force.

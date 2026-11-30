@@ -1,6 +1,9 @@
 # ADR 0014: Flow and Trigger Expressions Run in a Per-Expression `dws-jq` Function
 
 - **Status:** Accepted (2026-11-24). Decision 9 amended the same day (2.0d answers O-1 to O-6)
+- **Refined by:** [ADR 0015](0015-expression-sites-follow-todays-evaluators.md) (2026-11-30): the
+  per-field detection rules behind Decision 7 and Decision 9 O-2 (for example, `set` evaluates
+  top-level strings only), site identity and variable scoping
 - **Date:** 2026-11-24
 - **Context:** [`docs/roadmaps/workflow-runtime-architecture-roadmap.md`](../roadmaps/workflow-runtime-architecture-roadmap.md)
   row 2.0c, the "Open" item of [ADR 0012](0012-data-flow-in-v2-node-handlers.md) (Flow expression

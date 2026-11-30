@@ -246,16 +246,33 @@ unit tests.
 None. The change only adds a library step and tests. Rollback is a revert. 2m.2 wires the finder into
 the deploy path.
 
-## Open Questions
+## Resolved Questions (2026-11-30)
 
-1. **`set` scope (handoff versus v1)**: the handoff says "in `set` every string is an expression".
-   v1 evaluates top-level strings only, so this design follows v1. Confirm, or decide that 2k / 5.3
-   should start evaluating nested strings (a behavior change).
-2. **Wiring (D1)**: confirm that turning the errors on belongs to 2m.2 / 5.3a / 6b, not to 2m.1.
-3. **Step sites and `$context`**: v1 binds it only in data flow and catch. OWS allows it everywhere.
-   2k.1 decides whether `set` and friends declare it.
-4. **`$secrets` names not in `use.secrets`**: not checked here. 2m.2 needs them declared to grant
-   scopes. Decide whether that is a 2m.2 compile error.
-5. **ADR 0014 corrections**: the repository has added dated notes to ADR 0014 before ("2j notes").
-   This workflow's rule is that ADRs are immutable, so the corrections are recorded in a new ADR 0015.
-   If you prefer a "2m.1 notes" section in ADR 0014, ADR 0015 can be dropped.
+1. **`set` scope (handoff versus v1)**: follow v1, top-level strings only. The handoff's "in `set`
+   every string is an expression" was copied from ADR 0014 O-2, which never matched
+   `EvaluateSetActivity`. 2k and 5.3 must not change results, so a nested `${ }` inside `set` stays a
+   literal. Evaluating nested strings too would be a deliberate behavior change with its own roadmap
+   row, not part of 2k or 5.3.
+2. **Wiring (D1)**: confirmed. 2m.1 only adds the finder; the errors turn on in 2m.2 / 5.3a / 6b.
+   When 5.3a turns them on for v1, some definitions v1 accepts today stop compiling. 5.3a's handoff
+   must call that out as a deliberate tightening and list the cases:
+   - a computed `$secrets` access (`$secrets[.k]`, `$secrets | keys`, `. as $secrets`), which works
+     on jackson-jq today;
+   - a `$secrets` name not declared in `use.secrets` (the 2m.2 rule in item 4);
+   - a loop or catch variable name `dws-jq` refuses (`each: my-item`, `as: secrets`);
+   - a blank data-flow string, an empty `${}` part, or a `catch.retry` / `raise.error` name missing
+     from `use`, all of which v1 already fails on, but at run time;
+   - two expression sites, or a site and an existing app ID, that sanitize to the same app ID.
+3. **Step sites and `$context`**: deferred to 2k.1, no change here. Leaning yes: OWS makes
+   `$context` available everywhere, and declaring it is a strict superset (v1 fails any expression
+   that uses it today). It only makes sense once `dws-step` can send the context, so it is a 2k.1
+   acceptance item, and the goldens change then.
+4. **`$secrets` names not in `use.secrets`**: a compile error in 2m.2, naming owner and site. v1
+   loads only declared names (`WorkflowRuntimeBootstrap.secretScope`), so an undeclared
+   `$secrets.foo` silently evaluates to `null`. Under O-5 it is worse: the site's secret scope would
+   not grant the name, `dws-jq` would exit at startup, and the deploy would surface as a Knative
+   revision that never becomes ready.
+5. **ADR 0014 corrections**: keep ADR 0015. Its four decisions (per-field rules, site identity,
+   variable scoping, finder separate from `compile()`) are durable and 2m.2, 2k, 5.3 and 6b depend on
+   them. It is Accepted with this change, and ADR 0014's header links to it ("Refined by ADR 0015"),
+   like its existing "2j notes".
