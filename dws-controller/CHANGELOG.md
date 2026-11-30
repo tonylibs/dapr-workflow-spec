@@ -1,5 +1,31 @@
 # Changelog
 
+## [2.1.0](https://github.com/tonylibs/dapr-workflow-spec/compare/dws-controller-v2.0.0...dws-controller-v2.1.0) (2026-11-30)
+
+
+### Features
+
+* **controller:** add ExpressionSite model and ClaimedAppIds ([2eb8a3a](https://github.com/tonylibs/dapr-workflow-spec/commit/2eb8a3ac504aabee5d136436c37d0f942a344b91))
+* **controller:** implement ExpressionSiteFinder and golden tests ([7503587](https://github.com/tonylibs/dapr-workflow-spec/commit/750358713d763569646ca3a69b1ac0509571b501))
+* **controller:** implement jq field rules, lexer, and template rewriter ([688ffc5](https://github.com/tonylibs/dapr-workflow-spec/commit/688ffc5966836549a986f202b94a30f97e93d039))
+* **controller:** implement jq secret scanner and variable collector ([eccfcea](https://github.com/tonylibs/dapr-workflow-spec/commit/eccfcea8cf0f262feb7d767da17323d43a3c81f3))
+* **controller:** jq expression-site finder (2m.1) ([22dfaee](https://github.com/tonylibs/dapr-workflow-spec/commit/22dfaee75851df1d68acae63902113408ed6594d))
+
+
+### Bug Fixes
+
+* **controller:** accept every static $secrets spelling dws-jq accepts ([691a2b2](https://github.com/tonylibs/dapr-workflow-spec/commit/691a2b2ddb6c7845d92d3573c2d82e9b306642c6))
+* **controller:** give each nested until strategy its own jq site owner ([6c53c03](https://github.com/tonylibs/dapr-workflow-spec/commit/6c53c03a3861de6cb8ec7d695a4f97483cbcd452))
+* **controller:** reject a catch.retry / raise.error name missing from use ([5740f4b](https://github.com/tonylibs/dapr-workflow-spec/commit/5740f4be93d386eb7dd6b0c73e44577d21bd1139))
+* **controller:** report a refused jq loop variable once, not per site ([1a15979](https://github.com/tonylibs/dapr-workflow-spec/commit/1a15979578f21288cd0506822c16dc0f0b306f4e))
+* **controller:** treat a blank data-flow string as an empty jq expression ([46327de](https://github.com/tonylibs/dapr-workflow-spec/commit/46327de3afebeac94051899859fc3ba4a2cde036))
+* **controller:** word the jq site app-ID error for sites, not nodes ([63cb662](https://github.com/tonylibs/dapr-workflow-spec/commit/63cb6623357e6db400b3cf2870bf2e62e44434c0))
+
+
+### Documentation
+
+* **controller:** document compile.jq and record 2m.1 roadmap status ([59073e7](https://github.com/tonylibs/dapr-workflow-spec/commit/59073e7751689f3dcf5c3fabd75a5e4d06d59a66))
+
 ## [2.0.0](https://github.com/tonylibs/dapr-workflow-spec/compare/dws-controller-v1.5.0...dws-controller-v2.0.0) (2026-11-28)
 
 
