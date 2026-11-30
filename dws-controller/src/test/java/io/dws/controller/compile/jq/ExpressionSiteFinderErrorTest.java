@@ -376,6 +376,75 @@ class ExpressionSiteFinderErrorTest {
   }
 
   @Test
+  void givenRetryReferenceMissingFromUseRetries_whenFindingSites_thenThrowsNamingOwnerAndPolicy() {
+    String yaml =
+        """
+        document:
+          dsl: '1.0.0'
+          namespace: default
+          name: dangling
+          version: '1.0.0'
+        use:
+          retries:
+            other:
+              when: '${ true }'
+        do:
+          - charge:
+              try:
+                - pay:
+                    set:
+                      a: .x
+              catch:
+                retry: transient
+        """;
+    JsonNode raw = SpecParser.readRawOrThrow(yaml, WorkflowFormat.YAML);
+
+    assertThatThrownBy(() -> ExpressionSiteFinder.find(raw, "dangling", ClaimedAppIds.empty()))
+        .isInstanceOf(CompilationException.class)
+        .satisfies(
+            ex -> {
+              CompilationException ce = (CompilationException) ex;
+              assertThat(ce.errors())
+                  .singleElement()
+                  .asString()
+                  .contains("owner 'charge.catch'")
+                  .contains("site 'retry'")
+                  .contains(
+                      "retry policy 'transient' is not defined in the document's use.retries");
+            });
+  }
+
+  @Test
+  void givenRaiseReferenceMissingFromUseErrors_whenFindingSites_thenThrowsNamingOwnerAndError() {
+    String yaml =
+        """
+        document:
+          dsl: '1.0.0'
+          namespace: default
+          name: dangling
+          version: '1.0.0'
+        do:
+          - boom:
+              raise:
+                error: notFound
+        """;
+    JsonNode raw = SpecParser.readRawOrThrow(yaml, WorkflowFormat.YAML);
+
+    assertThatThrownBy(() -> ExpressionSiteFinder.find(raw, "dangling", ClaimedAppIds.empty()))
+        .isInstanceOf(CompilationException.class)
+        .satisfies(
+            ex -> {
+              CompilationException ce = (CompilationException) ex;
+              assertThat(ce.errors())
+                  .singleElement()
+                  .asString()
+                  .contains("owner 'boom'")
+                  .contains("site 'raise'")
+                  .contains("error 'notFound' is not defined in the document's use.errors");
+            });
+  }
+
+  @Test
   void givenEmptySwitchWhenExpression_whenFindingSites_thenThrowsNamingOwnerAndSite() {
     String yaml =
         """

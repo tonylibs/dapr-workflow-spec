@@ -29,13 +29,13 @@ public class ExpressionSiteFinder {
     Objects.requireNonNull(workflow, "workflow");
     Objects.requireNonNull(claimed, "claimed");
 
-    List<SiteWalker.Candidate> candidates = SiteWalker.walk(rawSpec, workflow);
+    SiteWalker.Walked walked = SiteWalker.walk(rawSpec, workflow);
     Map<String, String> seenAppIds = new LinkedHashMap<>(claimed.asMap());
     List<ExpressionSite> sites = new ArrayList<>();
-    List<String> errors = new ArrayList<>();
+    List<String> errors = new ArrayList<>(walked.errors());
     Set<SiteVariables.Binding> refusedBindings = new HashSet<>();
 
-    for (SiteWalker.Candidate candidate : candidates) {
+    for (SiteWalker.Candidate candidate : walked.candidates()) {
       TemplateRewriter.Result rewritten =
           TemplateRewriter.rewrite(candidate.field(), candidate.rule());
       if (rewritten.expression().isEmpty()) {

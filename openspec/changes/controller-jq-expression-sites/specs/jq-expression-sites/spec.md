@@ -331,6 +331,10 @@ all. Each message SHALL name the site's owner and site name:
 - a non-static `$secrets` use, or a secret named `bulk`;
 - an empty expression: a **whole** field that is exactly `${}` after trimming, a **data-flow** string
   field that is blank or exactly `${}` after trimming, or a part whose inner text is empty.
+- a `catch.retry` or `raise.error` given as a name that `use.retries` / `use.errors` does not define.
+  The message names the owner (`<task>.catch` or `<task>`), the site (`retry` or `raise`) and the
+  missing name. v1 fails the same way when it reaches the reference at run time, and the finder
+  cannot list the referenced entry's sites without it.
 
 The finder SHALL NOT otherwise check jq syntax, since `dws-jq` checks it at startup.
 
@@ -368,6 +372,12 @@ The finder SHALL NOT otherwise check jq syntax, since `dws-jq` checks it at star
 - **GIVEN** a task `load` whose `input.from` is a whitespace-only string
 - **WHEN** the finder runs
 - **THEN** a compile error names owner `load`, site `input.from` and an empty jq expression
+
+#### Scenario: Undefined retry policy reference
+- **GIVEN** a `try` task `charge` whose `catch.retry` is the name `transient`, and `use.retries` has
+  no `transient`
+- **WHEN** the finder runs
+- **THEN** a compile error names owner `charge.catch`, site `retry` and the policy `transient`
 
 #### Scenario: Several errors are reported at once
 - **GIVEN** a definition with one dynamic `$secrets` use and one site that collides with a task

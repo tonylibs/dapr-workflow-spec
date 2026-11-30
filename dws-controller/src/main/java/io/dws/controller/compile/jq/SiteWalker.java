@@ -56,13 +56,19 @@ class SiteWalker {
       List<Binding> enclosingScope,
       List<Binding> ownBindings) {}
 
-  static List<Candidate> walk(JsonNode rawSpec, String workflow) {
+  /**
+   * The candidates in source order, plus the errors the walk itself found: a {@code catch.retry} or
+   * {@code raise.error} naming an entry missing from {@code use.retries} / {@code use.errors}.
+   */
+  record Walked(List<Candidate> candidates, List<String> errors) {}
+
+  static Walked walk(JsonNode rawSpec, String workflow) {
     if (rawSpec == null || !rawSpec.isObject()) {
-      return List.of();
+      return new Walked(List.of(), List.of());
     }
     Walk walk = new Walk(rawSpec);
     walk.workflow(new Owner(workflow, List.of()));
-    return List.copyOf(walk.out);
+    return new Walked(List.copyOf(walk.out), List.copyOf(walk.errors));
   }
 
   /** One {@code with} field of a {@code call} task; its site name is {@code with.<field>}. */
@@ -79,6 +85,7 @@ class SiteWalker {
   private static final class Walk {
     private final JsonNode root;
     private final List<Candidate> out = new ArrayList<>();
+    private final List<String> errors = new ArrayList<>();
 
     private Walk(JsonNode root) {
       this.root = root;
@@ -159,7 +166,8 @@ class SiteWalker {
           List.of(new Binding(textOrDefault(catchNode, "as", DEFAULT_CATCH_AS), owner.name()));
 
       conditions(catchOwner, "", catchNode, errorBinding);
-      JsonNode retryNode = resolveUseRef(catchNode.get("retry"), "retries");
+      JsonNode retryNode =
+          resolveUseRef(catchNode.get("retry"), "retries", "retry policy", catchOwner, "retry");
       if (retryNode != null && retryNode.isObject()) {
         conditions(catchOwner, "retry.", retryNode, errorBinding);
       }
@@ -197,7 +205,7 @@ class SiteWalker {
       if (raiseNode == null || !raiseNode.isObject()) {
         return;
       }
-      JsonNode errorNode = resolveUseRef(raiseNode.get("error"), "errors");
+      JsonNode errorNode = resolveUseRef(raiseNode.get("error"), "errors", "error", owner, "raise");
       if (errorNode != null && errorNode.isObject()) {
         step(owner, "raise", errorNode, FieldRule.RAISE);
       }
@@ -302,14 +310,33 @@ class SiteWalker {
       }
     }
 
-    private JsonNode resolveUseRef(JsonNode value, String useSection) {
-      if (value == null || value.isNull()) {
-        return null;
+    /**
+     * An inline definition, or the entry a name refers to in {@code use.<useSection>}. A name with
+     * no entry is an error, worded as the orchestrator's {@code CatchPolicy} / {@code
+     * RaiseErrorActivity} word it when v1 reaches it at run time; the walk then has no sites for
+     * it.
+     */
+    private JsonNode resolveUseRef(
+        JsonNode value, String useSection, String what, Owner owner, String site) {
+      if (value == null || value.isNull() || !value.isTextual()) {
+        return value;
       }
-      if (value.isTextual()) {
-        return root.path("use").path(useSection).get(value.textValue());
+      String name = value.textValue();
+      JsonNode named = root.path("use").path(useSection).get(name);
+      if (named == null) {
+        errors.add(
+            "owner '"
+                + owner.name()
+                + "', site '"
+                + site
+                + "': "
+                + what
+                + " '"
+                + name
+                + "' is not defined in the document's use."
+                + useSection);
       }
-      return value;
+      return named;
     }
 
     /** A data-flow site: {@code input.from}, {@code output.as} or {@code export.as}. */
