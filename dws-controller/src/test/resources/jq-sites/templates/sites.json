@@ -1,0 +1,22 @@
+[
+  {
+    "owner" : "transform",
+    "site" : "set",
+    "id" : "transform.jq.set",
+    "appId" : "transform-jq-set",
+    "expression" : "{ \"bare\": ([ .result ] | .[0]) }",
+    "variables" : [ ],
+    "secrets" : [ ]
+  },
+  {
+    "owner" : "transform",
+    "site" : "output.as",
+    "id" : "transform.jq.output.as",
+    "appId" : "transform-jq-output-as",
+    "expression" : "{ \"items\": [ ([ .a ] | .[0]), 2, null ], \"meta\": {\"ok\":true}, \"inc\": ([ def inc: . + 1; .n | inc ] | .[0]), \"squared\": ([ .n as $x | $x * $x ] | .[0]), \"nothing\": ([ empty ] | .[0]), \"many\": ([ 1, 2, 3 ] | .[0]) }",
+    "variables" : [
+      "context"
+    ],
+    "secrets" : [ ]
+  }
+]

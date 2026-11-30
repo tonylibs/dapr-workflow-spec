@@ -1,0 +1,47 @@
+[
+  {
+    "owner" : "processItems",
+    "site" : "in",
+    "id" : "processItems.jq.in",
+    "appId" : "process-items-jq-in",
+    "expression" : ".items",
+    "variables" : [
+      "context"
+    ],
+    "secrets" : [ ]
+  },
+  {
+    "owner" : "processItems",
+    "site" : "while",
+    "id" : "processItems.jq.while",
+    "appId" : "process-items-jq-while",
+    "expression" : "$item.remaining > 0",
+    "variables" : [
+      "context",
+      "item",
+      "index"
+    ],
+    "secrets" : [ ]
+  },
+  {
+    "owner" : "fulfillOrder.catch",
+    "site" : "when",
+    "id" : "fulfillOrder.catch.jq.when",
+    "appId" : "fulfill-order-catch-jq-when",
+    "expression" : "$error.status == 503",
+    "variables" : [
+      "context",
+      "error"
+    ],
+    "secrets" : [ ]
+  },
+  {
+    "owner" : "order-flow.on.0",
+    "site" : "data",
+    "id" : "order-flow.on.0.jq.data",
+    "appId" : "order-flow-on-0-jq-data",
+    "expression" : "{ \"priority\": ([ .priority ] | .[0]) }",
+    "variables" : [ ],
+    "secrets" : [ ]
+  }
+]

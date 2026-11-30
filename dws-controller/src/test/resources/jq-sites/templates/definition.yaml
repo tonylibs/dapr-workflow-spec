@@ -1,0 +1,21 @@
+document:
+  dsl: '1.0.0'
+  namespace: default
+  name: templates-demo
+  version: '1.0.0'
+do:
+  - transform:
+      output:
+        as:
+          items:
+            - '${ .a }'
+            - 2
+            - null
+          meta:
+            ok: true
+          inc: '${ def inc: . + 1; .n | inc }'
+          squared: '${ .n as $x | $x * $x }'
+          nothing: '${ empty }'
+          many: '${ 1, 2, 3 }'
+      set:
+        bare: '${ .result }'

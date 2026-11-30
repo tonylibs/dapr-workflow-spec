@@ -1,0 +1,22 @@
+[
+  {
+    "owner" : "compare",
+    "site" : "set",
+    "id" : "compare.jq.set",
+    "appId" : "compare-jq-set",
+    "expression" : "{ \"a\": ([ .x ] | .[0]), \"b\": ([ .y ] | .[0]), \"c\": {\"d\":\"${ .z }\"}, \"e\": 1 }",
+    "variables" : [ ],
+    "secrets" : [ ]
+  },
+  {
+    "owner" : "compare",
+    "site" : "output.as",
+    "id" : "compare.jq.output.as",
+    "appId" : "compare-jq-output-as",
+    "expression" : "{ \"id\": ([ .id ] | .[0]), \"source\": \"api\", \"note\": \"cost ${ .x }\", \"nested\": { \"val\": ([ .v ] | .[0]) } }",
+    "variables" : [
+      "context"
+    ],
+    "secrets" : [ ]
+  }
+]

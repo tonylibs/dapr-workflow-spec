@@ -1,0 +1,453 @@
+[
+  {
+    "owner" : "all-sites",
+    "site" : "input.from",
+    "id" : "all-sites.jq.input.from",
+    "appId" : "all-sites-jq-input-from",
+    "expression" : ".payload",
+    "variables" : [
+      "context"
+    ],
+    "secrets" : [ ]
+  },
+  {
+    "owner" : "prepare",
+    "site" : "input.from",
+    "id" : "prepare.jq.input.from",
+    "appId" : "prepare-jq-input-from",
+    "expression" : ".raw",
+    "variables" : [
+      "context"
+    ],
+    "secrets" : [ ]
+  },
+  {
+    "owner" : "prepare",
+    "site" : "set",
+    "id" : "prepare.jq.set",
+    "appId" : "prepare-jq-set",
+    "expression" : "{ \"total\": ([ .price * .qty ] | .[0]), \"tag\": ([ .tag ] | .[0]), \"nested\": {\"keep\":\"${ .ignored }\"}, \"count\": 1 }",
+    "variables" : [ ],
+    "secrets" : [ ]
+  },
+  {
+    "owner" : "prepare",
+    "site" : "output.as",
+    "id" : "prepare.jq.output.as",
+    "appId" : "prepare-jq-output-as",
+    "expression" : ".",
+    "variables" : [
+      "context"
+    ],
+    "secrets" : [ ]
+  },
+  {
+    "owner" : "prepare",
+    "site" : "export.as",
+    "id" : "prepare.jq.export.as",
+    "appId" : "prepare-jq-export-as",
+    "expression" : "{ \"orderId\": ([ .id ] | .[0]) }",
+    "variables" : [
+      "context"
+    ],
+    "secrets" : [ ]
+  },
+  {
+    "owner" : "route",
+    "site" : "switch.0.when",
+    "id" : "route.jq.switch.0.when",
+    "appId" : "route-jq-switch-0-when",
+    "expression" : ".total > 100",
+    "variables" : [ ],
+    "secrets" : [ ]
+  },
+  {
+    "owner" : "loopItems",
+    "site" : "in",
+    "id" : "loopItems.jq.in",
+    "appId" : "loop-items-jq-in",
+    "expression" : ".items",
+    "variables" : [
+      "context"
+    ],
+    "secrets" : [ ]
+  },
+  {
+    "owner" : "loopItems",
+    "site" : "while",
+    "id" : "loopItems.jq.while",
+    "appId" : "loop-items-jq-while",
+    "expression" : "$idx < 10",
+    "variables" : [
+      "context",
+      "item",
+      "idx"
+    ],
+    "secrets" : [ ]
+  },
+  {
+    "owner" : "callHttp",
+    "site" : "with.headers",
+    "id" : "callHttp.jq.with.headers",
+    "appId" : "call-http-jq-with-headers",
+    "expression" : "{ \"X-Item\": ([ $item.id ] | .[0]) }",
+    "variables" : [
+      "item",
+      "idx"
+    ],
+    "secrets" : [ ]
+  },
+  {
+    "owner" : "callHttp",
+    "site" : "with.query",
+    "id" : "callHttp.jq.with.query",
+    "appId" : "call-http-jq-with-query",
+    "expression" : "{ \"idx\": ([ $idx ] | .[0]) }",
+    "variables" : [
+      "item",
+      "idx"
+    ],
+    "secrets" : [ ]
+  },
+  {
+    "owner" : "callHttp",
+    "site" : "with.body",
+    "id" : "callHttp.jq.with.body",
+    "appId" : "call-http-jq-with-body",
+    "expression" : "{ \"payload\": ([ $item ] | .[0]), \"staticFlag\": true }",
+    "variables" : [
+      "item",
+      "idx"
+    ],
+    "secrets" : [ ]
+  },
+  {
+    "owner" : "callOpenapi",
+    "site" : "with.parameters",
+    "id" : "callOpenapi.jq.with.parameters",
+    "appId" : "call-openapi-jq-with-parameters",
+    "expression" : "{ \"id\": ([ .id ] | .[0]), \"wrapped\": ([ .code ] | .[0]), \"nested\": {\"literal\":\"${ .stay }\"} }",
+    "variables" : [ ],
+    "secrets" : [ ]
+  },
+  {
+    "owner" : "callGrpc",
+    "site" : "with.arguments",
+    "id" : "callGrpc.jq.with.arguments",
+    "appId" : "call-grpc-jq-with-arguments",
+    "expression" : "{ \"id\": ([ .id ] | .[0]) }",
+    "variables" : [ ],
+    "secrets" : [ ]
+  },
+  {
+    "owner" : "callAsyncapi",
+    "site" : "with.message",
+    "id" : "callAsyncapi.jq.with.message",
+    "appId" : "call-asyncapi-jq-with-message",
+    "expression" : "{ \"payload\": ([ .order ] | .[0]) }",
+    "variables" : [ ],
+    "secrets" : [ ]
+  },
+  {
+    "owner" : "callA2a",
+    "site" : "with.parameters",
+    "id" : "callA2a.jq.with.parameters",
+    "appId" : "call-a2a-jq-with-parameters",
+    "expression" : "{ \"q\": ([ .query ] | .[0]), \"label\": \"${a} ${b}\" }",
+    "variables" : [ ],
+    "secrets" : [ ]
+  },
+  {
+    "owner" : "runShell",
+    "site" : "run.arguments",
+    "id" : "runShell.jq.run.arguments",
+    "appId" : "run-shell-jq-run-arguments",
+    "expression" : "{ \"id\": ([ .id ] | .[0]) }",
+    "variables" : [ ],
+    "secrets" : [ ]
+  },
+  {
+    "owner" : "runShell",
+    "site" : "run.environment",
+    "id" : "runShell.jq.run.environment",
+    "appId" : "run-shell-jq-run-environment",
+    "expression" : "{ \"MODE\": ([ .mode ] | .[0]) }",
+    "variables" : [ ],
+    "secrets" : [ ]
+  },
+  {
+    "owner" : "runScript",
+    "site" : "run.arguments",
+    "id" : "runScript.jq.run.arguments",
+    "appId" : "run-script-jq-run-arguments",
+    "expression" : "{ \"arg\": ([ .arg ] | .[0]) }",
+    "variables" : [ ],
+    "secrets" : [ ]
+  },
+  {
+    "owner" : "runScript",
+    "site" : "run.environment",
+    "id" : "runScript.jq.run.environment",
+    "appId" : "run-script-jq-run-environment",
+    "expression" : "{ \"ENV_VAL\": ([ .envVal ] | .[0]) }",
+    "variables" : [ ],
+    "secrets" : [ ]
+  },
+  {
+    "owner" : "emitDone",
+    "site" : "emit",
+    "id" : "emitDone.jq.emit",
+    "appId" : "emit-done-jq-emit",
+    "expression" : "{ \"type\": \"com.example.done\", \"data\": ([ .result ] | .[0]) }",
+    "variables" : [ ],
+    "secrets" : [ ]
+  },
+  {
+    "owner" : "listenOne.to.0",
+    "site" : "with",
+    "id" : "listenOne.to.0.jq.with",
+    "appId" : "listen-one-to-0-jq-with",
+    "expression" : "{ \"type\": \"com.example.approved\", \"subject\": ([ .orderId ] | .[0]) }",
+    "variables" : [
+      "context"
+    ],
+    "secrets" : [ ]
+  },
+  {
+    "owner" : "listenOne.to.0",
+    "site" : "data",
+    "id" : "listenOne.to.0.jq.data",
+    "appId" : "listen-one-to-0-jq-data",
+    "expression" : "{ \"ok\": ([ .approved ] | .[0]) }",
+    "variables" : [ ],
+    "secrets" : [ ]
+  },
+  {
+    "owner" : "listenOne.to.0",
+    "site" : "correlate.orderId.expect",
+    "id" : "listenOne.to.0.jq.correlate.orderId.expect",
+    "appId" : "listen-one-to-0-jq-correlate-order-id-expect",
+    "expression" : ".orderId",
+    "variables" : [
+      "context"
+    ],
+    "secrets" : [ ]
+  },
+  {
+    "owner" : "listenOne.to.0",
+    "site" : "correlate.orderId.from",
+    "id" : "listenOne.to.0.jq.correlate.orderId.from",
+    "appId" : "listen-one-to-0-jq-correlate-order-id-from",
+    "expression" : ".id",
+    "variables" : [ ],
+    "secrets" : [ ]
+  },
+  {
+    "owner" : "listenAll.to.0",
+    "site" : "with",
+    "id" : "listenAll.to.0.jq.with",
+    "appId" : "listen-all-to-0-jq-with",
+    "expression" : "{ \"type\": \"com.example.paid\", \"subject\": ([ .orderId ] | .[0]) }",
+    "variables" : [
+      "context"
+    ],
+    "secrets" : [ ]
+  },
+  {
+    "owner" : "listenAll.to.1",
+    "site" : "data",
+    "id" : "listenAll.to.1.jq.data",
+    "appId" : "listen-all-to-1-jq-data",
+    "expression" : ".packed",
+    "variables" : [ ],
+    "secrets" : [ ]
+  },
+  {
+    "owner" : "listenAny.to.0",
+    "site" : "data",
+    "id" : "listenAny.to.0.jq.data",
+    "appId" : "listen-any-to-0-jq-data",
+    "expression" : ".tick",
+    "variables" : [ ],
+    "secrets" : [ ]
+  },
+  {
+    "owner" : "listenAny.to",
+    "site" : "until",
+    "id" : "listenAny.to.jq.until",
+    "appId" : "listen-any-to-jq-until",
+    "expression" : ".done",
+    "variables" : [
+      "context"
+    ],
+    "secrets" : [ ]
+  },
+  {
+    "owner" : "listenUntilStrategy.to.0",
+    "site" : "data",
+    "id" : "listenUntilStrategy.to.0.jq.data",
+    "appId" : "listen-until-strategy-to-0-jq-data",
+    "expression" : ".pct",
+    "variables" : [ ],
+    "secrets" : [ ]
+  },
+  {
+    "owner" : "listenUntilStrategy.until.0",
+    "site" : "with",
+    "id" : "listenUntilStrategy.until.0.jq.with",
+    "appId" : "listen-until-strategy-until-0-jq-with",
+    "expression" : "{ \"type\": \"com.example.stop\", \"subject\": ([ .stopSubject ] | .[0]) }",
+    "variables" : [
+      "context"
+    ],
+    "secrets" : [ ]
+  },
+  {
+    "owner" : "listenUntilStrategy.until.0",
+    "site" : "data",
+    "id" : "listenUntilStrategy.until.0.jq.data",
+    "appId" : "listen-until-strategy-until-0-jq-data",
+    "expression" : ".stopData",
+    "variables" : [ ],
+    "secrets" : [ ]
+  },
+  {
+    "owner" : "raiseRef",
+    "site" : "raise",
+    "id" : "raiseRef.jq.raise",
+    "appId" : "raise-ref-jq-raise",
+    "expression" : "{ \"type\": \"https://example.com/errors/not-found\", \"status\": 404, \"title\": ([ .title ] | .[0]), \"detail\": \"static detail\" }",
+    "variables" : [ ],
+    "secrets" : [ ]
+  },
+  {
+    "owner" : "raiseInline",
+    "site" : "raise",
+    "id" : "raiseInline.jq.raise",
+    "appId" : "raise-inline-jq-raise",
+    "expression" : "{ \"type\": \"https://example.com/errors/custom\", \"status\": 422, \"instance\": ([ .instance ] | .[0]), \"detail\": ([ .detail ] | .[0]) }",
+    "variables" : [ ],
+    "secrets" : [ ]
+  },
+  {
+    "owner" : "guarded.catch",
+    "site" : "when",
+    "id" : "guarded.catch.jq.when",
+    "appId" : "guarded-catch-jq-when",
+    "expression" : "$err.status >= 400",
+    "variables" : [
+      "context",
+      "err"
+    ],
+    "secrets" : [ ]
+  },
+  {
+    "owner" : "guarded.catch",
+    "site" : "exceptWhen",
+    "id" : "guarded.catch.jq.exceptWhen",
+    "appId" : "guarded-catch-jq-except-when",
+    "expression" : "$err.status == 404",
+    "variables" : [
+      "context",
+      "err"
+    ],
+    "secrets" : [ ]
+  },
+  {
+    "owner" : "guarded.catch",
+    "site" : "retry.when",
+    "id" : "guarded.catch.jq.retry.when",
+    "appId" : "guarded-catch-jq-retry-when",
+    "expression" : "$error.status == 503",
+    "variables" : [
+      "context",
+      "err"
+    ],
+    "secrets" : [ ]
+  },
+  {
+    "owner" : "guarded.catch",
+    "site" : "retry.exceptWhen",
+    "id" : "guarded.catch.jq.retry.exceptWhen",
+    "appId" : "guarded-catch-jq-retry-except-when",
+    "expression" : "$error.status == 400",
+    "variables" : [
+      "context",
+      "err"
+    ],
+    "secrets" : [ ]
+  },
+  {
+    "owner" : "recover",
+    "site" : "set",
+    "id" : "recover.jq.set",
+    "appId" : "recover-jq-set",
+    "expression" : "{ \"recovered\": ([ $err.title ] | .[0]) }",
+    "variables" : [
+      "err"
+    ],
+    "secrets" : [ ]
+  },
+  {
+    "owner" : "guardedInlineRetry.catch",
+    "site" : "retry.when",
+    "id" : "guardedInlineRetry.catch.jq.retry.when",
+    "appId" : "guarded-inline-retry-catch-jq-retry-when",
+    "expression" : "$error.status == 502",
+    "variables" : [
+      "context",
+      "error"
+    ],
+    "secrets" : [ ]
+  },
+  {
+    "owner" : "guardedInlineRetry.catch",
+    "site" : "retry.exceptWhen",
+    "id" : "guardedInlineRetry.catch.jq.retry.exceptWhen",
+    "appId" : "guarded-inline-retry-catch-jq-retry-except-when",
+    "expression" : "$error.status == 401",
+    "variables" : [
+      "context",
+      "error"
+    ],
+    "secrets" : [ ]
+  },
+  {
+    "owner" : "all-sites",
+    "site" : "output.as",
+    "id" : "all-sites.jq.output.as",
+    "appId" : "all-sites-jq-output-as",
+    "expression" : "{ \"done\": ([ .finished ] | .[0]), \"source\": \"api\" }",
+    "variables" : [
+      "context"
+    ],
+    "secrets" : [ ]
+  },
+  {
+    "owner" : "all-sites.on.0",
+    "site" : "data",
+    "id" : "all-sites.on.0.jq.data",
+    "appId" : "all-sites-on-0-jq-data",
+    "expression" : "{ \"amount\": ([ .amount > 0 ] | .[0]) }",
+    "variables" : [ ],
+    "secrets" : [ ]
+  },
+  {
+    "owner" : "all-sites.on.0",
+    "site" : "correlate.orderId.from",
+    "id" : "all-sites.on.0.jq.correlate.orderId.from",
+    "appId" : "all-sites-on-0-jq-correlate-order-id-from",
+    "expression" : ".orderId",
+    "variables" : [ ],
+    "secrets" : [ ]
+  },
+  {
+    "owner" : "all-sites.on",
+    "site" : "until",
+    "id" : "all-sites.on.jq.until",
+    "appId" : "all-sites-on-jq-until",
+    "expression" : ".stopTrigger",
+    "variables" : [ ],
+    "secrets" : [ ]
+  }
+]

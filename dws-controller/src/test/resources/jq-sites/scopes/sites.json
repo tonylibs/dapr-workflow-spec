@@ -1,0 +1,80 @@
+[
+  {
+    "owner" : "outer",
+    "site" : "in",
+    "id" : "outer.jq.in",
+    "appId" : "outer-jq-in",
+    "expression" : ".orders",
+    "variables" : [
+      "context"
+    ],
+    "secrets" : [ ]
+  },
+  {
+    "owner" : "leafInBranch",
+    "site" : "set",
+    "id" : "leafInBranch.jq.set",
+    "appId" : "leaf-in-branch-jq-set",
+    "expression" : "{ \"ref\": ([ $order.id ] | .[0]) }",
+    "variables" : [
+      "order",
+      "index"
+    ],
+    "secrets" : [ ]
+  },
+  {
+    "owner" : "guard.catch",
+    "site" : "when",
+    "id" : "guard.catch.jq.when",
+    "appId" : "guard-catch-jq-when",
+    "expression" : "$err.status == 503",
+    "variables" : [
+      "context",
+      "err"
+    ],
+    "secrets" : [ ]
+  },
+  {
+    "owner" : "inner",
+    "site" : "in",
+    "id" : "inner.jq.in",
+    "appId" : "inner-jq-in",
+    "expression" : ".retries",
+    "variables" : [
+      "context",
+      "order",
+      "index",
+      "err"
+    ],
+    "secrets" : [ ]
+  },
+  {
+    "owner" : "inner",
+    "site" : "while",
+    "id" : "inner.jq.while",
+    "appId" : "inner-jq-while",
+    "expression" : "$item != null",
+    "variables" : [
+      "context",
+      "order",
+      "index",
+      "err",
+      "item"
+    ],
+    "secrets" : [ ]
+  },
+  {
+    "owner" : "insideInner",
+    "site" : "set",
+    "id" : "insideInner.jq.set",
+    "appId" : "inside-inner-jq-set",
+    "expression" : "{ \"label\": ([ $order.id ] | .[0]) }",
+    "variables" : [
+      "order",
+      "index",
+      "err",
+      "item"
+    ],
+    "secrets" : [ ]
+  }
+]
