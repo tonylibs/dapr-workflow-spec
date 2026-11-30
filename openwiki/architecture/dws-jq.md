@@ -12,11 +12,19 @@ repository, including its expression conformance corpus, but it is **not yet dep
 controller or included in chart 1.x workflow deployments**. It therefore does not change what a
 workflow author can deploy today.
 
+The controller now has the first preparation step (roadmap 2m.1): its framework-free expression-site
+finder walks a raw workflow definition, rewrites each applicable field to one jq expression, derives
+an app ID, declares its visible variables, and finds static `$secrets` names. It checks empty
+expressions, invalid or colliding app IDs, invalid bindings, and non-static secret access together.
+This preserves the current evaluator's field-specific behavior — not every string is jq — but the
+finder is deliberately **not wired into either compiler's `compile()` path yet**. It emits no
+Kubernetes resources and does not change acceptance of a workflow today.
+
 The runtime-v2 design makes `dws-jq` the expression boundary for Flow controllers such as `for`,
 `try`/`catch`, and `listen`; [the Flow host](flow-host.md) will call it through a local activity so
-its result is recorded in Dapr Workflow history. Planned controller work will deploy one instance
-per expression site and version; the full status and dependency order live in the
-[OWS DSL feature roadmap](roadmap.md#phased-roadmap).
+its result is recorded in Dapr Workflow history. Controller phase 2m.2 will turn the found site into
+one deployment per expression and version, including access policy, scoped secrets, readiness, and
+invocation; the full dependency order lives in the [OWS DSL feature roadmap](roadmap.md#phased-roadmap).
 
 ## Contract
 
@@ -63,6 +71,20 @@ sequenceDiagram
 
 This request flow never carries expression text; startup has already compiled and checked it.
 
+## Controller preparation (not yet deployment)
+
+The finder is shared by the v1 compiler, v2 compiler, and planned `schedule.on` trigger path, so
+later migrations can keep today's expression boundaries rather than silently changing workflow
+results. It names a site `<owner>.jq.<site>` and sanitizes that into its future Knative Service and
+Dapr app ID. A site collision with another site or a resource already claimed by the workflow version
+is a compile-time error once deployment consumes the list.
+
+Its field rules intentionally follow the evaluator that already owns each field: `for` and conditions
+use whole expressions; data-flow and most structured fields use `${...}` template parts; `set` and
+OpenAPI parameters inspect only top-level strings; A2A accepts its balanced wrapper; and `raise` uses
+the SDK pattern. Constant-only fields create no site. The rules, variable scoping, and known v1 quirks
+are defined in [`docs/adr/0015-expression-sites-follow-todays-evaluators.md`](../../docs/adr/0015-expression-sites-follow-todays-evaluators.md).
+
 ## Expression and secret safety
 
 The service rejects at startup the builtins that could inspect its environment, stream input, load
@@ -104,6 +126,7 @@ scale-to-zero expression service can be called reliably through Dapr invocation.
 ## Under the hood
 
 - Service code and its full environment/HTTP contract: [`dws-jq/README.md`](../../dws-jq/README.md).
+- Controller-side site discovery and deferred integration boundary: `dws-controller/src/main/java/io/dws/controller/compile/jq/ExpressionSiteFinder.java` and [ADR 0015](../../docs/adr/0015-expression-sites-follow-todays-evaluators.md).
 - Server routing and readiness: `dws-jq/main.go`, `dws-jq/internal/server/server.go`.
 - Expression policy and static secret analysis: `dws-jq/internal/expr/` and `dws-jq/internal/secrets/`.
 - Verify changes from `dws-jq/` with `make lint && make test`; the latter includes the conformance corpus.
