@@ -20,57 +20,67 @@ class TemplateRewriter {
   /** Order-preserving compact JSON mapper for constants and object keys. */
   private static final ObjectMapper ORDERED_JSON = JsonMapper.builder().build();
 
-  record Result(Optional<String> expression, boolean hasEmptyExpression) {
-    static final Result ABSENT = new Result(Optional.empty(), false);
+  /** What a field rewrites to: nothing ({@link Absent}) or one expression ({@link Rewritten}). */
+  sealed interface Result permits Absent, Rewritten {
+    /** The rewritten expression text, or empty when the field holds no expression. */
+    default Optional<String> expression() {
+      return switch (this) {
+        case Absent absent -> Optional.empty();
+        case Rewritten rewritten -> Optional.of(rewritten.text());
+      };
+    }
+
+    /** True when an expression exists but it, or one of its parts, is empty. */
+    default boolean hasEmptyExpression() {
+      return this instanceof Rewritten rewritten && rewritten.hasEmptyPart();
+    }
   }
+
+  /** The field is absent, or holds only constants. */
+  enum Absent implements Result {
+    INSTANCE
+  }
+
+  /**
+   * The field's expression.
+   *
+   * @param text final jq expression text
+   * @param hasEmptyPart true when the expression, or one of its parts, is empty
+   */
+  record Rewritten(String text, boolean hasEmptyPart) implements Result {}
 
   static Result rewrite(JsonNode field, FieldRule rule) {
     if (field == null || field.isNull() || field.isMissingNode()) {
-      return Result.ABSENT;
+      return Absent.INSTANCE;
     }
     if (field.isTextual()) {
       return rule.detectRootString(field.textValue())
-          .map(expr -> new Result(Optional.of(expr), expr.isEmpty()))
-          .orElse(Result.ABSENT);
+          .<Result>map(expression -> new Rewritten(expression, expression.isEmpty()))
+          .orElse(Absent.INSTANCE);
     }
-    if (field.isObject() && rule.allowsObjectAtRoot()) {
-      Node analyzed = analyzeObject(field, rule, true);
-      if (!analyzed.hasParts()) {
-        return Result.ABSENT;
-      }
-      return new Result(Optional.of(render(analyzed)), analyzed.hasEmptyPart());
+    boolean isTemplateRoot =
+        (field.isObject() && rule.allowsObjectAtRoot())
+            || (field.isArray() && rule.allowsArrayAtRoot());
+    if (!isTemplateRoot) {
+      return Absent.INSTANCE;
     }
-    if (field.isArray() && rule.allowsArrayAtRoot()) {
-      Node analyzed = analyzeArray(field, rule);
-      if (!analyzed.hasParts()) {
-        return Result.ABSENT;
-      }
-      return new Result(Optional.of(render(analyzed)), analyzed.hasEmptyPart());
-    }
-    return Result.ABSENT;
+    Node analyzed = field.isObject() ? analyzeObject(field, rule, true) : analyzeArray(field, rule);
+    return analyzed.hasParts()
+        ? new Rewritten(render(analyzed), analyzed.hasEmptyPart())
+        : Absent.INSTANCE;
   }
 
   private static Node analyzeObject(JsonNode object, FieldRule rule, boolean atRoot) {
     List<Entry> entries = new ArrayList<>();
-    boolean hasParts = false;
-    boolean hasEmptyPart = false;
     for (Map.Entry<String, JsonNode> property : object.properties()) {
       String key = property.getKey();
       JsonNode value = property.getValue();
       Node child =
           atRoot ? analyzeTopLevelProperty(key, value, rule) : analyzeNestedValue(value, rule);
-      if (child.hasParts()) {
-        hasParts = true;
-      }
-      if (child.hasEmptyPart()) {
-        hasEmptyPart = true;
-      }
       entries.add(new Entry(key, child));
     }
-    if (!hasParts) {
-      return new Constant(object);
-    }
-    return new ObjectTemplate(entries, hasEmptyPart);
+    boolean hasParts = entries.stream().anyMatch(entry -> entry.value().hasParts());
+    return hasParts ? new ObjectTemplate(List.copyOf(entries)) : new Constant(object);
   }
 
   private static Node analyzeTopLevelProperty(String key, JsonNode value, FieldRule rule) {
@@ -102,22 +112,11 @@ class TemplateRewriter {
 
   private static Node analyzeArray(JsonNode array, FieldRule rule) {
     List<Node> elements = new ArrayList<>(array.size());
-    boolean hasParts = false;
-    boolean hasEmptyPart = false;
     for (JsonNode element : array) {
-      Node child = analyzeNestedValue(element, rule);
-      if (child.hasParts()) {
-        hasParts = true;
-      }
-      if (child.hasEmptyPart()) {
-        hasEmptyPart = true;
-      }
-      elements.add(child);
+      elements.add(analyzeNestedValue(element, rule));
     }
-    if (!hasParts) {
-      return new Constant(array);
-    }
-    return new ArrayTemplate(elements, hasEmptyPart);
+    boolean hasParts = elements.stream().anyMatch(Node::hasParts);
+    return hasParts ? new ArrayTemplate(List.copyOf(elements)) : new Constant(array);
   }
 
   private static String render(Node node) {
@@ -126,15 +125,15 @@ class TemplateRewriter {
     return out.toString();
   }
 
+  /**
+   * Templates are only built when they hold at least one part, so they are never empty and always
+   * render with their surrounding spaces ({@code { ... }} / {@code [ ... ]}).
+   */
   private static void append(Node node, StringBuilder out) {
     switch (node) {
       case Constant constant -> out.append(compactJson(constant.value()));
       case Part part -> appendPart(part.expression(), out);
       case ObjectTemplate object -> {
-        if (object.entries().isEmpty()) {
-          out.append("{}");
-          return;
-        }
         out.append("{ ");
         for (int i = 0; i < object.entries().size(); i++) {
           if (i > 0) {
@@ -147,10 +146,6 @@ class TemplateRewriter {
         out.append(" }");
       }
       case ArrayTemplate array -> {
-        if (array.elements().isEmpty()) {
-          out.append("[]");
-          return;
-        }
         out.append("[ ");
         for (int i = 0; i < array.elements().size(); i++) {
           if (i > 0) {
@@ -211,17 +206,27 @@ class TemplateRewriter {
 
   private record Entry(String key, Node value) {}
 
-  private record ObjectTemplate(List<Entry> entries, boolean hasEmptyPart) implements Node {
+  private record ObjectTemplate(List<Entry> entries) implements Node {
     @Override
     public boolean hasParts() {
       return true;
     }
+
+    @Override
+    public boolean hasEmptyPart() {
+      return entries.stream().anyMatch(entry -> entry.value().hasEmptyPart());
+    }
   }
 
-  private record ArrayTemplate(List<Node> elements, boolean hasEmptyPart) implements Node {
+  private record ArrayTemplate(List<Node> elements) implements Node {
     @Override
     public boolean hasParts() {
       return true;
+    }
+
+    @Override
+    public boolean hasEmptyPart() {
+      return elements.stream().anyMatch(Node::hasEmptyPart);
     }
   }
 }

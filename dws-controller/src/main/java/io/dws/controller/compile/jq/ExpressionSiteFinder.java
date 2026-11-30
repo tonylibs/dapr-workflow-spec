@@ -36,9 +36,8 @@ public class ExpressionSiteFinder {
     Set<SiteVariables.Binding> refusedBindings = new HashSet<>();
 
     for (SiteWalker.Candidate candidate : walked.candidates()) {
-      TemplateRewriter.Result rewritten =
-          TemplateRewriter.rewrite(candidate.field(), candidate.rule());
-      if (rewritten.expression().isEmpty()) {
+      if (!(TemplateRewriter.rewrite(candidate.field(), candidate.rule())
+          instanceof TemplateRewriter.Rewritten rewritten)) {
         continue;
       }
 
@@ -66,11 +65,11 @@ public class ExpressionSiteFinder {
         }
       }
 
-      if (rewritten.hasEmptyExpression()) {
+      if (rewritten.hasEmptyPart()) {
         errors.add(subject + " has an empty jq expression");
       }
 
-      String expression = rewritten.expression().get();
+      String expression = rewritten.text();
       SiteVariables.Result variableResult =
           SiteVariables.resolve(
               candidate.scopeKind(), candidate.enclosingScope(), candidate.ownBindings());
