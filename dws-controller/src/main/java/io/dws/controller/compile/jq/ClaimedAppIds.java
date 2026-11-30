@@ -14,15 +14,23 @@ import java.util.Optional;
 /**
  * The set of Dapr app IDs already claimed by a compiled workflow version, paired with a
  * human-readable claimant description for collision diagnostics (design §D1).
+ *
+ * @param claimants app ID → claimant description, in claim order; unmodifiable
  */
-public final class ClaimedAppIds {
+public record ClaimedAppIds(Map<String, String> claimants) {
 
   private static final ClaimedAppIds EMPTY = new ClaimedAppIds(Map.of());
 
-  private final Map<String, String> claimants;
-
-  private ClaimedAppIds(Map<String, String> claimants) {
-    this.claimants = claimants;
+  /** Copies {@code claimants} in iteration order, rejecting null app IDs and claimants. */
+  public ClaimedAppIds {
+    Objects.requireNonNull(claimants, "claimants");
+    Map<String, String> copy = new LinkedHashMap<>(claimants.size());
+    for (Map.Entry<String, String> entry : claimants.entrySet()) {
+      copy.put(
+          Objects.requireNonNull(entry.getKey(), "appId"),
+          Objects.requireNonNull(entry.getValue(), "claimant"));
+    }
+    claimants = Collections.unmodifiableMap(copy);
   }
 
   public static ClaimedAppIds empty() {
@@ -30,17 +38,7 @@ public final class ClaimedAppIds {
   }
 
   public static ClaimedAppIds of(Map<String, String> claimants) {
-    Objects.requireNonNull(claimants, "claimants");
-    if (claimants.isEmpty()) {
-      return EMPTY;
-    }
-    Map<String, String> copy = new LinkedHashMap<>(claimants.size());
-    for (Map.Entry<String, String> entry : claimants.entrySet()) {
-      copy.put(
-          Objects.requireNonNull(entry.getKey(), "appId"),
-          Objects.requireNonNull(entry.getValue(), "claimant"));
-    }
-    return new ClaimedAppIds(Collections.unmodifiableMap(copy));
+    return new ClaimedAppIds(claimants);
   }
 
   /**
@@ -76,30 +74,10 @@ public final class ClaimedAppIds {
       }
     }
 
-    return claims.isEmpty() ? EMPTY : new ClaimedAppIds(Collections.unmodifiableMap(claims));
+    return new ClaimedAppIds(claims);
   }
 
   public Optional<String> claimantOf(String appId) {
     return Optional.ofNullable(claimants.get(appId));
-  }
-
-  public Map<String, String> asMap() {
-    return claimants;
-  }
-
-  @Override
-  public boolean equals(Object other) {
-    return this == other
-        || (other instanceof ClaimedAppIds that && claimants.equals(that.claimants));
-  }
-
-  @Override
-  public int hashCode() {
-    return claimants.hashCode();
-  }
-
-  @Override
-  public String toString() {
-    return "ClaimedAppIds" + claimants;
   }
 }

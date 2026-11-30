@@ -30,7 +30,7 @@ public class ExpressionSiteFinder {
     Objects.requireNonNull(claimed, "claimed");
 
     SiteWalker.Walked walked = SiteWalker.walk(rawSpec, workflow);
-    Map<String, String> seenAppIds = new LinkedHashMap<>(claimed.asMap());
+    Map<String, String> seenAppIds = new LinkedHashMap<>(claimed.claimants());
     List<ExpressionSite> sites = new ArrayList<>();
     List<String> errors = new ArrayList<>(walked.errors());
     Set<SiteVariables.Binding> refusedBindings = new HashSet<>();

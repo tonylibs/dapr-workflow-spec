@@ -39,7 +39,8 @@ class ClaimedAppIdsTest {
 
     ClaimedAppIds claimed = ClaimedAppIds.of(v1);
 
-    assertThat(claimed.asMap()).containsOnlyKeys("check-inventory", "charge-card", "order-flow");
+    assertThat(claimed.claimants())
+        .containsOnlyKeys("check-inventory", "charge-card", "order-flow");
     assertThat(claimed.claimantOf("check-inventory"))
         .isPresent()
         .get()
@@ -106,7 +107,7 @@ class ClaimedAppIdsTest {
 
     ClaimedAppIds claimed = ClaimedAppIds.of(v2);
 
-    assertThat(claimed.asMap())
+    assertThat(claimed.claimants())
         .containsOnlyKeys(
             "order-flow-main",
             "validate-order",
@@ -129,11 +130,11 @@ class ClaimedAppIdsTest {
     ClaimedAppIds claimed = ClaimedAppIds.of(source);
     source.put("other", "mutated");
 
-    assertThat(claimed.asMap())
+    assertThat(claimed.claimants())
         .containsExactlyEntriesOf(Map.of("process-items-jq-while", "task 'processItemsJqWhile'"));
     assertThat(claimed.claimantOf("process-items-jq-while")).contains("task 'processItemsJqWhile'");
     assertThat(claimed.claimantOf("other")).isEmpty();
-    assertThatThrownBy(() -> claimed.asMap().put("x", "y"))
+    assertThatThrownBy(() -> claimed.claimants().put("x", "y"))
         .isInstanceOf(UnsupportedOperationException.class);
   }
 }
