@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Pattern;
 import lombok.experimental.UtilityClass;
@@ -51,7 +52,23 @@ class SiteVariables {
     }
   }
 
-  record Binding(String name, String declaredByTask) {}
+  /**
+   * A declared variable name and what declares it.
+   *
+   * @param declaredByTask the {@code for} / {@code try} task that binds the name, or {@link
+   *     #IMPLICIT} for {@code $context}, which no task declares
+   */
+  record Binding(String name, String declaredByTask) {
+    static final String IMPLICIT = "(implicit)";
+
+    Binding {
+      Objects.requireNonNull(name, "name");
+      Objects.requireNonNull(declaredByTask, "declaredByTask");
+    }
+  }
+
+  /** {@code $context}: always a valid name, so it never reaches a refusal message. */
+  private static final Binding CONTEXT_BINDING = new Binding(CONTEXT, Binding.IMPLICIT);
 
   /** A declared variable {@code dws-jq} would refuse, with the reason. */
   record Refusal(Binding binding, String message) {}
@@ -69,7 +86,7 @@ class SiteVariables {
   static Result resolve(ScopeKind kind, List<Binding> enclosingScope, List<Binding> ownBindings) {
     Map<String, Binding> ordered = new LinkedHashMap<>();
     if (kind.includesContext) {
-      ordered.put(CONTEXT, new Binding(CONTEXT, null));
+      ordered.put(CONTEXT, CONTEXT_BINDING);
     }
     if (kind.includesEnclosing) {
       putAllAbsent(ordered, enclosingScope);

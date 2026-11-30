@@ -24,7 +24,20 @@ class JqLexer {
     OTHER
   }
 
+  /**
+   * One lexed token.
+   *
+   * @param decodedString the literal's value with escapes decoded; set for {@link TokenKind#STRING}
+   *     tokens and {@code null} for every other kind
+   */
   record Token(TokenKind kind, String text, String decodedString, int start, int end) {
+    Token {
+      if ((kind == TokenKind.STRING) != (decodedString != null)) {
+        throw new IllegalArgumentException(
+            "decodedString must be set exactly for STRING tokens, got " + kind);
+      }
+    }
+
     boolean isPunctuation(String symbol) {
       return kind == TokenKind.PUNCTUATION && text.equals(symbol);
     }
