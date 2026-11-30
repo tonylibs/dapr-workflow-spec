@@ -66,7 +66,9 @@ class NodeNamingTest {
         .isInstanceOf(CompilationException.class)
         .hasMessageContaining("na\u00efveStep")
         .hasMessageContaining("na\u00efve-step")
-        .hasMessageContaining("DNS-1123");
+        .hasMessageContaining("DNS-1123")
+        .hasMessageEndingWith(
+            "a node's name must use only ASCII lowercase letters, digits, and dashes");
   }
 
   @Test

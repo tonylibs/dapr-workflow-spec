@@ -445,6 +445,37 @@ class ExpressionSiteFinderErrorTest {
   }
 
   @Test
+  void givenNonAsciiTaskName_whenFindingSites_thenAppIdErrorUsesExpressionSiteWording() {
+    String yaml =
+        """
+        document:
+          dsl: '1.0.0'
+          namespace: default
+          name: accents
+          version: '1.0.0'
+        do:
+          - naïveStep:
+              set:
+                a: .x
+        """;
+    JsonNode raw = SpecParser.readRawOrThrow(yaml, WorkflowFormat.YAML);
+
+    assertThatThrownBy(() -> ExpressionSiteFinder.find(raw, "accents", ClaimedAppIds.empty()))
+        .isInstanceOf(CompilationException.class)
+        .satisfies(
+            ex -> {
+              CompilationException ce = (CompilationException) ex;
+              assertThat(ce.errors())
+                  .singleElement()
+                  .asString()
+                  .contains("site 'set'")
+                  .contains("not a DNS-1123 label")
+                  .contains("expression site's ID")
+                  .doesNotContain("node's name");
+            });
+  }
+
+  @Test
   void givenEmptySwitchWhenExpression_whenFindingSites_thenThrowsNamingOwnerAndSite() {
     String yaml =
         """

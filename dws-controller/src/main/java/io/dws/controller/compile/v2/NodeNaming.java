@@ -9,6 +9,12 @@ import lombok.experimental.UtilityClass;
 class NodeNaming {
 
   /**
+   * Appended to a non-DNS-1123 app-ID error; the wording predates {@link AppIds}, kept verbatim.
+   */
+  private static final String NODE_NAME_RULE =
+      "a node's name must use only ASCII lowercase letters, digits, and dashes";
+
+  /**
    * Rejects a task name containing {@code .} (Finding 1): {@link
    * io.dws.controller.model.CompiledNode#key()} returns a nodeId's last dotted segment, so a dotted
    * task name would collide with the dotted derived ids this class synthesizes for scopes the DSL
@@ -54,7 +60,7 @@ class NodeNaming {
   }
 
   static String appId(String nodeId) {
-    return AppIds.derive(nodeId, "node '" + nodeId + "'");
+    return AppIds.derive(nodeId, "node '" + nodeId + "'", NODE_NAME_RULE);
   }
 
   static String functionAppId(String appId) {

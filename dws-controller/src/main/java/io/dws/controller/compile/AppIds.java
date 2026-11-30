@@ -29,9 +29,11 @@ public class AppIds {
    *
    * @param id pre-sanitized identifier
    * @param subject human-readable subject prepended verbatim to any {@link CompilationException}
+   * @param nameRule caller-specific hint appended verbatim when the result is not a DNS-1123 label
+   *     (which names the user must change, and how)
    * @return the sanitized DNS-1123 app ID
    */
-  public static String derive(String id, String subject) {
+  public static String derive(String id, String subject, String nameRule) {
     String appId = Names.kebab(id);
     if (appId.isEmpty()) {
       throw new CompilationException(
@@ -44,8 +46,8 @@ public class AppIds {
           subject
               + " derives the app ID '"
               + appId
-              + "', which is not a DNS-1123 label; a node's name must use only ASCII "
-              + "lowercase letters, digits, and dashes");
+              + "', which is not a DNS-1123 label; "
+              + nameRule);
     }
     if (appId.length() > DNS_1123_LABEL_MAX) {
       throw new CompilationException(

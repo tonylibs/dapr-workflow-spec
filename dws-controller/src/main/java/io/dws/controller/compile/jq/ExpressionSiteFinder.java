@@ -23,6 +23,11 @@ import lombok.experimental.UtilityClass;
 @UtilityClass
 public class ExpressionSiteFinder {
 
+  /** Appended to a non-DNS-1123 app-ID error: which user-written names form a site ID. */
+  private static final String SITE_NAME_RULE =
+      "the names that form an expression site's ID (workflow, task and correlation-key names)"
+          + " must use only ASCII letters, digits, dashes and dots";
+
   public static List<ExpressionSite> find(
       JsonNode rawSpec, String workflow, ClaimedAppIds claimed) {
     Objects.requireNonNull(rawSpec, "rawSpec");
@@ -53,7 +58,7 @@ public class ExpressionSiteFinder {
 
       String appId = null;
       try {
-        appId = AppIds.derive(id, subject);
+        appId = AppIds.derive(id, subject, SITE_NAME_RULE);
       } catch (CompilationException e) {
         errors.addAll(e.errors());
       }
