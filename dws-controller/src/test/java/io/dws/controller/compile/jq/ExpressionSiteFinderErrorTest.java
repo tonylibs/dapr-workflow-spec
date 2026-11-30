@@ -344,6 +344,38 @@ class ExpressionSiteFinderErrorTest {
   }
 
   @Test
+  void givenBlankDataFlowString_whenFindingSites_thenThrowsEmptyExpressionNamingOwnerAndSite() {
+    String yaml =
+        """
+        document:
+          dsl: '1.0.0'
+          namespace: default
+          name: blank-flow
+          version: '1.0.0'
+        do:
+          - load:
+              set:
+                a: .x
+              input:
+                from: '   '
+        """;
+    JsonNode raw = SpecParser.readRawOrThrow(yaml, WorkflowFormat.YAML);
+
+    assertThatThrownBy(() -> ExpressionSiteFinder.find(raw, "blank-flow", ClaimedAppIds.empty()))
+        .isInstanceOf(CompilationException.class)
+        .satisfies(
+            ex -> {
+              CompilationException ce = (CompilationException) ex;
+              assertThat(ce.errors())
+                  .singleElement()
+                  .asString()
+                  .contains("owner 'load'")
+                  .contains("site 'input.from'")
+                  .contains("empty jq expression");
+            });
+  }
+
+  @Test
   void givenEmptySwitchWhenExpression_whenFindingSites_thenThrowsNamingOwnerAndSite() {
     String yaml =
         """

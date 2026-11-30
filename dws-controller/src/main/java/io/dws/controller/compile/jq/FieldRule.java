@@ -15,7 +15,11 @@ enum FieldRule {
    */
   WHOLE("whole", false, false, false),
 
-  /** String form uses {@link #WHOLE}; object/array form uses {@link #TEMPLATE}. */
+  /**
+   * String form is always a jq expression like {@link #WHOLE}, except that a whitespace-only string
+   * is a present empty expression, not absent: v1's {@code DataFlowPipeline} hands it to jq, which
+   * refuses it. Object/array form uses {@link #TEMPLATE}.
+   */
   DATA_FLOW("data-flow", true, true, true),
 
   /**
@@ -91,7 +95,8 @@ enum FieldRule {
       return Optional.empty();
     }
     return switch (this) {
-      case WHOLE, DATA_FLOW, TOP_LEVEL, BALANCED -> detectWhole(value);
+      case WHOLE, TOP_LEVEL, BALANCED -> detectWhole(value);
+      case DATA_FLOW -> Optional.of(unwrapV1(value));
       case TEMPLATE -> detectWrappedV1(value);
       case RAISE -> Optional.empty();
     };

@@ -141,8 +141,9 @@ setters, or the call image.
   `String.trim()`, it starts with `${` and ends with `}`, the expression is the trimmed text between
   them. Otherwise the expression is the trimmed string. A null, missing or whitespace-only field
   produces no site (v1 treats it as absent, or as the default `switch` case).
-- **data-flow**: a string field is handled as **whole**. An object or array field is handled as
-  **template**.
+- **data-flow**: a string field is handled as **whole**, except that a whitespace-only string is a
+  present, empty expression rather than absent (v1 hands it to jq, which refuses it, so the task
+  always fails today). An object or array field is handled as **template**.
 - **template**: the field is walked recursively, and object keys are never expressions. A string leaf
   is a part when it is *wrapped*: after `String.trim()` it starts with `${` and ends with `}`. Its
   expression is the trimmed inner text. There is no brace balancing and no interpolation:
@@ -323,8 +324,8 @@ all. Each message SHALL name the site's owner and site name:
   it. Every site nested under the declaring task inherits the variable, but each refused variable
   (name and declaring task) is reported once, at the first site that declares it.
 - a non-static `$secrets` use, or a secret named `bulk`;
-- an empty expression: a **whole** field that is exactly `${}` after trimming, or a part whose inner
-  text is empty.
+- an empty expression: a **whole** field that is exactly `${}` after trimming, a **data-flow** string
+  field that is blank or exactly `${}` after trimming, or a part whose inner text is empty.
 
 The finder SHALL NOT otherwise check jq syntax, since `dws-jq` checks it at startup.
 
@@ -357,6 +358,11 @@ The finder SHALL NOT otherwise check jq syntax, since `dws-jq` checks it at star
 - **GIVEN** a `try` task whose `catch.as` is `secrets` and whose `catch.when` is set
 - **WHEN** the finder runs
 - **THEN** a compile error names owner `<task>.catch`, site `when` and the variable `secrets`
+
+#### Scenario: Blank data-flow string
+- **GIVEN** a task `load` whose `input.from` is a whitespace-only string
+- **WHEN** the finder runs
+- **THEN** a compile error names owner `load`, site `input.from` and an empty jq expression
 
 #### Scenario: Several errors are reported at once
 - **GIVEN** a definition with one dynamic `$secrets` use and one site that collides with a task

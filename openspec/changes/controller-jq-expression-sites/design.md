@@ -28,7 +28,7 @@ What v1 does today was mapped from `dws-orchestrator` (files under
 |---|---|
 | `isWrapped` is `trim().startsWith("${") && trim().endsWith("}")`. `unwrap` trims, strips `${` and `}`, then trims again. There is no interpolation, and `"${ a } and ${ b }"` counts as wrapped. | `JqEvaluator:97-103,145-154` |
 | The template walk is recursive, keys are never evaluated, and only wrapped string leaves are evaluated. It is used **only** for the object form of `input.from`, `output.as` and `export.as`. | `JqEvaluator:63-94`; `DataFlowPipeline:144-149` |
-| The string form of `from` / `as` is always jq, wrapped or not. | `DataFlowPipeline:144-145` |
+| The string form of `from` / `as` is always jq, wrapped or not. A blank one is not absent: it reaches jq, and jackson-jq refuses the empty program (`Cannot compile query`), so the task always fails. | `DataFlowPipeline:144-152` |
 | `set` evaluates **top-level** string values only, wrapped or not. Nested values are copied verbatim. | `EvaluateSetActivity:88-91` |
 | `switch.when`, `for.in`, `for.while`, and catch / retry `when` and `exceptWhen` are always jq. A blank value means absent. | the `Evaluate*Activity` classes; `CatchPolicy` |
 | `raise` uses the SDK setter regex `^\s*\$\{.+\}\s*$` (no DOTALL) per field, and `.asText()` on each result. | `RaiseErrorActivity` |

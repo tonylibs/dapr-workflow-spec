@@ -30,8 +30,11 @@ class FieldRuleTest {
     // String form: bare or wrapped string is always an expression (whole rule)
     assertThat(FieldRule.DATA_FLOW.detectRootString(".order")).contains(".order");
     assertThat(FieldRule.DATA_FLOW.detectRootString("${ .order }")).contains(".order");
-    assertThat(FieldRule.DATA_FLOW.detectRootString("   ")).isEmpty();
     assertThat(FieldRule.DATA_FLOW.detectRootString("${}")).contains("");
+    // ...but a blank string is a present empty expression, not absent: v1's DataFlowPipeline
+    // hands it to jq, which refuses it, so the task always fails today.
+    assertThat(FieldRule.DATA_FLOW.detectRootString("")).contains("");
+    assertThat(FieldRule.DATA_FLOW.detectRootString("   ")).contains("");
 
     // Object/array form: delegates leaf detection to template rule (only wrapped leaves)
     assertThat(FieldRule.DATA_FLOW.detectNestedString("${ .id }")).contains(".id");
