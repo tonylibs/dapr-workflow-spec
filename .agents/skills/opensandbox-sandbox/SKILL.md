@@ -5,7 +5,7 @@ description: Create, connect to, operate, inspect, and clean up Docker-backed Op
 
 # OpenSandbox Docker Sandbox
 
-Use the project MCP server configured in `.codex/config.toml`. Its lifecycle service uses `localhost:8080` and `sandbox/agent-sandbox/opensandbox/docker.toml`. Keep the sandbox ID returned by `sandbox_create` or `sandbox_connect`; every later MCP operation needs it.
+Use the project MCP server `opensandbox`, configured in the agent's MCP configuration (`.mcp.json` for Claude Code, `.codex/config.toml` for Codex, `.agents/mcp_config.json` for Antigravity). Its lifecycle service uses `localhost:8080` and `sandbox/agent-sandbox/opensandbox/docker.toml`. Keep the sandbox ID returned by `sandbox_create` or `sandbox_connect`; every later MCP operation needs it.
 
 ## Start and validate the lifecycle service
 
@@ -21,7 +21,7 @@ temporary config because OpenSandbox TOML does not expand environment variables.
 only `~/.kube/config` read-only into each sandbox. Starting the server directly with
 `sandbox/agent-sandbox/opensandbox/docker.toml` leaves its host-path placeholder unresolved.
 
-Insecure mode is acceptable only for this profile while it remains bound to `127.0.0.1`. For a durable or exposed service, configure `OPENSANDBOX_SERVER_API_KEY` instead and make the same key available to the MCP process through `OPEN_SANDBOX_API_KEY`; set it before starting Codex so the MCP process inherits it. Never print either key.
+Insecure mode is acceptable only for this profile while it remains bound to `127.0.0.1`. For a durable or exposed service, configure `OPENSANDBOX_SERVER_API_KEY` instead and make the same key available to the MCP process through `OPEN_SANDBOX_API_KEY`; set it before starting the agent session so the MCP process inherits it. Never print either key.
 
 For a background local server, use `Start-Process -WindowStyle Hidden`, redirect stdout and stderr to known log files, and retain the returned launcher PID. The spawned server can have a different PID; identify the process actually listening on port 8080 before stopping it. Stop only a lifecycle-service process created for the current task, and do not stop a shared server merely because one sandbox is finished.
 

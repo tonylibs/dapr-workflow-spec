@@ -24,6 +24,32 @@
       "headers": {
         "Authorization": "Bearer ${CONTEXT7_API_KEY}"
       }
+    },
+    "opensandbox": {
+      "type": "stdio",
+      "command": "opensandbox-mcp",
+      "args": [
+        "--domain",
+        "localhost:8080",
+        "--protocol",
+        "http"
+      ]
+    },
+    "opensandbox_exec": {
+      "type": "stdio",
+      "command": "opensandbox-mcp",
+      "args": [
+        "--domain",
+        "127.0.0.1:8090",
+        "--protocol",
+        "http",
+        "--request-timeout-seconds",
+        "600"
+      ],
+      "env": {
+        "OPEN_SANDBOX_API_KEY": ""
+      },
+      "timeout": 900000
     }
   }
-}
+}
