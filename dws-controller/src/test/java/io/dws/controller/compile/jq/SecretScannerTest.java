@@ -9,7 +9,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 class SecretScannerTest {
 
   @Test
-  void collectsAllAcceptedStaticFormsInSortedOrder() {
+  void givenStaticSecretsAccessForms_whenScanning_thenCollectsSortedSecretNames() {
     SecretScanner.Result result =
         SecretScanner.scan(
             "{ \"a\": ([ $secrets.apiKey ] | .[0]),"
@@ -43,7 +43,8 @@ class SecretScannerTest {
         "{$secrets} => {$secrets}",
         "$secrets.\"a\\(.x)\" => $secrets.\"a\\("
       })
-  void rejectsNonStaticAndBoundFormsNamingTheForm(String expression, String expectedForm) {
+  void givenNonStaticOrBoundSecretsForm_whenScanning_thenRejectsNamingOffendingForm(
+      String expression, String expectedForm) {
     SecretScanner.Result result = SecretScanner.scan(expression);
 
     assertThat(result.errors())
@@ -52,7 +53,7 @@ class SecretScannerTest {
   }
 
   @Test
-  void rejectsSecretNamedBulkInAllStaticForms() {
+  void givenBulkSecretName_whenScanning_thenRejectsInAllStaticForms() {
     for (String expr : new String[] {"$secrets.bulk", "$secrets.\"bulk\"", "$secrets[\"bulk\"]"}) {
       SecretScanner.Result result = SecretScanner.scan(expr);
       assertThat(result.errors())
@@ -65,7 +66,7 @@ class SecretScannerTest {
   }
 
   @Test
-  void ignoresLongerVariableNamesStringsAndComments() {
+  void givenLookalikeVariablesStringsAndComments_whenScanning_thenFindsNoSecretsOrErrors() {
     SecretScanner.Result result =
         SecretScanner.scan(
             "{ \"a\": ([ $secretsX + $secrets_2 ] | .[0]), \"hint\": \"$secrets.x\" } # $secrets.y");

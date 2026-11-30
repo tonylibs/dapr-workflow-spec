@@ -39,7 +39,8 @@ class ExpressionSiteFinderGoldenTest {
         "task-if-ignored",
         "adr-identity-examples"
       })
-  void matchesGoldenSites(String fixtureName) throws Exception {
+  void givenGoldenDefinition_whenFindingSites_thenMatchesExpectedSitesJson(String fixtureName)
+      throws Exception {
     Path dir = FIXTURES.resolve(fixtureName);
     String yaml = Files.readString(dir.resolve("definition.yaml"));
     JsonNode rawSpec = SpecParser.readRawOrThrow(yaml, WorkflowFormat.YAML);
@@ -60,7 +61,7 @@ class ExpressionSiteFinderGoldenTest {
   }
 
   @Test
-  void listsWorkflowInputBeforeTasksAndNestedTasksInDepthFirstOrder() {
+  void givenWorkflowWithNestedTasks_whenFindingSites_thenListsSitesInDepthFirstSourceOrder() {
     String yaml =
         """
         document:
@@ -95,7 +96,7 @@ class ExpressionSiteFinderGoldenTest {
   }
 
   @Test
-  void handlesTwoPlaceholdersInOneStringAsSingleV1PartWithoutSyntaxCheck() {
+  void givenTwoPlaceholdersInOneString_whenFindingSites_thenEmitsSingleV1PartWithoutSyntaxError() {
     String yaml =
         """
         document:
@@ -123,7 +124,7 @@ class ExpressionSiteFinderGoldenTest {
   }
 
   @Test
-  void keepsMultiLineRaiseDetailLiteral() {
+  void givenMultiLineRaiseDetail_whenFindingSites_thenKeepsDetailAsJsonStringConstant() {
     String yaml =
         """
         document:
@@ -161,7 +162,7 @@ class ExpressionSiteFinderGoldenTest {
   }
 
   @Test
-  void walksScheduleOnNestedUntilConsumptionStrategy() {
+  void givenScheduleOnNestedUntilStrategy_whenFindingSites_thenUsesWorkflowUntilOwners() {
     String yaml =
         """
         document:
@@ -207,7 +208,7 @@ class ExpressionSiteFinderGoldenTest {
   }
 
   @Test
-  void preservesTrailingCommentNewlineThroughFinder() {
+  void givenTemplatePartEndingInComment_whenFindingSites_thenPreservesNewlineBeforeWrapperClose() {
     String yaml =
         """
         document:

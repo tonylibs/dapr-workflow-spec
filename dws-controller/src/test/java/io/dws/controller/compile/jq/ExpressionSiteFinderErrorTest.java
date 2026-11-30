@@ -13,7 +13,7 @@ import org.junit.jupiter.api.Test;
 class ExpressionSiteFinderErrorTest {
 
   @Test
-  void rejectsCollisionWithClaimedTaskAppId() {
+  void givenSiteCollidingWithClaimedTaskAppId_whenFindingSites_thenThrowsNamingBothClaimants() {
     String yaml =
         """
         document:
@@ -52,7 +52,7 @@ class ExpressionSiteFinderErrorTest {
   }
 
   @Test
-  void rejectsSiteToSiteCollision() {
+  void givenTwoSitesDerivingSameAppId_whenFindingSites_thenThrowsNamingBothSites() {
     String yaml =
         """
         document:
@@ -91,7 +91,7 @@ class ExpressionSiteFinderErrorTest {
   }
 
   @Test
-  void rejectsOverSixtyThreeCharacterAppId() {
+  void givenSiteIdExceedingSixtyThreeChars_whenFindingSites_thenThrowsNamingOwnerAndSite() {
     String longTask = "veryLongTaskNameThatWillDefinitelyExceedSixtyThreeCharactersTotal";
     String yaml =
         """
@@ -123,7 +123,7 @@ class ExpressionSiteFinderErrorTest {
   }
 
   @Test
-  void rejectsRefusedLoopVariableName() {
+  void givenRefusedForEachVariableName_whenFindingSites_thenThrowsNamingOwnerSiteAndVariable() {
     String yaml =
         """
         document:
@@ -160,7 +160,7 @@ class ExpressionSiteFinderErrorTest {
   }
 
   @Test
-  void rejectsReservedCatchAsSecrets() {
+  void givenCatchAsNamedSecrets_whenFindingSites_thenThrowsNamingOwnerSiteAndVariable() {
     String yaml =
         """
         document:
@@ -196,7 +196,7 @@ class ExpressionSiteFinderErrorTest {
   }
 
   @Test
-  void rejectsDynamicSecretsAccess() {
+  void givenDynamicSecretsAccess_whenFindingSites_thenThrowsNamingOwnerSiteAndForm() {
     String yaml =
         """
         document:
@@ -228,7 +228,7 @@ class ExpressionSiteFinderErrorTest {
   }
 
   @Test
-  void rejectsSecretNamedBulk() {
+  void givenSecretNamedBulk_whenFindingSites_thenThrowsNamingOwnerSiteAndBulk() {
     String yaml =
         """
         document:
@@ -260,7 +260,7 @@ class ExpressionSiteFinderErrorTest {
   }
 
   @Test
-  void rejectsEmptyExpression() {
+  void givenEmptySwitchWhenExpression_whenFindingSites_thenThrowsNamingOwnerAndSite() {
     String yaml =
         """
         document:
@@ -292,7 +292,7 @@ class ExpressionSiteFinderErrorTest {
   }
 
   @Test
-  void collectsAndReportsMultipleErrorsInOneException() {
+  void givenMultipleInvalidSites_whenFindingSites_thenThrowsSingleExceptionWithAllErrors() {
     String yaml =
         """
         document:

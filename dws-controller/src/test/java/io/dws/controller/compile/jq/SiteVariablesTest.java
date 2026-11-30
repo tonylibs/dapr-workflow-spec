@@ -10,7 +10,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 class SiteVariablesTest {
 
   @Test
-  void ordersContextThenOutermostScopesThenForWhileOwnBindingsWithDeduplication() {
+  void
+      givenForWhileInNestedScopes_whenResolvingVariables_thenOrdersContextOuterAndOwnDeduplicated() {
     List<SiteVariables.Binding> enclosing =
         List.of(
             new SiteVariables.Binding("order", "outer"),
@@ -29,7 +30,7 @@ class SiteVariablesTest {
   }
 
   @Test
-  void catchConditionsReceiveOnlyContextAndErrorWithoutOuterScope() {
+  void givenCatchConditionWithOuterScope_whenResolvingVariables_thenIncludesOnlyContextAndError() {
     List<SiteVariables.Binding> enclosing =
         List.of(
             new SiteVariables.Binding("order", "outer"),
@@ -44,7 +45,7 @@ class SiteVariablesTest {
   }
 
   @Test
-  void stepSitesReceiveEnclosingScopeOnlyWithoutContext() {
+  void givenStepSiteInLoopScope_whenResolvingVariables_thenIncludesEnclosingScopeWithoutContext() {
     List<SiteVariables.Binding> enclosing =
         List.of(new SiteVariables.Binding("line", "loop"), new SiteVariables.Binding("n", "loop"));
 
@@ -56,7 +57,7 @@ class SiteVariablesTest {
   }
 
   @Test
-  void eventBoundSitesDeclareNoVariables() {
+  void givenEventBoundSite_whenResolvingVariables_thenDeclaresNoVariables() {
     List<SiteVariables.Binding> enclosing = List.of(new SiteVariables.Binding("item", "loop"));
 
     SiteVariables.Result result =
@@ -67,7 +68,7 @@ class SiteVariablesTest {
   }
 
   @Test
-  void deduplicatesContextWhenLoopVariableIsNamedContext() {
+  void givenLoopVariableNamedContext_whenResolvingVariables_thenDeduplicatesContext() {
     List<SiteVariables.Binding> enclosing =
         List.of(
             new SiteVariables.Binding("context", "loop"),
@@ -82,7 +83,8 @@ class SiteVariablesTest {
 
   @ParameterizedTest
   @ValueSource(strings = {"my-item", "1item", "a.b", "", "secrets", "ENV", "__loc__"})
-  void rejectsRefusedVariableNamesNamingVariableAndDeclaringTask(String badName) {
+  void givenRefusedVariableName_whenResolvingVariables_thenRejectsNamingVariableAndTask(
+      String badName) {
     List<SiteVariables.Binding> own = List.of(new SiteVariables.Binding(badName, "scan"));
 
     SiteVariables.Result result =

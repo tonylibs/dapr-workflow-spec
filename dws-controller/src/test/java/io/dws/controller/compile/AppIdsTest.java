@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Test;
 class AppIdsTest {
 
   @Test
-  void derivesKebabCaseDns1123AppId() {
+  void givenDottedAndCamelCaseId_whenDerivingAppId_thenReturnsKebabCaseDns1123Label() {
     assertThat(AppIds.derive("processItems.jq.while", "expression site 'processItems.jq.while'"))
         .isEqualTo("process-items-jq-while");
     assertThat(
@@ -21,7 +21,7 @@ class AppIdsTest {
   }
 
   @Test
-  void rejectsEmptyDerivedAppIdUsingSubjectVerbatim() {
+  void givenSymbolOnlyId_whenDerivingAppId_thenRejectsWithSubjectVerbatim() {
     String subject = "expression site '___' (owner 't', site 'set')";
     assertThatThrownBy(() -> AppIds.derive("___", subject))
         .isInstanceOf(CompilationException.class)
@@ -33,7 +33,7 @@ class AppIdsTest {
   }
 
   @Test
-  void rejectsNonDns1123DerivedAppIdUsingSubjectVerbatim() {
+  void givenNonAsciiId_whenDerivingAppId_thenRejectsNonDns1123WithSubjectVerbatim() {
     String subject = "expression site 'na\u00efveStep.jq.set' (owner 'na\u00efveStep', site 'set')";
     assertThatThrownBy(() -> AppIds.derive("na\u00efveStep.jq.set", subject))
         .isInstanceOf(CompilationException.class)
@@ -45,7 +45,7 @@ class AppIdsTest {
   }
 
   @Test
-  void rejectsOverSixtyThreeCharacterAppIdUsingSubjectVerbatim() {
+  void givenIdExceedingSixtyThreeChars_whenDerivingAppId_thenRejectsWithSubjectVerbatim() {
     String longId = "a".repeat(70);
     String subject = "expression site '" + longId + "' (owner 'long', site 'set')";
     assertThatThrownBy(() -> AppIds.derive(longId, subject))
@@ -59,7 +59,7 @@ class AppIdsTest {
   }
 
   @Test
-  void acceptsExactlySixtyThreeCharacterAppId() {
+  void givenSixtyThreeCharacterId_whenDerivingAppId_thenReturnsAppId() {
     String maxId = "a".repeat(63);
     assertThat(AppIds.derive(maxId, "subject")).isEqualTo(maxId);
   }

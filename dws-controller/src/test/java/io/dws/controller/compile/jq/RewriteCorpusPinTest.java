@@ -28,7 +28,9 @@ class RewriteCorpusPinTest {
   private static final Path CORPUS_CASES = Path.of("..", "conformance", "expressions", "cases");
 
   @Test
-  void everyRewriteCorpusCaseIsPinnedToItsControllerFixture() throws IOException {
+  void
+      givenRewriteCorpusCases_whenRunningFinderOnControllerFixtures_thenEveryCaseMatchesExpression()
+          throws IOException {
     Set<String> corpusCases;
     try (Stream<Path> stream = Files.list(CORPUS_CASES.resolve("templates"))) {
       corpusCases =

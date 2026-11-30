@@ -11,7 +11,8 @@ class TemplateRewriterTest {
   private static final ObjectMapper JSON = new ObjectMapper();
 
   @Test
-  void rewritesObjectArrayAndMixedConstants() throws Exception {
+  void givenObjectArrayAndMixedConstants_whenRewriting_thenProducesCombinedJqExpression()
+      throws Exception {
     JsonNode field = JSON.readTree("{\"items\": [\"${ .a }\", 2, null], \"meta\": {\"ok\": true}}");
 
     TemplateRewriter.Result result = TemplateRewriter.rewrite(field, FieldRule.TEMPLATE);
@@ -22,7 +23,8 @@ class TemplateRewriterTest {
   }
 
   @Test
-  void serializesPartFreeSubtreeAsCompactJsonInDocumentOrder() throws Exception {
+  void givenPartFreeSubtree_whenRewriting_thenSerializesAsCompactJsonInDocumentOrder()
+      throws Exception {
     JsonNode field =
         JSON.readTree("{\"z\": \"${ .z }\", \"nested\": {\"b\": 2, \"a\": [1, true, null]}}");
 
@@ -33,7 +35,7 @@ class TemplateRewriterTest {
   }
 
   @Test
-  void emitsSingleRootPartBareWithoutWrapper() throws Exception {
+  void givenSingleRootPart_whenRewriting_thenEmitsBareExpressionWithoutWrapper() throws Exception {
     JsonNode wrapped = JSON.readTree("\"${ .result }\"");
     assertThat(TemplateRewriter.rewrite(wrapped, FieldRule.DATA_FLOW).expression())
         .contains(".result");
@@ -46,7 +48,7 @@ class TemplateRewriterTest {
   }
 
   @Test
-  void wrapsDefAsEmptyAndMultiResultPartsSafely() throws Exception {
+  void givenDefAsEmptyAndMultiResultParts_whenRewriting_thenWrapsEachPartSafely() throws Exception {
     JsonNode field =
         JSON.readTree(
             "{\"a\": \"${ def inc: . + 1; .n | inc }\", \"b\": \"${ .n as $x | $x * $x }\","
@@ -63,7 +65,8 @@ class TemplateRewriterTest {
   }
 
   @Test
-  void escapesObjectKeysIncludingJqInterpolationSequence() throws Exception {
+  void givenObjectKeysWithSpecialChars_whenRewriting_thenEscapesKeysIncludingInterpolationSequence()
+      throws Exception {
     JsonNode field = JSON.readTree("{\"a\\\"b\": \"${ .x }\", \"literal\\\\(.y)\": \"${ .z }\"}");
 
     TemplateRewriter.Result result = TemplateRewriter.rewrite(field, FieldRule.TEMPLATE);
@@ -73,7 +76,8 @@ class TemplateRewriterTest {
   }
 
   @Test
-  void insertsNewlineBeforeWrapperCloseWhenPartEndsInComment() throws Exception {
+  void givenPartEndingInComment_whenRewriting_thenInsertsNewlineBeforeWrapperClose()
+      throws Exception {
     JsonNode field = JSON.readTree("{\"a\": \"${ .a # the id }\"}");
 
     TemplateRewriter.Result result = TemplateRewriter.rewrite(field, FieldRule.TEMPLATE);
@@ -82,7 +86,7 @@ class TemplateRewriterTest {
   }
 
   @Test
-  void producesNoExpressionForConstantOnlyFields() throws Exception {
+  void givenConstantOnlyField_whenRewriting_thenProducesNoExpression() throws Exception {
     assertThat(
             TemplateRewriter.rewrite(
                     JSON.readTree("{\"source\": \"api\", \"n\": 1}"), FieldRule.DATA_FLOW)
@@ -98,7 +102,7 @@ class TemplateRewriterTest {
   }
 
   @Test
-  void flagsEmptyExpressionParts() throws Exception {
+  void givenEmptyExpressionPart_whenRewriting_thenFlagsEmptyExpression() throws Exception {
     TemplateRewriter.Result wholeEmpty =
         TemplateRewriter.rewrite(JSON.readTree("\"${}\""), FieldRule.WHOLE);
     assertThat(wholeEmpty.hasEmptyExpression()).isTrue();

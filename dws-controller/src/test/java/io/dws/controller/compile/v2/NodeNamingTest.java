@@ -110,7 +110,7 @@ class NodeNamingTest {
   }
 
   @Test
-  void preservesExactAppIdErrorMessages() {
+  void givenInvalidNodeId_whenDerivingAppId_thenPreservesExactErrorMessages() {
     assertThatThrownBy(() -> NodeNaming.appId("___"))
         .isInstanceOf(CompilationException.class)
         .hasMessage(

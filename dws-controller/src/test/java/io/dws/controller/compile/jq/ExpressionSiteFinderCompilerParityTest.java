@@ -31,7 +31,8 @@ class ExpressionSiteFinderCompilerParityTest {
   private final V2StructuralCompiler v2Compiler = new V2StructuralCompiler();
 
   @Test
-  void producesIdenticalSitesFromV1AndV2ClaimedAppIds() {
+  void
+      givenDefinitionAcceptedByBothCompilers_whenFindingSitesWithV1AndV2Claims_thenReturnsIdenticalSites() {
     String definition =
         """
         document:
@@ -81,7 +82,7 @@ class ExpressionSiteFinderCompilerParityTest {
   }
 
   @Test
-  void neitherCompilerCallsFinderYetSoDynamicSecretsStillCompile() {
+  void givenDynamicSecretsDefinition_whenCompilingWithV1AndV2_thenBothStillCompileUnchanged() {
     String definitionWithDynamicSecrets =
         """
         document:

@@ -21,7 +21,7 @@ import org.junit.jupiter.api.Test;
 class ClaimedAppIdsTest {
 
   @Test
-  void v1PlanClaimsStepNamesAndOrchestratorAppId() {
+  void givenV1DeploymentPlan_whenCollectingClaimedAppIds_thenClaimsStepsAndOrchestrator() {
     DeploymentPlan v1 =
         new DeploymentPlan(
             "order-flow",
@@ -59,7 +59,7 @@ class ClaimedAppIdsTest {
   }
 
   @Test
-  void v2PlanClaimsEveryNodeAppIdAndFunctionAppId() {
+  void givenV2DeploymentPlan_whenCollectingClaimedAppIds_thenClaimsNodesAndFunctionAppIds() {
     SingleNodeDefinition.Envelope envelope =
         new SingleNodeDefinition.Envelope("order-flow", "order-flow@v12345678");
     FlowScope doScope = FlowScope.of("do", List.of());
@@ -122,7 +122,7 @@ class ClaimedAppIdsTest {
   }
 
   @Test
-  void mapFactoryCopiesDefensivelyAndPreservesClaimants() {
+  void givenClaimantMap_whenCreatingClaimedAppIds_thenCopiesDefensivelyAndPreservesClaimants() {
     Map<String, String> source = new LinkedHashMap<>();
     source.put("process-items-jq-while", "task 'processItemsJqWhile'");
 

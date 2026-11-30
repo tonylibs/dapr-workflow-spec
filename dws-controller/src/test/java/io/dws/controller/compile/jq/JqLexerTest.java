@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Test;
 class JqLexerTest {
 
   @Test
-  void tokenizesVariablesIdentifiersPunctuationAndStrings() {
+  void givenJqExpression_whenLexing_thenEmitsVariablesIdentifiersPunctuationAndStrings() {
     JqLexer.Result result = JqLexer.lex("$secrets.apiKey + $item[\"x\"]");
 
     assertThat(result.endsInComment()).isFalse();
@@ -27,7 +27,7 @@ class JqLexerTest {
   }
 
   @Test
-  void decodesStringEscapesIncludingUnicodeAndSurrogatePairs() {
+  void givenEscapedStringLiteral_whenLexing_thenDecodesEscapesAndSurrogatePairs() {
     JqLexer.Result result = JqLexer.lex("\"a\\\"b\\\\c\\/d\\n\\t\\u0041\\uD83D\\uDE00\"");
 
     assertThat(result.tokens()).hasSize(1);
@@ -36,7 +36,7 @@ class JqLexerTest {
   }
 
   @Test
-  void descendsIntoNestedStringInterpolation() {
+  void givenNestedStringInterpolation_whenLexing_thenDescendsIntoInterpolatedTokens() {
     JqLexer.Result result = JqLexer.lex("\"Bearer \\($secrets.\"token\" + \"(\\($x))\")\"");
 
     List<String> variables =
@@ -55,7 +55,7 @@ class JqLexerTest {
   }
 
   @Test
-  void ignoresCommentsAndTracksTrailingCommentFlag() {
+  void givenJqComments_whenLexing_thenSkipsCommentsAndTracksTrailingCommentFlag() {
     JqLexer.Result trailing = JqLexer.lex(".a # $secrets.ignored");
     assertThat(trailing.endsInComment()).isTrue();
     assertThat(trailing.tokens()).extracting(JqLexer.Token::text).containsExactly(".", "a");
@@ -76,7 +76,7 @@ class JqLexerTest {
   }
 
   @Test
-  void doesNotSplitLongerVariableNamesStartingWithSecrets() {
+  void givenSecretsPrefixVariables_whenLexing_thenKeepsFullVariableNamesIntact() {
     JqLexer.Result result = JqLexer.lex("$secretsX + $secrets_1");
 
     assertThat(result.tokens())

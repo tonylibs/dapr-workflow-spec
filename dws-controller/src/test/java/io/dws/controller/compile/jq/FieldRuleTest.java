@@ -11,7 +11,8 @@ class FieldRuleTest {
   private static final ObjectMapper JSON = new ObjectMapper();
 
   @Test
-  void wholeRuleHandlesWrappedBareWhitespaceBlankAndEmptyWrapper() throws Exception {
+  void givenWholeRule_whenDetectingRootStrings_thenHandlesWrappedBareBlankAndEmptyWrapper()
+      throws Exception {
     assertThat(FieldRule.WHOLE.detectRootString("${ .x }")).contains(".x");
     assertThat(FieldRule.WHOLE.detectRootString("  ${  .x + 1  }  ")).contains(".x + 1");
     assertThat(FieldRule.WHOLE.detectRootString(".x")).contains(".x");
@@ -24,7 +25,8 @@ class FieldRuleTest {
   }
 
   @Test
-  void dataFlowRuleDistinguishesStringFormFromObjectForm() throws Exception {
+  void givenDataFlowRule_whenDetectingStrings_thenDistinguishesRootFormFromNestedForm()
+      throws Exception {
     // String form: bare or wrapped string is always an expression (whole rule)
     assertThat(FieldRule.DATA_FLOW.detectRootString(".order")).contains(".order");
     assertThat(FieldRule.DATA_FLOW.detectRootString("${ .order }")).contains(".order");
@@ -38,7 +40,7 @@ class FieldRuleTest {
   }
 
   @Test
-  void templateRuleMatchesV1TrimStartsWithEndsWithWithoutBraceBalancing() {
+  void givenTemplateRule_whenDetectingNestedStrings_thenMatchesV1WrapperWithoutBraceBalancing() {
     assertThat(FieldRule.TEMPLATE.detectNestedString("${ .a }")).contains(".a");
     assertThat(FieldRule.TEMPLATE.detectNestedString("  ${ .a }  ")).contains(".a");
     assertThat(FieldRule.TEMPLATE.detectNestedString("${}")).contains("");
@@ -52,7 +54,8 @@ class FieldRuleTest {
   }
 
   @Test
-  void templateRuleNeverEvaluatesObjectKeysAndFindsNestedLeaves() throws Exception {
+  void givenTemplateRuleObject_whenRewriting_thenSkipsKeysAndRewritesNestedLeaves()
+      throws Exception {
     JsonNode field =
         JSON.readTree("{\"${ .key }\": \"literal\", \"nested\": [\"${ .v }\", \"plain\"]}");
     TemplateRewriter.Result result = TemplateRewriter.rewrite(field, FieldRule.TEMPLATE);
@@ -62,8 +65,7 @@ class FieldRuleTest {
   }
 
   @Test
-  void topLevelRuleEvaluatesOnlyTopLevelStringsAndLeavesNestedWrappedStringsConstant()
-      throws Exception {
+  void givenTopLevelRule_whenRewritingObject_thenEvaluatesOnlyTopLevelStrings() throws Exception {
     assertThat(FieldRule.TOP_LEVEL.detectRootString("${ .x }")).contains(".x");
     assertThat(FieldRule.TOP_LEVEL.detectRootString(".y")).contains(".y");
     assertThat(FieldRule.TOP_LEVEL.detectRootString("   ")).isEmpty();
@@ -81,7 +83,7 @@ class FieldRuleTest {
   }
 
   @Test
-  void balancedRuleReproducesA2aBraceBalancedWrapper() {
+  void givenBalancedRule_whenDetectingStrings_thenReproducesA2aBraceBalancedWrapper() {
     assertThat(FieldRule.BALANCED.detectRootString(".payload")).contains(".payload");
     assertThat(FieldRule.BALANCED.detectRootString("${ .payload }")).contains(".payload");
 
@@ -101,7 +103,8 @@ class FieldRuleTest {
   }
 
   @Test
-  void raiseRuleUsesSdkRegexWithoutDotallAndKeepsStatusConstant() throws Exception {
+  void givenRaiseRule_whenRewritingErrorObject_thenAppliesNonDotallSdkRegexAndKeepsStatusConstant()
+      throws Exception {
     assertThat(FieldRule.RAISE.detectTopLevelProperty("title", "${ .reason }")).contains(".reason");
     assertThat(FieldRule.RAISE.detectTopLevelProperty("type", "  ${ .type }  ")).contains(".type");
     assertThat(FieldRule.RAISE.detectTopLevelProperty("instance", "${ .id }")).contains(".id");
