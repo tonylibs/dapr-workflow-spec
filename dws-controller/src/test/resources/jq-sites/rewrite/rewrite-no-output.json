@@ -1,0 +1,1 @@
+{"case": "templates/rewrite-no-output", "rule": "template", "field": {"a": "${ empty }", "b": 1}}

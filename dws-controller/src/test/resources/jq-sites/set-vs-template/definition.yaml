@@ -1,0 +1,20 @@
+document:
+  dsl: '1.0.0'
+  namespace: default
+  name: set-vs-template
+  version: '1.0.0'
+do:
+  - compare:
+      set:
+        a: '${ .x }'
+        b: .y
+        c:
+          d: '${ .z }'
+        e: 1
+      output:
+        as:
+          id: '${ .id }'
+          source: api
+          note: 'cost ${ .x }'
+          nested:
+            val: '${ .v }'

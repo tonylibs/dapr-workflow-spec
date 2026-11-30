@@ -1,0 +1,1 @@
+{"case": "templates/rewrite-mixed-constants", "rule": "template", "field": {"items": ["${ .a }", 2, null], "meta": {"ok": true}}}

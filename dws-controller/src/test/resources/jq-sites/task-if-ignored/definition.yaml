@@ -1,0 +1,10 @@
+document:
+  dsl: '1.0.0'
+  namespace: default
+  name: task-if-ignored
+  version: '1.0.0'
+do:
+  - conditionalSet:
+      if: '${ .enabled }'
+      set:
+        flag: true

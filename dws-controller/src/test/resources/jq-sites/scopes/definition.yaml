@@ -1,0 +1,33 @@
+document:
+  dsl: '1.0.0'
+  namespace: default
+  name: scopes-demo
+  version: '1.0.0'
+do:
+  - outer:
+      for:
+        each: order
+        in: '${ .orders }'
+      do:
+        - guard:
+            try:
+              - forkWork:
+                  fork:
+                    branches:
+                      - branchGroup:
+                          do:
+                            - leafInBranch:
+                                set:
+                                  ref: '$order.id'
+            catch:
+              as: err
+              when: '${ $err.status == 503 }'
+              do:
+                - inner:
+                    for:
+                      in: '${ .retries }'
+                    while: '${ $item != null }'
+                    do:
+                      - insideInner:
+                          set:
+                            label: '$order.id'

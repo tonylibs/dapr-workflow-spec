@@ -1,0 +1,8 @@
+name: templates/rewrite-array
+test: givenRewrittenArrayTemplate_whenEvaluated_thenArrayElementsEvaluatedAndLiteralsKept
+area: templates
+summary: 'Controller rewrite of an array with a wrapped part and literal elements matches v1.'
+source: 'v1 behavior, dws-orchestrator/src/main/java/io/dws/orchestrator/expr/JqEvaluator.java:83'
+expression: '[ ([ .first ] | .[0]), "literal", 2 ]'
+input: {"first":"a"}
+expect: { result: ["a","literal",2], truthy: true }

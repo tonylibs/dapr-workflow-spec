@@ -1,0 +1,22 @@
+document:
+  dsl: '1.0.0'
+  namespace: default
+  name: constant-only
+  version: '1.0.0'
+do:
+  - staticStep:
+      set:
+        count: 1
+        active: true
+        nested:
+          note: '${ .notEvaluatedInSet }'
+      output:
+        as:
+          source: api
+          n: 1
+  - staticRaise:
+      raise:
+        error:
+          type: 'https://example.com/errors/static'
+          status: 400
+          title: 'Bad request'

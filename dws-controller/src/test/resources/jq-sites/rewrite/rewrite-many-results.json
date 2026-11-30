@@ -1,0 +1,1 @@
+{"case": "templates/rewrite-many-results", "rule": "template", "field": {"a": "${ .[] }", "b": "kept"}}

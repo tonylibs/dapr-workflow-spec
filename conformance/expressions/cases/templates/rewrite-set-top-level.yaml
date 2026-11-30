@@ -1,0 +1,8 @@
+name: templates/rewrite-set-top-level
+test: givenRewrittenSetTopLevel_whenEvaluated_thenTopLevelStringsEvaluatedAndNestedTemplateKeptLiteral
+area: templates
+summary: 'Controller rewrite of set evaluates top-level wrapped and bare strings while leaving nested ${ } literal, matching v1.'
+source: 'v1 behavior, dws-orchestrator/src/main/java/io/dws/orchestrator/workflow/activity/EvaluateSetActivity.java:88'
+expression: '{ "a": ([ .x ] | .[0]), "b": ([ .y ] | .[0]), "c": {"d":"${ .z }"}, "e": 1 }'
+input: {"x":10,"y":"ok","z":99}
+expect: { result: {"a":10,"b":"ok","c":{"d":"${ .z }"},"e":1}, truthy: true }

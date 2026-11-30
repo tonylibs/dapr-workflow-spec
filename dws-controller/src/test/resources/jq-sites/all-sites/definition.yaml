@@ -1,0 +1,209 @@
+document:
+  dsl: '1.0.0'
+  namespace: default
+  name: all-sites
+  version: '1.0.0'
+use:
+  retries:
+    transient:
+      when: '${ $error.status == 503 }'
+      exceptWhen: '${ $error.status == 400 }'
+  errors:
+    notFound:
+      type: 'https://example.com/errors/not-found'
+      status: 404
+      title: '${ .title }'
+      detail: 'static detail'
+input:
+  from: '${ .payload }'
+output:
+  as:
+    done: '${ .finished }'
+    source: api
+schedule:
+  on:
+    any:
+      - with:
+          type: com.example.order.created
+          data:
+            amount: '${ .amount > 0 }'
+        correlate:
+          orderId:
+            from: '${ .orderId }'
+    until: '${ .stopTrigger }'
+do:
+  - prepare:
+      input:
+        from: .raw
+      set:
+        total: '${ .price * .qty }'
+        tag: .tag
+        nested:
+          keep: '${ .ignored }'
+        count: 1
+      output:
+        as: '${ . }'
+      export:
+        as:
+          orderId: '${ .id }'
+  - route:
+      switch:
+        - highValue:
+            when: '${ .total > 100 }'
+            then: callHttp
+        - fallback:
+            then: end
+  - loopItems:
+      for:
+        each: item
+        in: '${ .items }'
+        at: idx
+      while: '${ $idx < 10 }'
+      do:
+        - callHttp:
+            call: http
+            with:
+              method: post
+              endpoint: https://api.example.com/items
+              headers:
+                X-Item: '${ $item.id }'
+              query:
+                idx: '${ $idx }'
+              body:
+                payload: '${ $item }'
+                staticFlag: true
+  - callOpenapi:
+      call: openapi
+      with:
+        document:
+          endpoint: https://api.example.com/openapi.json
+        operationId: createOrder
+        parameters:
+          id: .id
+          wrapped: '${ .code }'
+          nested:
+            literal: '${ .stay }'
+  - callGrpc:
+      call: grpc
+      with:
+        service:
+          name: orders.OrderService
+          host: orders.internal
+          port: 50051
+        method: Create
+        arguments:
+          id: '${ .id }'
+  - callAsyncapi:
+      call: asyncapi
+      with:
+        document:
+          endpoint: https://api.example.com/asyncapi.json
+        operation: publishOrder
+        message:
+          payload: '${ .order }'
+  - callA2a:
+      call: a2a
+      with:
+        server:
+          endpoint: https://agent.example.com/rpc
+        method: message/send
+        parameters:
+          q: '${ .query }'
+          label: '${a} ${b}'
+  - runShell:
+      run:
+        shell:
+          command: ./process.sh
+          arguments:
+            id: '${ .id }'
+          environment:
+            MODE: '${ .mode }'
+  - runScript:
+      run:
+        script:
+          language: python
+          code: 'print("hello")'
+          arguments:
+            arg: '${ .arg }'
+          environment:
+            ENV_VAL: '${ .envVal }'
+  - emitDone:
+      emit:
+        event:
+          with:
+            type: com.example.done
+            data: '${ .result }'
+  - listenOne:
+      listen:
+        to:
+          one:
+            with:
+              type: com.example.approved
+              subject: '${ .orderId }'
+              data:
+                ok: '${ .approved }'
+            correlate:
+              orderId:
+                expect: '${ .orderId }'
+                from: '${ .id }'
+  - listenAll:
+      listen:
+        to:
+          all:
+            - with:
+                type: com.example.paid
+                subject: '${ .orderId }'
+            - with:
+                type: com.example.packed
+                data: '${ .packed }'
+  - listenAny:
+      listen:
+        to:
+          any:
+            - with:
+                type: com.example.tick
+                data: '${ .tick }'
+          until: '${ .done }'
+  - listenUntilStrategy:
+      listen:
+        to:
+          any:
+            - with:
+                type: com.example.progress
+                data: '${ .pct }'
+          until:
+            one:
+              with:
+                type: com.example.stop
+                subject: '${ .stopSubject }'
+                data: '${ .stopData }'
+  - guarded:
+      try:
+        - raiseRef:
+            raise:
+              error: notFound
+        - raiseInline:
+            raise:
+              error:
+                type: 'https://example.com/errors/custom'
+                status: 422
+                instance: '${ .instance }'
+                detail: '${ .detail }'
+      catch:
+        as: err
+        when: '${ $err.status >= 400 }'
+        exceptWhen: '${ $err.status == 404 }'
+        retry: transient
+        do:
+          - recover:
+              set:
+                recovered: '$err.title'
+  - guardedInlineRetry:
+      try:
+        - noop:
+            set:
+              ok: true
+      catch:
+        retry:
+          when: '${ $error.status == 502 }'
+          exceptWhen: '${ $error.status == 401 }'

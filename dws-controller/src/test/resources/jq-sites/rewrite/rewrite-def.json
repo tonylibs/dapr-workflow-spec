@@ -1,0 +1,1 @@
+{"case": "templates/rewrite-def", "rule": "template", "field": {"a": "${ def inc: . + 1; .n | inc }", "b": "${ .n }"}}

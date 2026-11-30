@@ -66,7 +66,9 @@ class NodeNamingTest {
         .isInstanceOf(CompilationException.class)
         .hasMessageContaining("na\u00efveStep")
         .hasMessageContaining("na\u00efve-step")
-        .hasMessageContaining("DNS-1123");
+        .hasMessageContaining("DNS-1123")
+        .hasMessageEndingWith(
+            "a node's name must use only ASCII lowercase letters, digits, and dashes");
   }
 
   @Test
@@ -107,6 +109,32 @@ class NodeNamingTest {
     assertThat(NodeNaming.tryBodyNodeId("fulfillOrder")).isEqualTo("fulfillOrder.try");
     assertThat(NodeNaming.appId(NodeNaming.tryBodyNodeId("fulfillOrder")))
         .isEqualTo("fulfill-order-try");
+  }
+
+  @Test
+  void givenInvalidNodeId_whenDerivingAppId_thenPreservesExactErrorMessages() {
+    assertThatThrownBy(() -> NodeNaming.appId("___"))
+        .isInstanceOf(CompilationException.class)
+        .hasMessage(
+            "Workflow definition is invalid: node '___' produces an empty app ID; DNS-1123 labels"
+                + " must contain at least one alphanumeric character");
+
+    assertThatThrownBy(() -> NodeNaming.appId("na\u00efveStep"))
+        .isInstanceOf(CompilationException.class)
+        .hasMessage(
+            "Workflow definition is invalid: node 'na\u00efveStep' derives the app ID"
+                + " 'na\u00efve-step', which is not a DNS-1123 label; a node's name must use only"
+                + " ASCII lowercase letters, digits, and dashes");
+
+    String longName = "a".repeat(70);
+    assertThatThrownBy(() -> NodeNaming.appId(longName))
+        .isInstanceOf(CompilationException.class)
+        .hasMessage(
+            "Workflow definition is invalid: node '"
+                + longName
+                + "' derives the app ID '"
+                + longName
+                + "' (70 characters), which exceeds the 63-character DNS-1123 label limit");
   }
 
   @Test

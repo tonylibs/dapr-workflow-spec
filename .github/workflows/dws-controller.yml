@@ -7,10 +7,12 @@ on:
       - 'dws-controller-v*'
     paths:
       - 'dws-controller/**'
+      - 'conformance/expressions/**'
       - '.github/workflows/dws-controller.yml'
   pull_request:
     paths:
       - 'dws-controller/**'
+      - 'conformance/expressions/**'
       - '.github/workflows/dws-controller.yml'
   workflow_dispatch:
 

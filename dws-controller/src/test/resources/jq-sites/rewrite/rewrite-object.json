@@ -1,0 +1,1 @@
+{"case": "templates/rewrite-object", "rule": "template", "field": {"id": "${ .id }", "source": "api"}}

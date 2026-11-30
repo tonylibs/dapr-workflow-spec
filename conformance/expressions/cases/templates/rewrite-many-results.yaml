@@ -1,0 +1,8 @@
+name: templates/rewrite-many-results
+test: givenRewrittenPartWithManyResults_whenEvaluated_thenFirstResultWins
+area: templates
+summary: 'Controller rewrite takes the first output of a multi-result part, matching v1.'
+source: 'v1 behavior, dws-orchestrator/src/main/java/io/dws/orchestrator/expr/JqEvaluator.java:50'
+expression: '{ "a": ([ .[] ] | .[0]), "b": "kept" }'
+input: [3,4]
+expect: { result: {"a":3,"b":"kept"}, truthy: true }

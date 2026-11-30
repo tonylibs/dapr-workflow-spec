@@ -1,0 +1,1 @@
+{"case": "templates/rewrite-array", "rule": "template", "field": ["${ .first }", "literal", 2]}

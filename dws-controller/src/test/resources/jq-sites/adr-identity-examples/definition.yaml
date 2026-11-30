@@ -1,0 +1,32 @@
+document:
+  dsl: '1.0.0'
+  namespace: default
+  name: order-flow
+  version: '1.0.0'
+schedule:
+  on:
+    one:
+      with:
+        type: com.example.order.created
+        data:
+          priority: '${ .priority }'
+do:
+  - processItems:
+      for:
+        in: .items
+      while: '${ $item.remaining > 0 }'
+      do:
+        - noop:
+            set:
+              ok: true
+  - fulfillOrder:
+      try:
+        - charge:
+            set:
+              ok: true
+      catch:
+        when: '${ $error.status == 503 }'
+        do:
+          - fallback:
+              set:
+                ok: false
