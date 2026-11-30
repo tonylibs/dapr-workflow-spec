@@ -1,0 +1,47 @@
+{
+  "mcpServers": {
+    "notion": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "mcp-remote",
+        "https://mcp.notion.com/mcp"
+      ]
+    },
+    "exa": {
+      "url": "https://mcp.exa.ai/mcp",
+      "headers": {
+        "x-api-key": "${EXA_API_KEY}"
+      }
+    },
+    "context7": {
+      "url": "https://mcp.context7.com/mcp",
+      "headers": {
+        "Authorization": "Bearer ${CONTEXT7_API_KEY}"
+      }
+    },
+    "opensandbox": {
+      "command": "opensandbox-mcp",
+      "args": [
+        "--domain",
+        "localhost:8080",
+        "--protocol",
+        "http"
+      ]
+    },
+    "opensandbox_exec": {
+      "command": "opensandbox-mcp",
+      "args": [
+        "--domain",
+        "127.0.0.1:8090",
+        "--protocol",
+        "http",
+        "--request-timeout-seconds",
+        "600"
+      ],
+      "env": {
+        "OPEN_SANDBOX_API_KEY": ""
+      }
+    }
+  }
+}
