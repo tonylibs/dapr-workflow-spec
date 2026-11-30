@@ -7,6 +7,7 @@ import io.dws.controller.compile.jq.SiteVariables.ScopeKind;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import lombok.experimental.UtilityClass;
 
 /**
@@ -20,6 +21,32 @@ class SiteWalker {
   private static final String DEFAULT_FOR_AT = "index";
   private static final String DEFAULT_CATCH_AS = "error";
 
+  /** Catch and retry condition fields, in emission order. */
+  private static final List<String> CONDITION_FIELDS = List.of("when", "exceptWhen");
+
+  /** {@code run.shell} / {@code run.script} fields, in emission order. */
+  private static final List<String> RUN_FIELDS = List.of("arguments", "environment");
+
+  /**
+   * {@code with} fields per {@code call} kind, in emission order (spec field table). Call kinds not
+   * listed have no expression sites.
+   */
+  private static final Map<String, List<CallSite>> CALL_SITES =
+      Map.of(
+          "http",
+          List.of(
+              new CallSite("headers", FieldRule.TEMPLATE),
+              new CallSite("query", FieldRule.TEMPLATE),
+              new CallSite("body", FieldRule.TEMPLATE)),
+          "openapi",
+          List.of(new CallSite("parameters", FieldRule.TOP_LEVEL)),
+          "grpc",
+          List.of(new CallSite("arguments", FieldRule.TEMPLATE)),
+          "asyncapi",
+          List.of(new CallSite("message", FieldRule.TEMPLATE)),
+          "a2a",
+          List.of(new CallSite("parameters", FieldRule.BALANCED)));
+
   record Candidate(
       String owner,
       String site,
@@ -30,514 +57,303 @@ class SiteWalker {
       List<Binding> ownBindings) {}
 
   static List<Candidate> walk(JsonNode rawSpec, String workflow) {
-    List<Candidate> candidates = new ArrayList<>();
     if (rawSpec == null || !rawSpec.isObject()) {
       return List.of();
     }
-
-    emit(
-        candidates,
-        workflow,
-        "input.from",
-        rawSpec.path("input").get("from"),
-        FieldRule.DATA_FLOW,
-        ScopeKind.WITH_CONTEXT,
-        List.of(),
-        List.of());
-
-    walkTaskList(rawSpec.get("do"), List.of(), rawSpec, candidates);
-
-    emit(
-        candidates,
-        workflow,
-        "output.as",
-        rawSpec.path("output").get("as"),
-        FieldRule.DATA_FLOW,
-        ScopeKind.WITH_CONTEXT,
-        List.of(),
-        List.of());
-
-    walkEventStrategy(
-        rawSpec.path("schedule").get("on"), workflow, "on", true, List.of(), candidates);
-
-    return List.copyOf(candidates);
+    Walk walk = new Walk(rawSpec);
+    walk.workflow(new Owner(workflow, List.of()));
+    return List.copyOf(walk.out);
   }
 
-  private static void walkTaskList(
-      JsonNode list, List<Binding> scope, JsonNode root, List<Candidate> out) {
-    if (list == null || !list.isArray()) {
-      return;
+  /** One {@code with} field of a {@code call} task; its site name is {@code with.<field>}. */
+  private record CallSite(String field, FieldRule rule) {}
+
+  /** An owner path plus the enclosing scope variables every site under it inherits. */
+  private record Owner(String name, List<Binding> scope) {
+    Owner child(String segment) {
+      return new Owner(name + "." + segment, scope);
     }
-    for (JsonNode entry : list) {
-      if (entry == null || !entry.isObject() || entry.isEmpty()) {
-        continue;
+  }
+
+  /** One walk over one definition: holds the root (for {@code use.*} lookups) and the output. */
+  private static final class Walk {
+    private final JsonNode root;
+    private final List<Candidate> out = new ArrayList<>();
+
+    private Walk(JsonNode root) {
+      this.root = root;
+    }
+
+    private void workflow(Owner owner) {
+      dataFlow(owner, "input.from", root.path("input").get("from"));
+      taskList(root.get("do"), owner.scope());
+      dataFlow(owner, "output.as", root.path("output").get("as"));
+      eventStrategy(root.path("schedule").get("on"), owner, "on", true);
+    }
+
+    private void taskList(JsonNode list, List<Binding> scope) {
+      if (list == null || !list.isArray()) {
+        return;
       }
-      Map.Entry<String, JsonNode> taskEntry = entry.properties().iterator().next();
-      String taskName = taskEntry.getKey();
-      JsonNode body = taskEntry.getValue();
-      if (body == null || !body.isObject()) {
-        continue;
+      for (JsonNode entry : list) {
+        singleEntry(entry)
+            .filter(task -> task.getValue().isObject())
+            .ifPresent(task -> task(new Owner(task.getKey(), scope), task.getValue()));
       }
-      walkTask(taskName, body, scope, root, out);
-    }
-  }
-
-  private static void walkTask(
-      String taskName, JsonNode body, List<Binding> scope, JsonNode root, List<Candidate> out) {
-    emit(
-        out,
-        taskName,
-        "input.from",
-        body.path("input").get("from"),
-        FieldRule.DATA_FLOW,
-        ScopeKind.WITH_CONTEXT,
-        scope,
-        List.of());
-
-    if (body.has("for")) {
-      walkFor(taskName, body, scope, root, out);
-    } else if (body.has("try")) {
-      walkTry(taskName, body, scope, root, out);
-    } else if (body.has("fork")) {
-      walkTaskList(body.path("fork").get("branches"), scope, root, out);
-    } else if (body.has("do")) {
-      walkTaskList(body.get("do"), scope, root, out);
-    } else if (body.has("set")) {
-      emit(
-          out,
-          taskName,
-          "set",
-          body.get("set"),
-          FieldRule.TOP_LEVEL,
-          ScopeKind.SCOPE_ONLY,
-          scope,
-          List.of());
-    } else if (body.has("switch")) {
-      walkSwitch(taskName, body.get("switch"), scope, out);
-    } else if (body.has("raise")) {
-      walkRaise(taskName, body.get("raise"), scope, root, out);
-    } else if (body.has("emit")) {
-      emit(
-          out,
-          taskName,
-          "emit",
-          body.path("emit").path("event").get("with"),
-          FieldRule.TEMPLATE,
-          ScopeKind.SCOPE_ONLY,
-          scope,
-          List.of());
-    } else if (body.has("call")) {
-      walkCall(taskName, body, scope, out);
-    } else if (body.has("run")) {
-      walkRun(taskName, body.get("run"), scope, out);
-    } else if (body.has("listen")) {
-      walkEventStrategy(body.path("listen").get("to"), taskName, "to", false, scope, out);
     }
 
-    emit(
-        out,
-        taskName,
-        "output.as",
-        body.path("output").get("as"),
-        FieldRule.DATA_FLOW,
-        ScopeKind.WITH_CONTEXT,
-        scope,
-        List.of());
-    emit(
-        out,
-        taskName,
-        "export.as",
-        body.path("export").get("as"),
-        FieldRule.DATA_FLOW,
-        ScopeKind.WITH_CONTEXT,
-        scope,
-        List.of());
-  }
+    private void task(Owner owner, JsonNode body) {
+      dataFlow(owner, "input.from", body.path("input").get("from"));
 
-  private static void walkFor(
-      String taskName, JsonNode body, List<Binding> scope, JsonNode root, List<Candidate> out) {
-    JsonNode forCfg = body.get("for");
-    String eachName = textOrDefault(forCfg, "each", DEFAULT_FOR_EACH);
-    String atName = textOrDefault(forCfg, "at", DEFAULT_FOR_AT);
-    List<Binding> ownBindings =
-        List.of(new Binding(eachName, taskName), new Binding(atName, taskName));
-
-    if (forCfg != null && forCfg.isObject()) {
-      emit(
-          out,
-          taskName,
-          "in",
-          forCfg.get("in"),
-          FieldRule.WHOLE,
-          ScopeKind.WITH_CONTEXT,
-          scope,
-          List.of());
-    }
-    emit(
-        out,
-        taskName,
-        "while",
-        body.get("while"),
-        FieldRule.WHOLE,
-        ScopeKind.FOR_WHILE,
-        scope,
-        ownBindings);
-
-    walkTaskList(body.get("do"), append(scope, ownBindings), root, out);
-  }
-
-  private static void walkTry(
-      String taskName, JsonNode body, List<Binding> scope, JsonNode root, List<Candidate> out) {
-    walkTaskList(body.get("try"), scope, root, out);
-
-    JsonNode catchNode = body.get("catch");
-    if (catchNode == null || !catchNode.isObject()) {
-      return;
-    }
-
-    String catchOwner = taskName + ".catch";
-    String asName = textOrDefault(catchNode, "as", DEFAULT_CATCH_AS);
-    List<Binding> catchOwn = List.of(new Binding(asName, taskName));
-
-    emit(
-        out,
-        catchOwner,
-        "when",
-        catchNode.get("when"),
-        FieldRule.WHOLE,
-        ScopeKind.CATCH_CONDITION,
-        scope,
-        catchOwn);
-    emit(
-        out,
-        catchOwner,
-        "exceptWhen",
-        catchNode.get("exceptWhen"),
-        FieldRule.WHOLE,
-        ScopeKind.CATCH_CONDITION,
-        scope,
-        catchOwn);
-
-    JsonNode retryNode = resolveUseRef(catchNode.get("retry"), root, "retries");
-    if (retryNode != null && retryNode.isObject()) {
-      emit(
-          out,
-          catchOwner,
-          "retry.when",
-          retryNode.get("when"),
-          FieldRule.WHOLE,
-          ScopeKind.CATCH_CONDITION,
-          scope,
-          catchOwn);
-      emit(
-          out,
-          catchOwner,
-          "retry.exceptWhen",
-          retryNode.get("exceptWhen"),
-          FieldRule.WHOLE,
-          ScopeKind.CATCH_CONDITION,
-          scope,
-          catchOwn);
-    }
-
-    walkTaskList(catchNode.get("do"), append(scope, catchOwn), root, out);
-  }
-
-  private static void walkSwitch(
-      String taskName, JsonNode cases, List<Binding> scope, List<Candidate> out) {
-    if (cases == null || !cases.isArray()) {
-      return;
-    }
-    for (int i = 0; i < cases.size(); i++) {
-      JsonNode item = cases.get(i);
-      if (item == null || !item.isObject() || item.isEmpty()) {
-        continue;
+      if (body.has("for")) {
+        forTask(owner, body);
+      } else if (body.has("try")) {
+        tryTask(owner, body);
+      } else if (body.has("fork")) {
+        taskList(body.path("fork").get("branches"), owner.scope());
+      } else if (body.has("do")) {
+        taskList(body.get("do"), owner.scope());
+      } else if (body.has("set")) {
+        step(owner, "set", body.get("set"), FieldRule.TOP_LEVEL);
+      } else if (body.has("switch")) {
+        switchTask(owner, body.get("switch"));
+      } else if (body.has("raise")) {
+        raiseTask(owner, body.get("raise"));
+      } else if (body.has("emit")) {
+        step(owner, "emit", body.path("emit").path("event").get("with"), FieldRule.TEMPLATE);
+      } else if (body.has("call")) {
+        callTask(owner, body);
+      } else if (body.has("run")) {
+        runTask(owner, body.get("run"));
+      } else if (body.has("listen")) {
+        eventStrategy(body.path("listen").get("to"), owner, "to", false);
       }
-      JsonNode caseBody = item.properties().iterator().next().getValue();
-      if (caseBody != null && caseBody.isObject()) {
-        emit(
-            out,
-            taskName,
-            "switch." + i + ".when",
-            caseBody.get("when"),
+
+      dataFlow(owner, "output.as", body.path("output").get("as"));
+      dataFlow(owner, "export.as", body.path("export").get("as"));
+    }
+
+    private void forTask(Owner owner, JsonNode body) {
+      JsonNode forCfg = body.get("for");
+      List<Binding> loopBindings =
+          List.of(
+              new Binding(textOrDefault(forCfg, "each", DEFAULT_FOR_EACH), owner.name()),
+              new Binding(textOrDefault(forCfg, "at", DEFAULT_FOR_AT), owner.name()));
+
+      site(owner, "in", body.path("for").get("in"), FieldRule.WHOLE, ScopeKind.WITH_CONTEXT);
+      site(owner, "while", body.get("while"), FieldRule.WHOLE, ScopeKind.FOR_WHILE, loopBindings);
+
+      taskList(body.get("do"), append(owner.scope(), loopBindings));
+    }
+
+    private void tryTask(Owner owner, JsonNode body) {
+      taskList(body.get("try"), owner.scope());
+
+      JsonNode catchNode = body.get("catch");
+      if (catchNode == null || !catchNode.isObject()) {
+        return;
+      }
+
+      Owner catchOwner = owner.child("catch");
+      List<Binding> errorBinding =
+          List.of(new Binding(textOrDefault(catchNode, "as", DEFAULT_CATCH_AS), owner.name()));
+
+      conditions(catchOwner, "", catchNode, errorBinding);
+      JsonNode retryNode = resolveUseRef(catchNode.get("retry"), "retries");
+      if (retryNode != null && retryNode.isObject()) {
+        conditions(catchOwner, "retry.", retryNode, errorBinding);
+      }
+
+      taskList(catchNode.get("do"), append(owner.scope(), errorBinding));
+    }
+
+    private void conditions(
+        Owner catchOwner, String sitePrefix, JsonNode parent, List<Binding> errorBinding) {
+      for (String field : CONDITION_FIELDS) {
+        site(
+            catchOwner,
+            sitePrefix + field,
+            parent.get(field),
             FieldRule.WHOLE,
-            ScopeKind.SCOPE_ONLY,
-            scope,
-            List.of());
+            ScopeKind.CATCH_CONDITION,
+            errorBinding);
       }
     }
-  }
 
-  private static void walkRaise(
-      String taskName,
-      JsonNode raiseNode,
-      List<Binding> scope,
-      JsonNode root,
-      List<Candidate> out) {
-    if (raiseNode == null || !raiseNode.isObject()) {
-      return;
-    }
-    JsonNode errorNode = resolveUseRef(raiseNode.get("error"), root, "errors");
-    if (errorNode != null && errorNode.isObject()) {
-      emit(
-          out,
-          taskName,
-          "raise",
-          errorNode,
-          FieldRule.RAISE,
-          ScopeKind.SCOPE_ONLY,
-          scope,
-          List.of());
-    }
-  }
-
-  private static void walkCall(
-      String taskName, JsonNode body, List<Binding> scope, List<Candidate> out) {
-    JsonNode callNode = body.get("call");
-    JsonNode with = body.get("with");
-    if (callNode == null || !callNode.isTextual() || with == null || !with.isObject()) {
-      return;
-    }
-    switch (callNode.textValue()) {
-      case "http" -> {
-        emit(
-            out,
-            taskName,
-            "with.headers",
-            with.get("headers"),
-            FieldRule.TEMPLATE,
-            ScopeKind.SCOPE_ONLY,
-            scope,
-            List.of());
-        emit(
-            out,
-            taskName,
-            "with.query",
-            with.get("query"),
-            FieldRule.TEMPLATE,
-            ScopeKind.SCOPE_ONLY,
-            scope,
-            List.of());
-        emit(
-            out,
-            taskName,
-            "with.body",
-            with.get("body"),
-            FieldRule.TEMPLATE,
-            ScopeKind.SCOPE_ONLY,
-            scope,
-            List.of());
+    private void switchTask(Owner owner, JsonNode cases) {
+      if (cases == null || !cases.isArray()) {
+        return;
       }
-      case "openapi" ->
-          emit(
-              out,
-              taskName,
-              "with.parameters",
-              with.get("parameters"),
-              FieldRule.TOP_LEVEL,
-              ScopeKind.SCOPE_ONLY,
-              scope,
-              List.of());
-      case "grpc" ->
-          emit(
-              out,
-              taskName,
-              "with.arguments",
-              with.get("arguments"),
-              FieldRule.TEMPLATE,
-              ScopeKind.SCOPE_ONLY,
-              scope,
-              List.of());
-      case "asyncapi" ->
-          emit(
-              out,
-              taskName,
-              "with.message",
-              with.get("message"),
-              FieldRule.TEMPLATE,
-              ScopeKind.SCOPE_ONLY,
-              scope,
-              List.of());
-      case "a2a" ->
-          emit(
-              out,
-              taskName,
-              "with.parameters",
-              with.get("parameters"),
-              FieldRule.BALANCED,
-              ScopeKind.SCOPE_ONLY,
-              scope,
-              List.of());
-      default -> {
-        // Other call kinds have no registered expression sites.
+      for (int i = 0; i < cases.size(); i++) {
+        String site = "switch." + i + ".when";
+        singleEntry(cases.get(i))
+            .map(Map.Entry::getValue)
+            .filter(JsonNode::isObject)
+            .ifPresent(caseBody -> step(owner, site, caseBody.get("when"), FieldRule.WHOLE));
       }
     }
-  }
 
-  private static void walkRun(
-      String taskName, JsonNode runNode, List<Binding> scope, List<Candidate> out) {
-    if (runNode == null || !runNode.isObject()) {
-      return;
+    private void raiseTask(Owner owner, JsonNode raiseNode) {
+      if (raiseNode == null || !raiseNode.isObject()) {
+        return;
+      }
+      JsonNode errorNode = resolveUseRef(raiseNode.get("error"), "errors");
+      if (errorNode != null && errorNode.isObject()) {
+        step(owner, "raise", errorNode, FieldRule.RAISE);
+      }
     }
-    JsonNode target = runNode.has("shell") ? runNode.get("shell") : runNode.get("script");
-    if (target == null || !target.isObject()) {
-      return;
-    }
-    emit(
-        out,
-        taskName,
-        "run.arguments",
-        target.get("arguments"),
-        FieldRule.TEMPLATE,
-        ScopeKind.SCOPE_ONLY,
-        scope,
-        List.of());
-    emit(
-        out,
-        taskName,
-        "run.environment",
-        target.get("environment"),
-        FieldRule.TEMPLATE,
-        ScopeKind.SCOPE_ONLY,
-        scope,
-        List.of());
-  }
 
-  private static void walkEventStrategy(
-      JsonNode strategy,
-      String ownerBase,
-      String segment,
-      boolean isTrigger,
-      List<Binding> scope,
-      List<Candidate> out) {
-    if (strategy == null || !strategy.isObject()) {
-      return;
+    private void callTask(Owner owner, JsonNode body) {
+      JsonNode callNode = body.get("call");
+      JsonNode with = body.get("with");
+      if (callNode == null || !callNode.isTextual() || with == null || !with.isObject()) {
+        return;
+      }
+      for (CallSite callSite : CALL_SITES.getOrDefault(callNode.textValue(), List.of())) {
+        step(owner, "with." + callSite.field(), with.get(callSite.field()), callSite.rule());
+      }
     }
-    if (strategy.has("one")) {
-      walkEventFilter(strategy.get("one"), ownerBase + "." + segment + ".0", isTrigger, scope, out);
-    } else if (strategy.has("all")) {
-      walkEventFilters(strategy.get("all"), ownerBase + "." + segment, isTrigger, scope, out);
-    } else if (strategy.has("any")) {
-      walkEventFilters(strategy.get("any"), ownerBase + "." + segment, isTrigger, scope, out);
-      JsonNode until = strategy.get("until");
-      if (until != null && !until.isNull()) {
-        if (until.isTextual()) {
-          emit(
-              out,
-              ownerBase + "." + segment,
+
+    private void runTask(Owner owner, JsonNode runNode) {
+      if (runNode == null || !runNode.isObject()) {
+        return;
+      }
+      JsonNode target = runNode.has("shell") ? runNode.get("shell") : runNode.get("script");
+      if (target == null || !target.isObject()) {
+        return;
+      }
+      for (String field : RUN_FIELDS) {
+        step(owner, "run." + field, target.get(field), FieldRule.TEMPLATE);
+      }
+    }
+
+    private void eventStrategy(JsonNode strategy, Owner base, String segment, boolean isTrigger) {
+      if (strategy == null || !strategy.isObject()) {
+        return;
+      }
+      Owner strategyOwner = base.child(segment);
+      if (strategy.has("one")) {
+        eventFilter(strategy.get("one"), strategyOwner.child("0"), isTrigger);
+      } else if (strategy.has("all")) {
+        eventFilters(strategy.get("all"), strategyOwner, isTrigger);
+      } else if (strategy.has("any")) {
+        eventFilters(strategy.get("any"), strategyOwner, isTrigger);
+        JsonNode until = strategy.get("until");
+        if (until != null && until.isTextual()) {
+          site(
+              strategyOwner,
               "until",
               until,
               FieldRule.WHOLE,
-              isTrigger ? ScopeKind.NONE : ScopeKind.WITH_CONTEXT,
-              scope,
-              List.of());
-        } else if (until.isObject()) {
-          walkEventStrategy(until, ownerBase, "until", isTrigger, scope, out);
+              isTrigger ? ScopeKind.NONE : ScopeKind.WITH_CONTEXT);
+        } else if (until != null && until.isObject()) {
+          eventStrategy(until, base, "until", isTrigger);
         }
       }
     }
-  }
 
-  private static void walkEventFilters(
-      JsonNode filters,
-      String ownerPrefix,
-      boolean isTrigger,
-      List<Binding> scope,
-      List<Candidate> out) {
-    if (filters == null || !filters.isArray()) {
-      return;
-    }
-    for (int i = 0; i < filters.size(); i++) {
-      walkEventFilter(filters.get(i), ownerPrefix + "." + i, isTrigger, scope, out);
-    }
-  }
-
-  private static void walkEventFilter(
-      JsonNode filter,
-      String filterOwner,
-      boolean isTrigger,
-      List<Binding> scope,
-      List<Candidate> out) {
-    if (filter == null || !filter.isObject()) {
-      return;
-    }
-    JsonNode with = filter.get("with");
-    if (with != null && with.isObject()) {
-      if (!isTrigger) {
-        ObjectNode withoutData = ((ObjectNode) with).deepCopy();
-        withoutData.remove("data");
-        emit(
-            out,
-            filterOwner,
-            "with",
-            withoutData,
-            FieldRule.TEMPLATE,
-            ScopeKind.WITH_CONTEXT,
-            scope,
-            List.of());
+    private void eventFilters(JsonNode filters, Owner strategyOwner, boolean isTrigger) {
+      if (filters == null || !filters.isArray()) {
+        return;
       }
-      emit(
-          out,
-          filterOwner,
-          "data",
-          with.get("data"),
-          FieldRule.TEMPLATE,
-          ScopeKind.NONE,
-          scope,
-          List.of());
+      for (int i = 0; i < filters.size(); i++) {
+        eventFilter(filters.get(i), strategyOwner.child(String.valueOf(i)), isTrigger);
+      }
     }
 
-    JsonNode correlate = filter.get("correlate");
-    if (correlate != null && correlate.isObject()) {
+    /**
+     * A trigger ({@code schedule.on}) filter has no workflow context, so only its event-bound
+     * {@code data} and {@code correlate.from} sites exist; a {@code listen} filter also gets the
+     * context-bound {@code with} (minus {@code data}) and {@code correlate.expect} sites.
+     */
+    private void eventFilter(JsonNode filter, Owner filterOwner, boolean isTrigger) {
+      if (filter == null || !filter.isObject()) {
+        return;
+      }
+      JsonNode with = filter.get("with");
+      if (with != null && with.isObject()) {
+        if (!isTrigger) {
+          ObjectNode withoutData = ((ObjectNode) with).deepCopy();
+          withoutData.remove("data");
+          site(filterOwner, "with", withoutData, FieldRule.TEMPLATE, ScopeKind.WITH_CONTEXT);
+        }
+        site(filterOwner, "data", with.get("data"), FieldRule.TEMPLATE, ScopeKind.NONE);
+      }
+
+      JsonNode correlate = filter.get("correlate");
+      if (correlate == null || !correlate.isObject()) {
+        return;
+      }
       for (Map.Entry<String, JsonNode> entry : correlate.properties()) {
-        String key = entry.getKey();
+        String prefix = "correlate." + entry.getKey();
         JsonNode corr = entry.getValue();
-        if (corr == null || !corr.isObject()) {
+        if (!corr.isObject()) {
           continue;
         }
         if (!isTrigger) {
-          emit(
-              out,
+          site(
               filterOwner,
-              "correlate." + key + ".expect",
+              prefix + ".expect",
               corr.get("expect"),
               FieldRule.TEMPLATE,
-              ScopeKind.WITH_CONTEXT,
-              scope,
-              List.of());
+              ScopeKind.WITH_CONTEXT);
         }
-        emit(
-            out,
-            filterOwner,
-            "correlate." + key + ".from",
-            corr.get("from"),
-            FieldRule.WHOLE,
-            ScopeKind.NONE,
-            scope,
-            List.of());
+        site(filterOwner, prefix + ".from", corr.get("from"), FieldRule.WHOLE, ScopeKind.NONE);
       }
+    }
+
+    private JsonNode resolveUseRef(JsonNode value, String useSection) {
+      if (value == null || value.isNull()) {
+        return null;
+      }
+      if (value.isTextual()) {
+        return root.path("use").path(useSection).get(value.textValue());
+      }
+      return value;
+    }
+
+    /** A data-flow site: {@code input.from}, {@code output.as} or {@code export.as}. */
+    private void dataFlow(Owner owner, String site, JsonNode field) {
+      site(owner, site, field, FieldRule.DATA_FLOW, ScopeKind.WITH_CONTEXT);
+    }
+
+    /** A step site (set, switch, raise, emit, call, run): enclosing scope variables only. */
+    private void step(Owner owner, String site, JsonNode field, FieldRule rule) {
+      site(owner, site, field, rule, ScopeKind.SCOPE_ONLY);
+    }
+
+    private void site(Owner owner, String site, JsonNode field, FieldRule rule, ScopeKind kind) {
+      site(owner, site, field, rule, kind, List.of());
+    }
+
+    private void site(
+        Owner owner,
+        String site,
+        JsonNode field,
+        FieldRule rule,
+        ScopeKind kind,
+        List<Binding> ownBindings) {
+      if (field == null || field.isNull() || field.isMissingNode()) {
+        return;
+      }
+      out.add(new Candidate(owner.name(), site, field, rule, kind, owner.scope(), ownBindings));
     }
   }
 
-  private static JsonNode resolveUseRef(JsonNode value, JsonNode root, String useSection) {
-    if (value == null || value.isNull()) {
-      return null;
+  /** The single {@code name: body} entry of a task-list or switch-case item, if it is one. */
+  private static Optional<Map.Entry<String, JsonNode>> singleEntry(JsonNode item) {
+    if (item == null || !item.isObject() || item.isEmpty()) {
+      return Optional.empty();
     }
-    if (value.isTextual()) {
-      return root.path("use").path(useSection).get(value.textValue());
-    }
-    return value;
+    return Optional.of(item.properties().iterator().next());
   }
 
   private static String textOrDefault(JsonNode parent, String field, String defaultValue) {
-    if (parent == null || !parent.isObject()) {
-      return defaultValue;
-    }
-    JsonNode value = parent.get(field);
-    if (value == null || value.isNull()) {
-      return defaultValue;
-    }
-    return value.isTextual() ? value.textValue() : defaultValue;
+    return Optional.ofNullable(parent)
+        .map(node -> node.get(field))
+        .filter(JsonNode::isTextual)
+        .map(JsonNode::textValue)
+        .orElse(defaultValue);
   }
 
   private static List<Binding> append(List<Binding> base, List<Binding> extra) {
@@ -545,20 +361,5 @@ class SiteWalker {
     combined.addAll(base);
     combined.addAll(extra);
     return List.copyOf(combined);
-  }
-
-  private static void emit(
-      List<Candidate> out,
-      String owner,
-      String site,
-      JsonNode field,
-      FieldRule rule,
-      ScopeKind scopeKind,
-      List<Binding> enclosingScope,
-      List<Binding> ownBindings) {
-    if (field == null || field.isNull() || field.isMissingNode()) {
-      return;
-    }
-    out.add(new Candidate(owner, site, field, rule, scopeKind, enclosingScope, ownBindings));
   }
 }

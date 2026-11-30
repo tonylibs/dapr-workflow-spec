@@ -22,19 +22,33 @@ class SiteVariables {
   private static final Pattern VARIABLE_NAME = Pattern.compile("^[A-Za-z_][A-Za-z0-9_]*$");
   private static final Set<String> RESERVED = Set.of("secrets", "ENV", "__loc__");
 
+  /**
+   * Which binding groups a site declares, in declaration order: {@code context}, then the enclosing
+   * scope variables, then the site's own bindings.
+   */
   enum ScopeKind {
     /** {@code context} + enclosing scope variables (data-flow, {@code for.in}, listen context). */
-    WITH_CONTEXT,
+    WITH_CONTEXT(true, true, false),
     /** {@code context} + enclosing scope variables + loop's own {@code each}/{@code at}. */
-    FOR_WHILE,
+    FOR_WHILE(true, true, true),
     /** {@code context} + catch's {@code as} only (no enclosing scope variables). */
-    CATCH_CONDITION,
+    CATCH_CONDITION(true, false, true),
     /** Enclosing scope variables only (step sites: set, switch, raise, emit, call, run). */
-    SCOPE_ONLY,
+    SCOPE_ONLY(false, true, false),
     /**
      * No declared variables (event-bound listen/schedule.on data, correlate.from, trigger until).
      */
-    NONE
+    NONE(false, false, false);
+
+    private final boolean includesContext;
+    private final boolean includesEnclosing;
+    private final boolean includesOwn;
+
+    ScopeKind(boolean includesContext, boolean includesEnclosing, boolean includesOwn) {
+      this.includesContext = includesContext;
+      this.includesEnclosing = includesEnclosing;
+      this.includesOwn = includesOwn;
+    }
   }
 
   record Binding(String name, String declaredByTask) {}
@@ -42,27 +56,15 @@ class SiteVariables {
   record Result(List<String> variables, List<String> errors) {}
 
   static Result resolve(ScopeKind kind, List<Binding> enclosingScope, List<Binding> ownBindings) {
-    if (kind == ScopeKind.NONE) {
-      return new Result(List.of(), List.of());
-    }
-
     Map<String, Binding> ordered = new LinkedHashMap<>();
-    if (kind == ScopeKind.WITH_CONTEXT
-        || kind == ScopeKind.FOR_WHILE
-        || kind == ScopeKind.CATCH_CONDITION) {
+    if (kind.includesContext) {
       ordered.put(CONTEXT, new Binding(CONTEXT, null));
     }
-    if (kind == ScopeKind.WITH_CONTEXT
-        || kind == ScopeKind.FOR_WHILE
-        || kind == ScopeKind.SCOPE_ONLY) {
-      for (Binding binding : enclosingScope) {
-        ordered.putIfAbsent(binding.name(), binding);
-      }
+    if (kind.includesEnclosing) {
+      putAllAbsent(ordered, enclosingScope);
     }
-    if (kind == ScopeKind.FOR_WHILE || kind == ScopeKind.CATCH_CONDITION) {
-      for (Binding binding : ownBindings) {
-        ordered.putIfAbsent(binding.name(), binding);
-      }
+    if (kind.includesOwn) {
+      putAllAbsent(ordered, ownBindings);
     }
 
     List<String> variables = new ArrayList<>(ordered.size());
@@ -89,5 +91,12 @@ class SiteVariables {
       }
     }
     return new Result(List.copyOf(variables), List.copyOf(errors));
+  }
+
+  /** De-duplicates by name, keeping the first occurrence (v1 shadows; dws-jq refuses repeats). */
+  private static void putAllAbsent(Map<String, Binding> ordered, List<Binding> bindings) {
+    for (Binding binding : bindings) {
+      ordered.putIfAbsent(binding.name(), binding);
+    }
   }
 }
