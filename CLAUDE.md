@@ -142,9 +142,14 @@ Types in use: `feat`, `fix`, `refactor`, `docs`, `chore`, `perf`, `ci`, `test`.
   the loader actually asks for equals the union of fixture keys (fixture values differ from the
   defaults, so a dropped read also changes the loaded `Config`), so a name added or dropped on the
   `dws-jq` side without a fixture fails the build. `config.Names()` is derived from the same
-  recording, not a hand-kept list. The controller side (2m.2) must compare its rendering with the
-  same fixtures, as `SchedulerContractTest` does for the scheduler; until it does, nothing pins that
-  side. A drifted name is not a compile error: `dws-jq` fails startup (a missing `JQ_EXPRESSION`, a
+  recording, not a hand-kept list. `dws-controller`'s `compile.jq` (`ExpressionSiteFinder`, 2m.1)
+  now produces the site list (`expression`, `variables`, `id`, `appId`, `secrets`) and duplicates
+  `dws-jq`'s variable-name rule (`^[A-Za-z_][A-Za-z0-9_]*$`, excluding `secrets`, `ENV`, `__loc__`)
+  and reserved `bulk` secret-name rule at compile time — keep both sides in sync when changing
+  either rule. The controller deploy side (2m.2) must still compare its rendering with the same
+  `dws-jq/testdata/contract/` fixtures, as `SchedulerContractTest` does for the scheduler; until it
+  does, nothing pins the rendered env names. A drifted name is not a compile error: `dws-jq` fails
+  startup (a missing `JQ_EXPRESSION`, a
   `$secrets` expression without `JQ_SECRET_STORE`) or silently ignores the knob (a misspelt
   `JQ_TIMEOUT` leaves the 5 s default). The `POST /run` shape is part of the contract for the callers
   3b/3c/3f/3g/6b will add: body exactly `{"input": any, "variables": {declared name: any}}` (any other

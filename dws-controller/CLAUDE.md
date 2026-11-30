@@ -56,7 +56,8 @@ Windows: use `mvnw.cmd`; POSIX shells (Git Bash): use `./mvnw`.
 | Package | Role |
 |---------|------|
 | `api` | JAX-RS resource (`/workflows`) + exception mappers |
-| `compile` | **Pure** compile pass — no Kubernetes calls. Holds the strategy family (`WorkflowCompiler` + both concretes, selected by `CompilerProducer`) and what both share: `SpecParser` (parse), `SpecDigest` (content-addressed version), `Names` (naming rules), `CompilationException`. |
+| `compile` | **Pure** compile pass — no Kubernetes calls. Holds the strategy family (`WorkflowCompiler` + both concretes, selected by `CompilerProducer`) and what both share: `SpecParser` (parse), `SpecDigest` (content-addressed version), `Names` (naming rules), `AppIds` (shared DNS-1123 app-ID derivation), `CompilationException`. |
+| `compile.jq` | Pure compile-time expression-site finder (`ExpressionSiteFinder`, `ExpressionSite`, `ClaimedAppIds`, plus package-private walker, per-field detection rules, template rewriter, jq lexer, `$secrets` scanner and variable collector). Shared by v1, v2 and OWS 6b; not called from `compile()` yet (2m.1; wired in 2m.2). |
 | `compile.v1` | v1-only machinery: `OpenApiDocumentFetcher` and its HTTP implementation. |
 | `compile.v2` | v2-only machinery: `NodeClassifier` (recursive descent), `RawTaskList`/`RawTaskItem` (the raw-JSON half of the lockstep walk), `NodeNaming`, `SingleNodeDefinition`, `FlowScope`, `ChildIndex`, `AppIdRegistry`. Only `NodeClassifier`, `SingleNodeDefinition` and `AppIdRegistry` are public — the rest are sealed inside the package. |
 | `k8s` | Apply pass. `StackSynthesizer` renders the plan (cdk8s for Knative/Dapr, fabric8 models for ConfigMap/Deployment); `StackApplier` mutates + rolls out + GCs; `StackReader` answers all GETs from the cluster. |
