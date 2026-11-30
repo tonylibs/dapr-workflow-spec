@@ -13,8 +13,8 @@ import lombok.experimental.UtilityClass;
  * Scans a final jq expression for {@code $secrets} uses using {@link JqLexer} (design §D7).
  *
  * <p>Accepts only static forms matching {@code dws-jq}: {@code $secrets.name}, {@code
- * $secrets."name"} and {@code $secrets["name"]}. Rejects every other use (naming the form) and any
- * secret named {@code bulk}.
+ * $secrets."name"}, {@code $secrets["name"]} and {@code $secrets.["name"]}, with the whitespace
+ * gojq allows. Rejects every other use (naming the form) and any secret named {@code bulk}.
  */
 @UtilityClass
 class SecretScanner {
@@ -41,7 +41,7 @@ class SecretScanner {
       }
 
       if (i + 1 < tokens.size() && tokens.get(i + 1).isPunctuation("[")) {
-        i = handleBracketAccess(expression, tokens, i, secrets, errors);
+        i = handleBracketAccess(expression, tokens, i, i + 1, secrets, errors);
         continue;
       }
 
@@ -51,50 +51,62 @@ class SecretScanner {
     return new Result(Collections.unmodifiableSortedSet(secrets), List.copyOf(errors));
   }
 
+  /**
+   * {@code $secrets.} followed by an identifier touching the dot, a plain string literal, or a
+   * {@code [...]} index. gojq parses {@code $secrets . "a"} and {@code $secrets.["a"]} to the same
+   * AST as {@code $secrets."a"} and {@code $secrets["a"]}, so {@code dws-jq} accepts them and so
+   * must this scanner; {@code $secrets. a} is a gojq parse error and stays rejected.
+   */
   private static int handleDotAccess(
       String source,
       List<Token> tokens,
       int varIndex,
       SortedSet<String> secrets,
       List<String> errors) {
-    Token dot = tokens.get(varIndex + 1);
-    if (varIndex + 2 < tokens.size()) {
-      Token target = tokens.get(varIndex + 2);
-      if (target.start() == dot.end()) {
-        if (target.kind() == TokenKind.IDENT) {
-          recordSecret(target.text(), secrets, errors);
-          return varIndex + 2;
-        }
-        if (target.kind() == TokenKind.STRING) {
-          recordSecret(target.decodedString(), secrets, errors);
-          return varIndex + 2;
-        }
-        errors.add(nonStaticMessage(source.substring(tokens.get(varIndex).start(), target.end())));
-        return varIndex + 2;
-      }
+    int dotIndex = varIndex + 1;
+    Token dot = tokens.get(dotIndex);
+    if (dotIndex + 1 >= tokens.size()) {
+      errors.add(nonStaticMessage(source.substring(tokens.get(varIndex).start(), dot.end())));
+      return dotIndex;
     }
-    errors.add(nonStaticMessage(source.substring(tokens.get(varIndex).start(), dot.end())));
-    return varIndex + 1;
+
+    Token target = tokens.get(dotIndex + 1);
+    if (target.kind() == TokenKind.IDENT && target.start() == dot.end()) {
+      recordSecret(target.text(), secrets, errors);
+      return dotIndex + 1;
+    }
+    if (target.kind() == TokenKind.STRING) {
+      recordSecret(target.decodedString(), secrets, errors);
+      return dotIndex + 1;
+    }
+    if (target.isPunctuation("[")) {
+      return handleBracketAccess(source, tokens, varIndex, dotIndex + 1, secrets, errors);
+    }
+    int formEnd = target.kind() == TokenKind.IDENT ? dot.end() : target.end();
+    errors.add(nonStaticMessage(source.substring(tokens.get(varIndex).start(), formEnd)));
+    return dotIndex;
   }
 
+  /** {@code [} at {@code openIndex}, then a plain string literal, then {@code ]}. */
   private static int handleBracketAccess(
       String source,
       List<Token> tokens,
       int varIndex,
+      int openIndex,
       SortedSet<String> secrets,
       List<String> errors) {
-    if (varIndex + 3 < tokens.size()
-        && tokens.get(varIndex + 2).kind() == TokenKind.STRING
-        && tokens.get(varIndex + 3).isPunctuation("]")) {
-      recordSecret(tokens.get(varIndex + 2).decodedString(), secrets, errors);
-      return varIndex + 3;
+    if (openIndex + 2 < tokens.size()
+        && tokens.get(openIndex + 1).kind() == TokenKind.STRING
+        && tokens.get(openIndex + 2).isPunctuation("]")) {
+      recordSecret(tokens.get(openIndex + 1).decodedString(), secrets, errors);
+      return openIndex + 2;
     }
 
-    int closeIndex = findMatchingBracket(tokens, varIndex + 1);
-    int endOffset = closeIndex >= 0 ? tokens.get(closeIndex).end() : tokens.get(varIndex + 1).end();
+    int closeIndex = findMatchingBracket(tokens, openIndex);
+    int endOffset = closeIndex >= 0 ? tokens.get(closeIndex).end() : tokens.get(openIndex).end();
     String form = source.substring(tokens.get(varIndex).start(), endOffset);
     errors.add(nonStaticMessage(form));
-    return varIndex + 1;
+    return openIndex;
   }
 
   private static int findMatchingBracket(List<Token> tokens, int openIndex) {

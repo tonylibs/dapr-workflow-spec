@@ -26,6 +26,56 @@ class SecretScannerTest {
             "apiKey", "db-password", "esc\"-k", "nested", "spaced-key", "token", "withSpace");
   }
 
+  /**
+   * Every form here is accepted by {@code dws-jq}'s {@code expr.Check} on gojq v0.12.20: gojq
+   * parses them to the same AST as {@code $secrets."a"} / {@code $secrets["a"]}, so whitespace
+   * after the dot and the {@code .[...]} spelling must not be refused at compile time.
+   */
+  @ParameterizedTest
+  @CsvSource(
+      delimiterString = " => ",
+      value = {
+        "$secrets . \"a\" => a",
+        "$secrets. \"a\" => a",
+        "$secrets .\"a\" => a",
+        "$secrets [\"a\"] => a",
+        "$secrets.[\"a\"] => a",
+        "$secrets .[\"a\"] => a",
+        "$secrets . [\"a\"] => a",
+        "$secrets. [ \"a\" ] => a"
+      })
+  void givenWhitespaceAndDotBracketFormsDwsJqAccepts_whenScanning_thenCollectsName(
+      String expression, String expectedName) {
+    SecretScanner.Result result = SecretScanner.scan(expression);
+
+    assertThat(result.errors()).isEmpty();
+    assertThat(result.secrets()).containsExactly(expectedName);
+  }
+
+  @ParameterizedTest
+  @CsvSource(
+      delimiterString = " => ",
+      value = {
+        "$secrets. a => $secrets.",
+        "$secrets?.a => bare $secrets",
+        "$secrets.[.k] => $secrets.[.k]",
+        "$secrets.[] => $secrets.[]"
+      })
+  void givenDotFormsDwsJqRefuses_whenScanning_thenRejectsNamingTheForm(
+      String expression, String expectedForm) {
+    SecretScanner.Result result = SecretScanner.scan(expression);
+
+    assertThat(result.secrets()).isEmpty();
+    assertThat(result.errors()).anySatisfy(error -> assertThat(error).contains(expectedForm));
+  }
+
+  @Test
+  void givenDotBracketBulk_whenScanning_thenRejectsReservedName() {
+    SecretScanner.Result result = SecretScanner.scan("$secrets.[\"bulk\"]");
+
+    assertThat(result.errors()).singleElement().asString().contains("bulk");
+  }
+
   @ParameterizedTest
   @CsvSource(
       delimiterString = " => ",

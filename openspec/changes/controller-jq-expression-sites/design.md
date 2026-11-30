@@ -172,7 +172,8 @@ inventory leaves them out, but nested loops depend on them.
 - **Failure direction**: if the lexer accepts something `dws-jq` rejects, the site fails at startup.
   That is safe and visible. If it rejects something `dws-jq` accepts, a definition is refused at
   compile time. To limit that, the accepted grammar is exactly the README's three forms, with
-  whitespace allowed where gojq allows it.
+  whitespace allowed where gojq allows it, plus the `.[ "name" ]` spelling gojq parses to the same
+  index. The unit vectors were checked against `dws-jq`'s `expr.Check` on gojq v0.12.20.
 
 ### D8: Errors are collected, then thrown once
 

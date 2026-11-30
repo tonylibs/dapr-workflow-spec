@@ -277,9 +277,14 @@ The finder SHALL scan each final expression with a jq-aware lexer. The lexer ski
 including escapes, and jq comments. It descends into `\( … )` interpolations. A `$secrets` token is
 the characters `$secrets` not followed by an identifier character. Each such token SHALL be followed,
 after optional whitespace, by exactly one of:
-- `.` plus an identifier `[A-Za-z_][A-Za-z0-9_]*`;
-- `.` plus a string literal with no interpolation;
-- `[` plus a string literal with no interpolation, then `]`, with optional whitespace inside.
+- `.` immediately followed by an identifier `[A-Za-z_][A-Za-z0-9_]*`;
+- `.`, optional whitespace, then a string literal with no interpolation;
+- `[` (or `.` and optional whitespace, then `[`) plus a string literal with no interpolation, then
+  `]`, with optional whitespace inside.
+
+These are exactly the spellings gojq parses to the static index `dws-jq` accepts: `$secrets . "a"`
+and `$secrets.["a"]` are the same AST as `$secrets."a"` and `$secrets["a"]`, while `$secrets. a` is a
+gojq parse error.
 
 The name in each case is collected, with string escapes decoded. Any other use of the `$secrets`
 token SHALL be a compile error naming owner, site and the form found. Examples: bare `$secrets`,
