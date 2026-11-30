@@ -1,0 +1,8 @@
+name: templates/rewrite-bare
+test: givenRewrittenBareRootPart_whenEvaluated_thenExpressionRunsDirectly
+area: templates
+summary: 'Controller rewrite emits a single bare wrapped root field without a wrapper.'
+source: 'v1 behavior, dws-orchestrator/src/main/java/io/dws/orchestrator/expr/JqEvaluator.java:145'
+expression: '.result'
+input: {"result":{"ok":true}}
+expect: { result: {"ok":true}, truthy: true }

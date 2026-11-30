@@ -1,0 +1,8 @@
+name: templates/rewrite-as
+test: givenRewrittenPartWithAs_whenEvaluated_thenBindingScopedToPart
+area: templates
+summary: 'Controller rewrite keeps an as $x binding inside its wrapped part.'
+source: 'v1 behavior, dws-orchestrator/src/main/java/io/dws/orchestrator/expr/JqEvaluator.java:90'
+expression: '{ "a": ([ .n as $x | $x * $x ] | .[0]), "b": ([ .n ] | .[0]) }'
+input: {"n":3}
+expect: { result: {"a":9,"b":3}, truthy: true }

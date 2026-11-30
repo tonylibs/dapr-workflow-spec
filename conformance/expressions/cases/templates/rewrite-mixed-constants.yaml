@@ -1,0 +1,8 @@
+name: templates/rewrite-mixed-constants
+test: givenRewrittenMixedConstantsTemplate_whenEvaluated_thenPartFreeSubtreesStayConstant
+area: templates
+summary: 'Controller rewrite keeps nested part-free subtrees as compact JSON constants while evaluating parts.'
+source: 'v1 behavior, dws-orchestrator/src/test/java/io/dws/orchestrator/expr/JqEvaluatorTest.java:114'
+expression: '{ "items": [ ([ .a ] | .[0]), 2, null ], "meta": {"ok":true} }'
+input: {"a":"x"}
+expect: { result: {"items":["x",2,null],"meta":{"ok":true}}, truthy: true }

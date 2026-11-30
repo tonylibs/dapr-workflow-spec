@@ -1,0 +1,8 @@
+name: templates/rewrite-def
+test: givenRewrittenPartWithDef_whenEvaluated_thenDefScopedToPart
+area: templates
+summary: 'Controller rewrite keeps a def inside its wrapped part without leaking into sibling entries.'
+source: 'v1 behavior, dws-orchestrator/src/main/java/io/dws/orchestrator/expr/JqEvaluator.java:90'
+expression: '{ "a": ([ def inc: . + 1; .n | inc ] | .[0]), "b": ([ .n ] | .[0]) }'
+input: {"n":4}
+expect: { result: {"a":5,"b":4}, truthy: true }

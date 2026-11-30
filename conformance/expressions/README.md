@@ -23,7 +23,7 @@ conformance/expressions/
 | `dialect` | one case per row of the ADR 0014 Decision 5 table |
 | `loops` | v1's `for.in` and `while` expressions |
 | `catch` | v1's `when`, `exceptWhen`, `as` and `retry.when` expressions, run against a 503 error |
-| `templates` | the combined-template forms of ADR 0014 Decision 9, O-2 |
+| `templates` | the combined-template forms of ADR 0014 Decision 9, O-2, plus `templates/rewrite-*` cases pinned by `dws-controller`'s `RewriteCorpusPinTest` against `dws-controller/src/test/resources/jq-sites/rewrite/` |
 
 ## Case format
 
@@ -35,7 +35,7 @@ A case is plain YAML data, validated by [`case.schema.json`](case.schema.json).
 | `test` | yes | the test name a runner reports, `givenX_whenY_thenZ`, unique |
 | `area` | yes | the directory: `contract`, `builtins`, `dialect`, `loops`, `catch`, `templates` |
 | `summary` | yes | what the case proves, one sentence |
-| `source` | yes | where the expectation comes from: ADR 0012 Decision 9, ADR 0014 Decision 3 or 5 (plus the gojq README), a data-flow case, or a v1 test `file:line` |
+| `source` | yes | where the expectation comes from: ADR 0012 Decision 9, ADR 0014 Decision 3 or 5 (plus the gojq README), a data-flow case, a v1 test `file:line`, or `v1 behavior, <file:line>` |
 | `engine` | no | what an engine does with the expression, when that matters |
 | `expression` | yes | the jq expression, bare or `${ }` wrapped, always a single-quoted YAML scalar |
 | `input` | yes | the value bound to `.`; may be `null` |
@@ -68,8 +68,9 @@ expect:
 
 - **Expectations come from the documented dialect, not from an engine.** The sources are ADR 0012
   Decision 9 (builtin policy), ADR 0014 Decision 3 (result and truthiness), ADR 0014 Decision 5 (gojq's
-  dialect, minus the Decision 9 builtins, checked against the gojq README), and the data-flow value a
-  case was carried over from. If an engine disagrees, list a divergence for it. Never edit the
+  dialect, minus the Decision 9 builtins, checked against the gojq README), the data-flow value a
+  case was carried over from, and v1 behavior (`file:line` in `dws-orchestrator`, used by `loops`,
+  `catch` and `templates/rewrite-*`). If an engine disagrees, list a divergence for it. Never edit the
   expectation.
 - **A case depends on nothing outside the expression.** No service, no secret, and no wall-clock or
   time-zone value beyond its type (`clock-now` and `clock-local-time` check types or fixed instants).

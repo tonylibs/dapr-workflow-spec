@@ -1,0 +1,1 @@
+{"case": "templates/rewrite-comment", "rule": "template", "field": {"a": "${ .a # the id }"}}

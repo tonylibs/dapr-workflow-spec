@@ -1,0 +1,8 @@
+name: templates/rewrite-no-output
+test: givenRewrittenPartWithNoOutput_whenEvaluated_thenNullFilledAndSiblingPreserved
+area: templates
+summary: 'Controller rewrite turns a part with no output into null while preserving sibling fields, matching v1.'
+source: 'v1 behavior, dws-orchestrator/src/main/java/io/dws/orchestrator/expr/JqEvaluator.java:50'
+expression: '{ "a": ([ empty ] | .[0]), "b": 1 }'
+input: null
+expect: { result: {"a":null,"b":1}, truthy: true }

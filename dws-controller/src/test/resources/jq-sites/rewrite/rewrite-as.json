@@ -1,0 +1,1 @@
+{"case": "templates/rewrite-as", "rule": "template", "field": {"a": "${ .n as $x | $x * $x }", "b": "${ .n }"}}

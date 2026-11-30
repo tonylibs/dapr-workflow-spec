@@ -1,0 +1,10 @@
+name: templates/rewrite-comment
+test: givenRewrittenPartEndingInComment_whenEvaluated_thenNewlineClosesCommentSafely
+area: templates
+summary: 'Controller rewrite inserts a newline after a trailing # comment so the comment cannot swallow the wrapper.'
+source: 'v1 behavior, dws-orchestrator/src/main/java/io/dws/orchestrator/expr/JqEvaluator.java:90'
+expression: |-
+  { "a": ([ .a # the id
+   ] | .[0]) }
+input: {"a":42}
+expect: { result: {"a":42}, truthy: true }

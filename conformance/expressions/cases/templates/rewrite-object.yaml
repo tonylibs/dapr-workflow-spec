@@ -1,0 +1,8 @@
+name: templates/rewrite-object
+test: givenRewrittenObjectTemplate_whenEvaluated_thenPartEvaluatedAndConstantKept
+area: templates
+summary: 'Controller rewrite of an object with a wrapped part and a string constant matches v1.'
+source: 'v1 behavior, dws-orchestrator/src/test/java/io/dws/orchestrator/expr/JqEvaluatorTest.java:100'
+expression: '{ "id": ([ .id ] | .[0]), "source": "api" }'
+input: {"id":7}
+expect: { result: {"id":7,"source":"api"}, truthy: true }

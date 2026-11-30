@@ -1,0 +1,1 @@
+{"case": "templates/rewrite-bare", "rule": "data-flow", "field": "${ .result }"}
