@@ -95,7 +95,7 @@ class SiteWalker {
       dataFlow(owner, "input.from", root.path("input").get("from"));
       taskList(root.get("do"), owner.scope());
       dataFlow(owner, "output.as", root.path("output").get("as"));
-      eventStrategy(root.path("schedule").get("on"), owner, "on", true);
+      eventStrategy(root.path("schedule").get("on"), owner.child("on"), owner, true);
     }
 
     private void taskList(JsonNode list, List<Binding> scope) {
@@ -133,7 +133,7 @@ class SiteWalker {
       } else if (body.has("run")) {
         runTask(owner, body.get("run"));
       } else if (body.has("listen")) {
-        eventStrategy(body.path("listen").get("to"), owner, "to", false);
+        eventStrategy(body.path("listen").get("to"), owner.child("to"), owner, false);
       }
 
       dataFlow(owner, "output.as", body.path("output").get("as"));
@@ -235,11 +235,17 @@ class SiteWalker {
       }
     }
 
-    private void eventStrategy(JsonNode strategy, Owner base, String segment, boolean isTrigger) {
+    /**
+     * Walks a consumption strategy whose filters and string {@code until} belong to {@code
+     * strategyOwner}. A nested {@code until} strategy hangs off {@code untilBase}: the task or
+     * workflow for {@code to}/{@code on} ({@code <task>.until}), then the enclosing {@code until}
+     * for each deeper level ({@code <task>.until.until}), so no two levels share an owner.
+     */
+    private void eventStrategy(
+        JsonNode strategy, Owner strategyOwner, Owner untilBase, boolean isTrigger) {
       if (strategy == null || !strategy.isObject()) {
         return;
       }
-      Owner strategyOwner = base.child(segment);
       if (strategy.has("one")) {
         eventFilter(strategy.get("one"), strategyOwner.child("0"), isTrigger);
       } else if (strategy.has("all")) {
@@ -255,7 +261,8 @@ class SiteWalker {
               FieldRule.WHOLE,
               isTrigger ? ScopeKind.NONE : ScopeKind.WITH_CONTEXT);
         } else if (until != null && until.isObject()) {
-          eventStrategy(until, base, "until", isTrigger);
+          Owner untilOwner = untilBase.child("until");
+          eventStrategy(until, untilOwner, untilOwner, isTrigger);
         }
       }
     }

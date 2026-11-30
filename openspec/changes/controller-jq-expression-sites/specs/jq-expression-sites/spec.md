@@ -102,7 +102,9 @@ field's detection rule (next requirement) finds an expression. `<i>` is a 0-base
 | `schedule.on.any.until`, string form | `<workflow>.on` | `until` | whole |
 
 An `until` given as a nested consumption strategy has its filters walked like `to` filters. Their
-owner is `<task>.until.<i>` (or `<workflow>.until.<i>` for `schedule.on`).
+owner is `<task>.until.<i>` (or `<workflow>.until.<i>` for `schedule.on`). Each deeper nested
+`until` strategy appends another `.until` (`<task>.until.until.<i>`, and its string `until` is site
+`until` of owner `<task>.until.until`), so no two levels share an owner.
 
 These fields SHALL NOT produce sites:
 - task-level `if`, which v1 does not evaluate;

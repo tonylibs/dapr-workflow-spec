@@ -208,6 +208,44 @@ class ExpressionSiteFinderGoldenTest {
   }
 
   @Test
+  void givenUntilNestedInsideUntil_whenFindingSites_thenEachLevelGetsItsOwnOwner() {
+    String yaml =
+        """
+        document:
+          dsl: '1.0.0'
+          namespace: default
+          name: deep-until
+          version: '1.0.0'
+        do:
+          - wait:
+              listen:
+                to:
+                  any:
+                    - with:
+                        type: com.example.tick
+                        data: '${ .tick }'
+                  until:
+                    any:
+                      - with:
+                          type: com.example.pause
+                          data: '${ .pause }'
+                    until:
+                      one:
+                        with:
+                          type: com.example.stop
+                          data: '${ .stop }'
+        """;
+    JsonNode rawSpec = SpecParser.readRawOrThrow(yaml, WorkflowFormat.YAML);
+
+    List<ExpressionSite> sites =
+        ExpressionSiteFinder.find(rawSpec, "deep-until", ClaimedAppIds.empty());
+
+    assertThat(sites)
+        .extracting(ExpressionSite::id)
+        .containsExactly("wait.to.0.jq.data", "wait.until.0.jq.data", "wait.until.until.0.jq.data");
+  }
+
+  @Test
   void givenTemplatePartEndingInComment_whenFindingSites_thenPreservesNewlineBeforeWrapperClose() {
     String yaml =
         """
