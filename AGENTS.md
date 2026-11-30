@@ -4,12 +4,16 @@ This file provides guidance to AI coding agents when working with code in this r
 
 ## Agent code execution
 
-Before building, testing, linting, installing project dependencies, or running a script or
-application, follow the [opensandbox-exec skill](.agents/skills/opensandbox-exec/SKILL.md).
-Run project commands through the dedicated `opensandbox_exec` MCP server. This requirement
-also applies to delegated agents and to the component commands below. Use the host for
-repository inspection, editing, trusted sandbox setup, and workspace transfer. If the
-execution profile is unavailable, report the blocker and leave project execution pending.
+Use the [opensandbox-exec skill](.agents/skills/opensandbox-exec/SKILL.md) only when executing
+code for a DWS component in a `dws-*` directory: building, testing, linting, installing that
+component's dependencies, or running its scripts or application. Run those commands through
+the dedicated `opensandbox_exec` MCP server. This requirement also applies to delegated agents
+and to the component commands below.
+
+Do not use OpenSandbox for repository workflow or management tools that do not execute
+component code. Run those tools normally on the host. Use the host for repository inspection,
+editing, trusted sandbox setup, and workspace transfer. If the execution profile is
+unavailable, report the blocker and leave component code execution pending.
 
 ## Project overview
 
