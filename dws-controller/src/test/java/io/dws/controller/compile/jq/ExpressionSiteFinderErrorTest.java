@@ -160,6 +160,90 @@ class ExpressionSiteFinderErrorTest {
   }
 
   @Test
+  void
+      givenRefusedLoopVariableInheritedByNestedSites_whenFindingSites_thenReportsItOnceAtFirstSite() {
+    String yaml =
+        """
+        document:
+          dsl: '1.0.0'
+          namespace: default
+          name: bad-var
+          version: '1.0.0'
+        do:
+          - scan:
+              for:
+                each: my-item
+                in: .items
+              while: '${ .ok }'
+              do:
+                - first:
+                    set:
+                      a: .x
+                - second:
+                    set:
+                      b: .y
+                    output:
+                      as: .b
+        """;
+    JsonNode raw = SpecParser.readRawOrThrow(yaml, WorkflowFormat.YAML);
+
+    assertThatThrownBy(() -> ExpressionSiteFinder.find(raw, "bad-var", ClaimedAppIds.empty()))
+        .isInstanceOf(CompilationException.class)
+        .satisfies(
+            ex -> {
+              CompilationException ce = (CompilationException) ex;
+              assertThat(ce.errors())
+                  .singleElement()
+                  .asString()
+                  .contains("site 'while'")
+                  .contains("my-item")
+                  .contains("task 'scan'");
+            });
+  }
+
+  @Test
+  void givenSameRefusedNameDeclaredByTwoTasks_whenFindingSites_thenReportsOncePerDeclaringTask() {
+    String yaml =
+        """
+        document:
+          dsl: '1.0.0'
+          namespace: default
+          name: bad-var
+          version: '1.0.0'
+        do:
+          - scanA:
+              for:
+                each: my-item
+                in: .items
+              while: '${ .ok }'
+              do:
+                - noopA:
+                    set:
+                      ok: true
+          - scanB:
+              for:
+                each: my-item
+                in: .items
+              while: '${ .ok }'
+              do:
+                - noopB:
+                    set:
+                      ok: true
+        """;
+    JsonNode raw = SpecParser.readRawOrThrow(yaml, WorkflowFormat.YAML);
+
+    assertThatThrownBy(() -> ExpressionSiteFinder.find(raw, "bad-var", ClaimedAppIds.empty()))
+        .isInstanceOf(CompilationException.class)
+        .satisfies(
+            ex -> {
+              CompilationException ce = (CompilationException) ex;
+              assertThat(ce.errors()).hasSize(2);
+              assertThat(ce.errors().get(0)).contains("task 'scanA'");
+              assertThat(ce.errors().get(1)).contains("task 'scanB'");
+            });
+  }
+
+  @Test
   void givenCatchAsNamedSecrets_whenFindingSites_thenThrowsNamingOwnerSiteAndVariable() {
     String yaml =
         """

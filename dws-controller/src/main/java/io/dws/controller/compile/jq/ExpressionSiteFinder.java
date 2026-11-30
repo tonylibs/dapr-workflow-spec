@@ -4,10 +4,12 @@ import com.fasterxml.jackson.databind.JsonNode;
 import io.dws.controller.compile.AppIds;
 import io.dws.controller.compile.CompilationException;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import lombok.experimental.UtilityClass;
 
 /**
@@ -31,6 +33,7 @@ public class ExpressionSiteFinder {
     Map<String, String> seenAppIds = new LinkedHashMap<>(claimed.asMap());
     List<ExpressionSite> sites = new ArrayList<>();
     List<String> errors = new ArrayList<>();
+    Set<SiteVariables.Binding> refusedBindings = new HashSet<>();
 
     for (SiteWalker.Candidate candidate : candidates) {
       TemplateRewriter.Result rewritten =
@@ -71,8 +74,11 @@ public class ExpressionSiteFinder {
       SiteVariables.Result variableResult =
           SiteVariables.resolve(
               candidate.scopeKind(), candidate.enclosingScope(), candidate.ownBindings());
-      for (String varError : variableResult.errors()) {
-        errors.add(subject + ": " + varError);
+      for (SiteVariables.Refusal refusal : variableResult.refusals()) {
+        // Nested sites inherit the declaring task's binding: report it once, at the first site.
+        if (refusedBindings.add(refusal.binding())) {
+          errors.add(subject + ": " + refusal.message());
+        }
       }
 
       SecretScanner.Result secretResult = SecretScanner.scan(expression);

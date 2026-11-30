@@ -53,7 +53,18 @@ class SiteVariables {
 
   record Binding(String name, String declaredByTask) {}
 
-  record Result(List<String> variables, List<String> errors) {}
+  /** A declared variable {@code dws-jq} would refuse, with the reason. */
+  record Refusal(Binding binding, String message) {}
+
+  /**
+   * The declared names, plus every refused binding. A binding is inherited by every site nested
+   * under its declaring task, so callers report each {@link Refusal#binding()} once.
+   */
+  record Result(List<String> variables, List<Refusal> refusals) {
+    List<String> errors() {
+      return refusals.stream().map(Refusal::message).toList();
+    }
+  }
 
   static Result resolve(ScopeKind kind, List<Binding> enclosingScope, List<Binding> ownBindings) {
     Map<String, Binding> ordered = new LinkedHashMap<>();
@@ -68,29 +79,33 @@ class SiteVariables {
     }
 
     List<String> variables = new ArrayList<>(ordered.size());
-    List<String> errors = new ArrayList<>();
+    List<Refusal> refusals = new ArrayList<>();
     for (Binding binding : ordered.values()) {
       String name = binding.name();
       if (!VARIABLE_NAME.matcher(name).matches()) {
-        errors.add(
-            "declared variable '"
-                + name
-                + "' (declared by task '"
-                + binding.declaredByTask()
-                + "') must match "
-                + VARIABLE_NAME.pattern());
+        refusals.add(
+            new Refusal(
+                binding,
+                "declared variable '"
+                    + name
+                    + "' (declared by task '"
+                    + binding.declaredByTask()
+                    + "') must match "
+                    + VARIABLE_NAME.pattern()));
       } else if (RESERVED.contains(name)) {
-        errors.add(
-            "declared variable '"
-                + name
-                + "' (declared by task '"
-                + binding.declaredByTask()
-                + "') is reserved by dws-jq");
+        refusals.add(
+            new Refusal(
+                binding,
+                "declared variable '"
+                    + name
+                    + "' (declared by task '"
+                    + binding.declaredByTask()
+                    + "') is reserved by dws-jq"));
       } else {
         variables.add(name);
       }
     }
-    return new Result(List.copyOf(variables), List.copyOf(errors));
+    return new Result(List.copyOf(variables), List.copyOf(refusals));
   }
 
   /** De-duplicates by name, keeping the first occurrence (v1 shadows; dws-jq refuses repeats). */

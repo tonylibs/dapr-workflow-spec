@@ -320,7 +320,8 @@ all. Each message SHALL name the site's owner and site name:
   than 63 characters;
 - a declared variable that `dws-jq` would refuse: not matching `^[A-Za-z_][A-Za-z0-9_]*$`, or equal
   to `secrets`, `ENV` or `__loc__`. The message also names the variable and the task that declares
-  it.
+  it. Every site nested under the declaring task inherits the variable, but each refused variable
+  (name and declaring task) is reported once, at the first site that declares it.
 - a non-static `$secrets` use, or a secret named `bulk`;
 - an empty expression: a **whole** field that is exactly `${}` after trimming, or a part whose inner
   text is empty.
@@ -345,6 +346,12 @@ The finder SHALL NOT otherwise check jq syntax, since `dws-jq` checks it at star
 - **GIVEN** a `for` task `scan` with `each: my-item` and a `while`
 - **WHEN** the finder runs
 - **THEN** a compile error names owner `scan`, site `while` and the variable `my-item`
+
+#### Scenario: A refused variable inherited by nested sites is reported once
+- **GIVEN** a `for` task `scan` with `each: my-item`, a `while`, and two nested tasks whose `set`
+  and `output.as` are expressions
+- **WHEN** the finder runs
+- **THEN** exactly one compile error names `my-item`, at site `while`
 
 #### Scenario: Reserved variable name
 - **GIVEN** a `try` task whose `catch.as` is `secrets` and whose `catch.when` is set
