@@ -20,6 +20,7 @@ from opensandbox.sync.sandbox import SandboxSync
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 DEFAULT_CONFIG = SCRIPT_DIR / "ssh-sandbox.json"
+BRIDGE_PREFIX = "dws-ssh-forward-"
 
 # Host environment variables forwarded to the sandbox's agent CLIs when set. Must match
 # ALLOWED_NAMES in agent-auth-setup.sh, agent-env.sh, and PermitUserEnvironment in the Dockerfile.
@@ -105,7 +106,33 @@ def configured_ssh_port(config: dict[str, Any]) -> int | None:
     return int(value)
 
 
-def remove_stale_bridge(ssh_port: int) -> None:
+def remove_orphan_bridges() -> list[str]:
+    """Remove SSH bridges whose sandbox is gone or stopped.
+
+    Sandboxes are killed through OpenSandbox (CLI, MCP, SDK), which knows nothing about the
+    bridge container this helper adds, so each run sweeps the ones earlier sandboxes left.
+    A bridge is kept when its sandbox's state cannot be read.
+    """
+    listed = run(
+        ["docker", "ps", "--all", "--filter", f"name={BRIDGE_PREFIX}", "--format", "{{.Names}}"],
+        check=False,
+    )
+    removed = []
+    for bridge in listed.stdout.split():
+        if not bridge.startswith(BRIDGE_PREFIX):
+            continue
+        sandbox = f"sandbox-{bridge.removeprefix(BRIDGE_PREFIX)}"
+        state = run(["docker", "inspect", "--format", "{{.State.Running}}", sandbox], check=False)
+        # The CLI's wording varies by version ("Error: No such object", "error: no such object").
+        missing = state.returncode != 0 and "no such object" in state.stderr.lower()
+        stopped = state.returncode == 0 and state.stdout.strip() != "true"
+        if missing or stopped:
+            run(["docker", "rm", "--force", bridge])
+            removed.append(bridge)
+    return removed
+
+
+def ensure_ssh_port_free(ssh_port: int) -> None:
     result = run(
         [
             "docker",
@@ -120,14 +147,9 @@ def remove_stale_bridge(ssh_port: int) -> None:
     owner = result.stdout.strip().splitlines()[0] if result.stdout.strip() else ""
     if not owner:
         return
-    if not owner.startswith("dws-ssh-forward-"):
-        raise RuntimeError(f"SSH port {ssh_port} is already in use by {owner}")
-
-    old_id = owner.removeprefix("dws-ssh-forward-")
-    target = run(["docker", "inspect", f"sandbox-{old_id}"], check=False)
-    if target.returncode == 0:
+    if owner.startswith(BRIDGE_PREFIX):
         raise RuntimeError(f"SSH port {ssh_port} is already in use by active bridge {owner}")
-    run(["docker", "rm", "--force", owner])
+    raise RuntimeError(f"SSH port {ssh_port} is already in use by {owner}")
 
 
 def wait_for_ssh(host: str, port: int, private_key: Path) -> None:
@@ -265,9 +287,11 @@ def main() -> int:
     public_key = (home / config["public_key"]).resolve()
     ensure_key_pair(private_key, public_key)
 
+    for bridge in remove_orphan_bridges():
+        print(f"Removed orphaned SSH bridge {bridge}.")
     fixed_ssh_port = configured_ssh_port(config)
     if fixed_ssh_port is not None:
-        remove_stale_bridge(fixed_ssh_port)
+        ensure_ssh_port_free(fixed_ssh_port)
     if arguments.pull_image:
         refresh_mutable_image(config["image"])
     sandbox: SandboxSync | None = None
@@ -322,7 +346,7 @@ def main() -> int:
         forward_agent_tokens(container)
 
         ssh_port = fixed_ssh_port or allocate_ssh_port(config["ssh_host"])
-        bridge_name = f"dws-ssh-forward-{sandbox.id}"
+        bridge_name = f"{BRIDGE_PREFIX}{sandbox.id}"
         run(
             [
                 "docker",

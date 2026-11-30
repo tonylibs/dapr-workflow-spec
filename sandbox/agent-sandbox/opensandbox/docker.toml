@@ -19,7 +19,7 @@ level = "INFO"
 
 [runtime]
 type = "docker"
-execd_image = "opensandbox/execd:v1.0.21"
+execd_image = "opensandbox/execd:release-1.2.1"
 
 [storage]
 # Empty means no host bind mounts are accepted by default.
@@ -33,6 +33,9 @@ path = "~/.opensandbox/opensandbox.db"
 # Bridge mode gives each sandbox its own Docker network namespace and has
 # OpenSandbox allocate host ports from the configured range.
 network_mode = "bridge"
+# Publish sandbox ports (including SSH) on loopback only; the server default is
+# every host interface.
+publish_host = "127.0.0.1"
 # start-opensandbox.ps1 replaces this marker with the bind list before starting
 # the server: always the host's kubeconfig, read-only (the sandbox gets
 # credentials for the local cluster, but cannot rewrite the host kubeconfig),
@@ -57,7 +60,7 @@ pids_limit = 4096
 mode = "direct"
 
 [egress]
-image = "opensandbox/egress:v1.1.4"
+image = "opensandbox/egress:release-1.2.1"
 mode = "dns"
 
 [renew_intent]

@@ -38,10 +38,17 @@ args = ["-y", "@playwright/mcp@latest", "--extension"]
 command = "npx"
 args = ["-y", "@modelcontextprotocol/server-sequential-thinking"]
 
-# Local OpenSandbox lifecycle server, configured by agent-sandbox/opensandbox/docker.toml.
+# Local OpenSandbox lifecycle server, configured by sandbox/agent-sandbox/opensandbox/docker.toml.
 [mcp_servers.opensandbox]
 command = "opensandbox-mcp"
 args = ["--domain", "localhost:8080", "--protocol", "http"]
+
+# Dedicated OpenSandbox service for agent builds and tests.
+[mcp_servers.opensandbox_exec]
+command = "opensandbox-mcp"
+args = ["--domain", "127.0.0.1:8090", "--protocol", "http", "--request-timeout-seconds", "600"]
+env = { OPEN_SANDBOX_API_KEY = "" }
+tool_timeout_sec = 900
 
 [features]
 multi_agent = true

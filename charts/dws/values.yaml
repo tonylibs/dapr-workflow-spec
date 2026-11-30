@@ -53,7 +53,7 @@ controller:
   replicaCount: 1
   image:
     repository: ghcr.io/tonylibs/dws-controller
-    tag: "1.0.0"
+    tag: "2.0.0"
     pullPolicy: IfNotPresent
   service:
     port: 80
@@ -66,6 +66,14 @@ controller:
   # dws.images.* property DwsConfig/ImageCatalog require (dws-controller/src/main/java/
   # io/dws/controller/config/DwsConfig.java) -- all nine are mandatory config on the
   # controller side, so every key here must stay populated.
+  #
+  # Each of the eight step images (not orchestrator) also accepts an optional
+  # `imagePullSecrets` override, e.g. `callHttp.imagePullSecrets: [{name: http-cred}]`.
+  # Omitted or null inherits the top-level imagePullSecrets through <fullname>-task. An array,
+  # including [], REPLACES the global list for that image only: the controller runs those steps
+  # as the pull-secret-free <fullname>-task-override ServiceAccount and stamps exactly that list on
+  # the Knative Revision (none for []). <fullname>-task is never changed, so other steps keep
+  # pulling with the global list. Resubmit affected workflows (POST /workflows) to apply a change.
   images:
     callHttp:
       repository: ghcr.io/tonylibs/dws-call-http
@@ -94,7 +102,7 @@ controller:
         tag: "0.2.0"
     orchestrator:
       repository: ghcr.io/tonylibs/dws-orchestrator
-      tag: "0.1.0"
+      tag: "0.3.0"
 
 # dws-schedule-time: fires the time triggers of the DSL `schedule` block (`every`, `cron`,
 # `after`) for v1 workflows (scheduling Phase 6a, docs/adr/0013-time-triggers-in-dws-schedule-time.md).
@@ -111,7 +119,7 @@ scheduleTime:
   replicaCount: 1
   image:
     repository: ghcr.io/tonylibs/dws-schedule-time
-    tag: "0.1.0"
+    tag: "0.2.0"
     pullPolicy: IfNotPresent
   # How often the current instance of an `after` workflow is polled for a terminal status
   # (ISO-8601 duration, at least 1 s). Rendered as DWS_SCHEDULE_TIME_AFTER_POLL_INTERVAL.
@@ -219,8 +227,14 @@ apisix:
   #                            nginx `env` directive that lets worker processes read it.
   # If you set auth.apiTokens.admin.daprApi.existingSecret, change the Secret name here to match;
   # rendering fails (naming both Secrets) if they disagree, or if either setting is dropped.
-  # These defaults assume auth.enabled=true, which apiGateway.enabled=true requires anyway. For
-  # an auth-off, apisix-only install, set `apisix.extraEnvVars=null` and clear the nginx envs.
+  # The reference is `optional: true` (issue #177): the Secret only exists with auth.enabled=true
+  # and admin.enabled=true, and the APISIX subchart cannot see those values, so with auth or admin
+  # off kubelet starts APISIX with the variable unset (nothing reads it: there is no admin route
+  # then). With the Secret present it resolves as usual. Create an operator Secret before APISIX
+  # starts, or restart APISIX afterwards, as for any token change, and likewise after turning
+  # auth/admin on for a release that already runs APISIX (its pod template does not change, so
+  # `helm upgrade` does not restart it). To make APISIX fail fast on a
+  # missing Secret instead, override this entry without `optional`; the render guard accepts both.
   # Verified live on docker-desktop 2026-10-31: APISIX 3.17 resolves `$env://` inside the route's proxy-rewrite header
   # and the ingress controller merges it with the URLRewrite filter; see the
   # tasks 1.x spike in openspec/changes/auth-phase-10-api-tokens; see the chart README.
@@ -230,6 +244,7 @@ apisix:
         secretKeyRef:
           name: "{{ .Release.Name }}-admin-dapr-api-token"
           key: token
+          optional: true
   apisix:
     nginx:
       envs:
@@ -321,7 +336,7 @@ admin:
   replicaCount: 1
   image:
     repository: ghcr.io/tonylibs/dws-admin
-    tag: "0.2.1"
+    tag: "0.4.0"
     pullPolicy: IfNotPresent
   service:
     port: 3000
@@ -776,9 +791,18 @@ opentelemetry-collector:
           processors: [memory_limiter, batch]
           exporters: [debug]
 
-# Image pull secrets, applied to the admin (and other component) pods that reference
-# private registries. More info: https://kubernetes.io/docs/tasks/configure-pod-container/pull-image-private-registry/
+# References to existing image pull Secrets in the effective workload namespace (the Helm release
+# namespace, or namespaceOverride when set). The chart does not create or copy these Secrets.
+# More info: https://kubernetes.io/docs/tasks/configure-pod-container/pull-image-private-registry/
 imagePullSecrets: []
+# Opt-in: run the admin and console Deployments as the stable zero-RBAC <fullname>-task
+# ServiceAccount (the one un-overridden Knative steps use), so one account carries the pull-secret
+# references for every non-RBAC workload. The account keeps its name in both modes, so toggling
+# this never disrupts running Knative Revisions. RBAC-bearing workloads (controller, scheduleTime,
+# generated orchestrators, the Dapr readiness hook) always keep their own least-privilege
+# ServiceAccounts, and the top-level imagePullSecrets list is rendered on each of them too.
+imagePullServiceAccount:
+  enabled: false
 # Overrides for the chart name / fully-qualified name used to derive component resource names.
 nameOverride: ""
 fullnameOverride: ""

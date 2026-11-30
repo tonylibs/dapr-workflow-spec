@@ -49,6 +49,10 @@ class NodeNaming {
     return tryTaskName + ".try";
   }
 
+  static String dataflowNodeId(String taskName) {
+    return taskName + ".dataflow";
+  }
+
   static String appId(String nodeId) {
     return AppIds.derive(nodeId, "node '" + nodeId + "'");
   }

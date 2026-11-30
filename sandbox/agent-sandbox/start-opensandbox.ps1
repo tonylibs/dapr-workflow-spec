@@ -48,7 +48,7 @@ try {
     if (-not $env:OPENSANDBOX_INSECURE_SERVER) {
         $env:OPENSANDBOX_INSECURE_SERVER = "YES"
     }
-    & uvx opensandbox-server==0.2.3 --config $generatedConfigPath @ServerArgs
+    & uvx opensandbox-server==1.2.1 --config $generatedConfigPath @ServerArgs
     exit $LASTEXITCODE
 }
 finally {

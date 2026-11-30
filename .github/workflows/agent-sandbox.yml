@@ -4,11 +4,11 @@ on:
   push:
     branches: [main]
     paths:
-      - 'agent-sandbox/**'
+      - 'sandbox/agent-sandbox/**'
       - '.github/workflows/agent-sandbox.yml'
   pull_request:
     paths:
-      - 'agent-sandbox/**'
+      - 'sandbox/agent-sandbox/**'
       - '.github/workflows/agent-sandbox.yml'
   workflow_dispatch:
 
@@ -37,7 +37,7 @@ jobs:
       - name: Build image
         uses: docker/build-push-action@v6
         with:
-          context: agent-sandbox
+          context: sandbox/agent-sandbox
           tags: ${{ env.VALIDATE_TAG }}
           load: true
           cache-from: type=gha,scope=agent-sandbox
@@ -79,7 +79,7 @@ jobs:
       - name: Build and push
         uses: docker/build-push-action@v6
         with:
-          context: agent-sandbox
+          context: sandbox/agent-sandbox
           # Build on PRs to validate the Dockerfile; only push on merge to main.
           push: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
           tags: ${{ steps.meta.outputs.tags }}

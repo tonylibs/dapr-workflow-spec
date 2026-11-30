@@ -62,7 +62,7 @@ class ClaimedAppIdsTest {
   void givenV2DeploymentPlan_whenCollectingClaimedAppIds_thenClaimsNodesAndFunctionAppIds() {
     SingleNodeDefinition.Envelope envelope =
         new SingleNodeDefinition.Envelope("order-flow", "order-flow@v12345678");
-    FlowScope doScope = FlowScope.of("do", List.of());
+    FlowScope doScope = FlowScope.sequencer("do", List.of());
 
     CompiledNode callStep =
         new StepNode(
@@ -92,7 +92,7 @@ class ClaimedAppIdsTest {
             "order-flow-main",
             "dws-def-order-flow-v12345678-order-flow-main",
             envelope,
-            FlowScope.of("main", List.of()),
+            FlowScope.sequencer("main", List.of()),
             List.of(setStep, childFlow));
 
     DeploymentPlan v2 =

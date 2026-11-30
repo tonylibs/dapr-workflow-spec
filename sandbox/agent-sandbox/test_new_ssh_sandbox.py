@@ -155,6 +155,77 @@ class CredentialSetupTests(unittest.TestCase):
             docker.assert_not_called()
 
 
+def fake_docker(containers):
+    """Stand-in for helper.run over a {name: (running, published ports)} Docker state."""
+    removed = []
+
+    def run(command, *, check=True):
+        args = command[1:]
+        if args[:2] == ["ps", "--all"]:
+            pattern = args[args.index("--filter") + 1].removeprefix("name=")
+            names = [name for name in containers if pattern in name]
+            return subprocess.CompletedProcess(command, 0, "\n".join(names), "")
+        if args[0] == "ps" and "--filter" in args:
+            port = args[args.index("--filter") + 1].removeprefix("publish=").removesuffix("/tcp")
+            names = [name for name, (_, ports) in containers.items() if int(port) in ports]
+            return subprocess.CompletedProcess(command, 0, "\n".join(names), "")
+        if args[0] == "inspect":
+            name = args[-1]
+            if name not in containers:
+                # Docker CLI 28's wording; older CLIs capitalise it.
+                return subprocess.CompletedProcess(command, 1, "\n", f"error: no such object: {name}\n")
+            running = "true" if containers[name][0] else "false"
+            return subprocess.CompletedProcess(command, 0, running + "\n", "")
+        if args[:2] == ["rm", "--force"]:
+            removed.append(args[2])
+            containers.pop(args[2], None)
+            return subprocess.CompletedProcess(command, 0, args[2], "")
+        raise AssertionError(f"unexpected docker call: {command}")
+
+    return run, removed
+
+
+class BridgeCleanupTests(unittest.TestCase):
+    def test_removes_bridges_whose_sandbox_was_killed_or_stopped(self):
+        run, removed = fake_docker({
+            "dws-ssh-forward-killed": (True, [40001]),
+            "dws-ssh-forward-stopped": (True, [40002]),
+            "sandbox-stopped": (False, []),
+            "dws-ssh-forward-live": (True, [40003]),
+            "sandbox-live": (True, []),
+        })
+        with patch.object(helper, "run", side_effect=run):
+            self.assertEqual(
+                helper.remove_orphan_bridges(),
+                ["dws-ssh-forward-killed", "dws-ssh-forward-stopped"],
+            )
+        self.assertEqual(removed, ["dws-ssh-forward-killed", "dws-ssh-forward-stopped"])
+
+    def test_keeps_bridge_when_sandbox_state_is_unknown(self):
+        def run(command, *, check=True):
+            if command[1:3] == ["ps", "--all"]:
+                return subprocess.CompletedProcess(command, 0, "dws-ssh-forward-x\n", "")
+            if command[1] == "inspect":
+                return subprocess.CompletedProcess(command, 1, "", "Cannot connect to the Docker daemon")
+            raise AssertionError(f"unexpected docker call: {command}")
+
+        with patch.object(helper, "run", side_effect=run):
+            self.assertEqual(helper.remove_orphan_bridges(), [])
+
+    def test_fixed_port_held_by_active_bridge_or_other_container_is_rejected(self):
+        run, _ = fake_docker({
+            "dws-ssh-forward-live": (True, [2222]),
+            "sandbox-live": (True, []),
+            "unrelated": (True, [2223]),
+        })
+        with patch.object(helper, "run", side_effect=run):
+            with self.assertRaisesRegex(RuntimeError, "active bridge dws-ssh-forward-live"):
+                helper.ensure_ssh_port_free(2222)
+            with self.assertRaisesRegex(RuntimeError, "in use by unrelated"):
+                helper.ensure_ssh_port_free(2223)
+            helper.ensure_ssh_port_free(2224)
+
+
 class StartupTests(unittest.TestCase):
     def test_waits_for_execd_before_provisioning_keys(self):
         ready = False
@@ -180,6 +251,7 @@ class StartupTests(unittest.TestCase):
         with contextlib.ExitStack() as stack:
             stack.enter_context(patch.object(helper.sys, "argv", ["new_ssh_sandbox.py"]))
             stack.enter_context(patch.object(helper, "ensure_key_pair"))
+            sweep = stack.enter_context(patch.object(helper, "remove_orphan_bridges", return_value=[]))
             stack.enter_context(patch.object(helper.Path, "read_text", side_effect=[
                 helper.DEFAULT_CONFIG.read_text(encoding="utf-8"),
                 "ssh-ed25519 test-public-key",
@@ -194,6 +266,8 @@ class StartupTests(unittest.TestCase):
             output = stack.enter_context(contextlib.redirect_stdout(io.StringIO()))
             self.assertEqual(helper.main(), 0)
             self.assertIn("Sandbox created: test-startup", output.getvalue())
+            # Random-port runs sweep too, not only fixed-port ones.
+            sweep.assert_called_once_with()
 
 
 if __name__ == "__main__":

@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # Claude Code CLI. The devcontainer feature installs it first; this enforces the same version used
-# by agent-sandbox/Dockerfile before installing plugins into the vscode user's configuration.
+# by sandbox/agent-sandbox/Dockerfile before installing plugins into the vscode user's configuration.
 CLAUDE_CODE_NPM_VERSION="2.1.296"
 if [ "$(claude --version 2>/dev/null || true)" != "${CLAUDE_CODE_NPM_VERSION} (Claude Code)" ]; then
   # The claude-code devcontainer feature preinstalls this package as root, so a plain
@@ -11,7 +11,7 @@ if [ "$(claude --version 2>/dev/null || true)" != "${CLAUDE_CODE_NPM_VERSION} (C
 fi
 test "$(claude --version)" = "${CLAUDE_CODE_NPM_VERSION} (Claude Code)"
 
-# Codex CLI. Keep this pin aligned with agent-sandbox/Dockerfile so both development
+# Codex CLI. Keep this pin aligned with sandbox/agent-sandbox/Dockerfile so both development
 # environments provide the same reproducible version.
 CODEX_NPM_VERSION="0.162.1"
 if [ "$(codex --version 2>/dev/null || true)" != "codex-cli ${CODEX_NPM_VERSION}" ]; then
@@ -19,7 +19,7 @@ if [ "$(codex --version 2>/dev/null || true)" != "codex-cli ${CODEX_NPM_VERSION}
 fi
 test "$(codex --version)" = "codex-cli ${CODEX_NPM_VERSION}"
 
-# OpenSpec CLI. Keep this pin aligned with agent-sandbox/Dockerfile.
+# OpenSpec CLI. Keep this pin aligned with sandbox/agent-sandbox/Dockerfile.
 OPENSPEC_NPM_VERSION="1.6.0"
 if [ "$(openspec --version 2>/dev/null || true)" != "${OPENSPEC_NPM_VERSION}" ]; then
   npm install --global --no-audit --no-fund "@fission-ai/openspec@${OPENSPEC_NPM_VERSION}"

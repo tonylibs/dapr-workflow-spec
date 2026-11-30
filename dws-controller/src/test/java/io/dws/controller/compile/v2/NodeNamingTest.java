@@ -134,4 +134,22 @@ class NodeNamingTest {
                 + longName
                 + "' (70 characters), which exceeds the 63-character DNS-1123 label limit");
   }
+
+  @Test
+  void derivesACompanionIdFromItsStructuralTask() {
+    String nodeId = NodeNaming.dataflowNodeId("reserveItems");
+    assertThat(nodeId).isEqualTo("reserveItems.dataflow");
+    assertThat(NodeNaming.appId(nodeId)).isEqualTo("reserve-items-dataflow");
+  }
+
+  @Test
+  void rejectsACompanionAppIdOverSixtyThreeCharacters() {
+    String taskName = "a".repeat(55);
+    String nodeId = NodeNaming.dataflowNodeId(taskName);
+    assertThatThrownBy(() -> NodeNaming.appId(nodeId))
+        .isInstanceOf(CompilationException.class)
+        .hasMessageContaining(nodeId)
+        .hasMessageContaining(taskName + "-dataflow")
+        .hasMessageContaining("63-character DNS-1123 label limit");
+  }
 }
