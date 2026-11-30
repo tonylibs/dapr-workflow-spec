@@ -9,7 +9,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
+import java.util.SortedSet;
 import lombok.experimental.UtilityClass;
 
 /**
@@ -35,17 +37,34 @@ public class ExpressionSiteFinder {
     Objects.requireNonNull(claimed, "claimed");
 
     SiteWalker.Walked walked = SiteWalker.walk(rawSpec, workflow);
-    Map<String, String> seenAppIds = new LinkedHashMap<>(claimed.claimants());
-    List<ExpressionSite> sites = new ArrayList<>();
-    List<String> errors = new ArrayList<>(walked.errors());
-    Set<SiteVariables.Binding> refusedBindings = new HashSet<>();
-
+    Collector collector = new Collector(claimed, walked.errors());
     for (SiteWalker.Candidate candidate : walked.candidates()) {
-      if (!(TemplateRewriter.rewrite(candidate.field(), candidate.rule())
-          instanceof TemplateRewriter.Rewritten rewritten)) {
-        continue;
+      if (TemplateRewriter.rewrite(candidate.field(), candidate.rule())
+          instanceof TemplateRewriter.Rewritten rewritten) {
+        collector.add(candidate, rewritten);
       }
+    }
+    return collector.sitesOrThrow();
+  }
 
+  /**
+   * One {@link #find} call's state: the sites built so far, every error, the app IDs claimed so far
+   * (seeded with the version's own) and the refused bindings already reported. A site is built
+   * whenever its app ID is valid; if any error was found the sites are discarded and all errors are
+   * thrown together (design §D8).
+   */
+  private static final class Collector {
+    private final Map<String, String> seenAppIds;
+    private final Set<SiteVariables.Binding> refusedBindings = new HashSet<>();
+    private final List<ExpressionSite> sites = new ArrayList<>();
+    private final List<String> errors;
+
+    private Collector(ClaimedAppIds claimed, List<String> walkErrors) {
+      this.seenAppIds = new LinkedHashMap<>(claimed.claimants());
+      this.errors = new ArrayList<>(walkErrors);
+    }
+
+    private void add(SiteWalker.Candidate candidate, TemplateRewriter.Rewritten rewritten) {
       String id = candidate.owner() + ".jq." + candidate.site();
       String subject =
           "expression site '"
@@ -56,56 +75,68 @@ public class ExpressionSiteFinder {
               + candidate.site()
               + "')";
 
-      String appId = null;
+      Optional<String> appId = claimAppId(id, subject);
+      if (rewritten.hasEmptyPart()) {
+        errors.add(subject + " has an empty jq expression");
+      }
+      List<String> variables = declaredVariables(candidate, subject);
+      SortedSet<String> secrets = secretNames(rewritten.text(), subject);
+
+      appId.ifPresent(
+          valid ->
+              sites.add(
+                  new ExpressionSite(
+                      candidate.owner(),
+                      candidate.site(),
+                      id,
+                      valid,
+                      rewritten.text(),
+                      variables,
+                      secrets)));
+    }
+
+    /** Derives the site's app ID and claims it; empty (with an error recorded) if invalid. */
+    private Optional<String> claimAppId(String id, String subject) {
+      String appId;
       try {
         appId = AppIds.derive(id, subject, SITE_NAME_RULE);
       } catch (CompilationException e) {
         errors.addAll(e.errors());
+        return Optional.empty();
       }
-
-      if (appId != null) {
-        String previous = seenAppIds.putIfAbsent(appId, subject);
-        if (previous != null) {
-          errors.add(subject + " and " + previous + " both derive the app ID '" + appId + "'");
-        }
+      String previous = seenAppIds.putIfAbsent(appId, subject);
+      if (previous != null) {
+        errors.add(subject + " and " + previous + " both derive the app ID '" + appId + "'");
       }
+      return Optional.of(appId);
+    }
 
-      if (rewritten.hasEmptyPart()) {
-        errors.add(subject + " has an empty jq expression");
-      }
-
-      String expression = rewritten.text();
-      SiteVariables.Result variableResult =
+    private List<String> declaredVariables(SiteWalker.Candidate candidate, String subject) {
+      SiteVariables.Result result =
           SiteVariables.resolve(
               candidate.scopeKind(), candidate.enclosingScope(), candidate.ownBindings());
-      for (SiteVariables.Refusal refusal : variableResult.refusals()) {
+      for (SiteVariables.Refusal refusal : result.refusals()) {
         // Nested sites inherit the declaring task's binding: report it once, at the first site.
         if (refusedBindings.add(refusal.binding())) {
           errors.add(subject + ": " + refusal.message());
         }
       }
-
-      SecretScanner.Result secretResult = SecretScanner.scan(expression);
-      for (String secretError : secretResult.errors()) {
-        errors.add(subject + ": " + secretError);
-      }
-
-      if (errors.isEmpty() && appId != null) {
-        sites.add(
-            new ExpressionSite(
-                candidate.owner(),
-                candidate.site(),
-                id,
-                appId,
-                expression,
-                variableResult.variables(),
-                secretResult.secrets()));
-      }
+      return result.variables();
     }
 
-    if (!errors.isEmpty()) {
-      throw new CompilationException(errors);
+    private SortedSet<String> secretNames(String expression, String subject) {
+      SecretScanner.Result result = SecretScanner.scan(expression);
+      for (String error : result.errors()) {
+        errors.add(subject + ": " + error);
+      }
+      return result.secrets();
     }
-    return List.copyOf(sites);
+
+    private List<ExpressionSite> sitesOrThrow() {
+      if (!errors.isEmpty()) {
+        throw new CompilationException(errors);
+      }
+      return List.copyOf(sites);
+    }
   }
 }
