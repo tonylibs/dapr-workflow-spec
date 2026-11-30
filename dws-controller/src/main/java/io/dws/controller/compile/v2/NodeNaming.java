@@ -1,23 +1,12 @@
 package io.dws.controller.compile.v2;
 
+import io.dws.controller.compile.AppIds;
 import io.dws.controller.compile.CompilationException;
-import io.dws.controller.compile.Names;
-import java.util.regex.Pattern;
 import lombok.experimental.UtilityClass;
 
 /** Derives a compiled node's identifier and its sanitized DNS-1123 Dapr app ID (ADR 0001). */
 @UtilityClass
 class NodeNaming {
-
-  private static final int DNS_1123_LABEL_MAX = 63;
-
-  /**
-   * The single-node definition schema's own {@code nodeId} pattern. {@link Names#kebab} splits on
-   * {@link Character#isLetterOrDigit}, which admits non-ASCII letters, so a task named {@code
-   * naiveStep} with a diaeresis sanitizes to an app ID Kubernetes and the schema both reject. v1
-   * shares {@code Names.kebab}, so the check belongs here rather than there.
-   */
-  private static final Pattern DNS_1123_LABEL = Pattern.compile("^[a-z0-9]([-a-z0-9]*[a-z0-9])?$");
 
   /**
    * Rejects a task name containing {@code .} (Finding 1): {@link
@@ -61,41 +50,12 @@ class NodeNaming {
   }
 
   static String appId(String nodeId) {
-    String appId = Names.kebab(nodeId);
-    if (appId.isEmpty()) {
-      throw new CompilationException(
-          "node '"
-              + nodeId
-              + "' produces an empty app ID; DNS-1123 labels must contain at least one "
-              + "alphanumeric character");
-    }
-    if (!DNS_1123_LABEL.matcher(appId).matches()) {
-      throw new CompilationException(
-          "node '"
-              + nodeId
-              + "' derives the app ID '"
-              + appId
-              + "', which is not a DNS-1123 label; a node's name must use only ASCII "
-              + "lowercase letters, digits, and dashes");
-    }
-    if (appId.length() > DNS_1123_LABEL_MAX) {
-      throw new CompilationException(
-          "node '"
-              + nodeId
-              + "' derives the app ID '"
-              + appId
-              + "' ("
-              + appId.length()
-              + " characters), which exceeds the "
-              + DNS_1123_LABEL_MAX
-              + "-character DNS-1123 label limit");
-    }
-    return appId;
+    return AppIds.derive(nodeId, "node '" + nodeId + "'");
   }
 
   static String functionAppId(String appId) {
     String functionAppId = appId + "-fn";
-    if (functionAppId.length() > DNS_1123_LABEL_MAX) {
+    if (functionAppId.length() > AppIds.DNS_1123_LABEL_MAX) {
       throw new CompilationException(
           "app ID '"
               + appId
@@ -104,7 +64,7 @@ class NodeNaming {
               + "' ("
               + functionAppId.length()
               + " characters), which exceeds the "
-              + DNS_1123_LABEL_MAX
+              + AppIds.DNS_1123_LABEL_MAX
               + "-character DNS-1123 label limit");
     }
     return functionAppId;
