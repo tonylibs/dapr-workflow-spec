@@ -1,0 +1,93 @@
+package io.dws.controller.compile.jq;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.regex.Pattern;
+import lombok.experimental.UtilityClass;
+
+/**
+ * Builds and validates a site's declared {@code JQ_VARIABLES} list following v1's scope rules plus
+ * the ADR 0014 inventory (design §D6).
+ *
+ * <p>Mirrors {@code dws-jq}'s variable-name regex and reserved-name set ({@code
+ * dws-jq/internal/config/config.go}).
+ */
+@UtilityClass
+class SiteVariables {
+
+  private static final String CONTEXT = "context";
+  private static final Pattern VARIABLE_NAME = Pattern.compile("^[A-Za-z_][A-Za-z0-9_]*$");
+  private static final Set<String> RESERVED = Set.of("secrets", "ENV", "__loc__");
+
+  enum ScopeKind {
+    /** {@code context} + enclosing scope variables (data-flow, {@code for.in}, listen context). */
+    WITH_CONTEXT,
+    /** {@code context} + enclosing scope variables + loop's own {@code each}/{@code at}. */
+    FOR_WHILE,
+    /** {@code context} + catch's {@code as} only (no enclosing scope variables). */
+    CATCH_CONDITION,
+    /** Enclosing scope variables only (step sites: set, switch, raise, emit, call, run). */
+    SCOPE_ONLY,
+    /**
+     * No declared variables (event-bound listen/schedule.on data, correlate.from, trigger until).
+     */
+    NONE
+  }
+
+  record Binding(String name, String declaredByTask) {}
+
+  record Result(List<String> variables, List<String> errors) {}
+
+  static Result resolve(ScopeKind kind, List<Binding> enclosingScope, List<Binding> ownBindings) {
+    if (kind == ScopeKind.NONE) {
+      return new Result(List.of(), List.of());
+    }
+
+    Map<String, Binding> ordered = new LinkedHashMap<>();
+    if (kind == ScopeKind.WITH_CONTEXT
+        || kind == ScopeKind.FOR_WHILE
+        || kind == ScopeKind.CATCH_CONDITION) {
+      ordered.put(CONTEXT, new Binding(CONTEXT, null));
+    }
+    if (kind == ScopeKind.WITH_CONTEXT
+        || kind == ScopeKind.FOR_WHILE
+        || kind == ScopeKind.SCOPE_ONLY) {
+      for (Binding binding : enclosingScope) {
+        ordered.putIfAbsent(binding.name(), binding);
+      }
+    }
+    if (kind == ScopeKind.FOR_WHILE || kind == ScopeKind.CATCH_CONDITION) {
+      for (Binding binding : ownBindings) {
+        ordered.putIfAbsent(binding.name(), binding);
+      }
+    }
+
+    List<String> variables = new ArrayList<>(ordered.size());
+    List<String> errors = new ArrayList<>();
+    for (Binding binding : ordered.values()) {
+      String name = binding.name();
+      if (!VARIABLE_NAME.matcher(name).matches()) {
+        errors.add(
+            "declared variable '"
+                + name
+                + "' (declared by task '"
+                + binding.declaredByTask()
+                + "') must match "
+                + VARIABLE_NAME.pattern());
+      } else if (RESERVED.contains(name)) {
+        errors.add(
+            "declared variable '"
+                + name
+                + "' (declared by task '"
+                + binding.declaredByTask()
+                + "') is reserved by dws-jq");
+      } else {
+        variables.add(name);
+      }
+    }
+    return new Result(List.copyOf(variables), List.copyOf(errors));
+  }
+}
