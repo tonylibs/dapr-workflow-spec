@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.3.1](https://github.com/tonylibs/dapr-workflow-spec/compare/dws-console-v0.3.0...dws-console-v0.3.1) (2026-12-01)
+
+
+### Bug Fixes
+
+* **console:** restore Dex sessions by full page redirect, not iframe ([d90f594](https://github.com/tonylibs/dapr-workflow-spec/commit/d90f5946964ac7c551306107e15f4eb0d1c92f1f))
+* **console:** restore Dex sessions by full page redirect, not iframe ([08c5c90](https://github.com/tonylibs/dapr-workflow-spec/commit/08c5c90b6880fc2d2a34635dcb68cbe55b3fe2cc))
+
 ## [0.3.0](https://github.com/tonylibs/dapr-workflow-spec/compare/dws-console-v0.2.0...dws-console-v0.3.0) (2026-09-30)
 
 
