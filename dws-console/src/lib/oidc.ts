@@ -2,8 +2,10 @@
  * OIDC login against Dex (auth roadmap Phase 1, docs/roadmaps/dws-auth.md).
  *
  * The console is a public Authorization Code + PKCE client. `oidc-spa` keeps the
- * tokens in memory — never `localStorage`/`sessionStorage` — runs silent renew in
- * a hidden `prompt=none` iframe, and logs out through Dex's own RP-initiated
+ * tokens in memory — never `localStorage`/`sessionStorage` — restores an existing
+ * session by a full page redirect rather than a hidden `prompt=none` iframe (Dex
+ * ignores `prompt=none`; see `SESSION_RESTORATION_METHOD` in `oidc-config.ts`),
+ * and logs out through Dex's own RP-initiated
  * `end_session_endpoint`, which are the three ground rules the roadmap fixes.
  *
  * There is deliberately no redirect-URI setting: `oidc-spa` always uses the app's
