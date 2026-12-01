@@ -51,7 +51,9 @@ The console resolves these build-time `VITE_*` variables; defaults are in `dws-c
 
 Vite embeds these values in the client bundle at build time. The issuer must be reachable from the browser and must match the provider's configured issuer; the default `dex.dws.local` host is a local/in-cluster placeholder, not a host that resolves automatically.
 
-The optional Dex installation documented in [Helm chart packaging](helm-chart-roadmap.md#optional-dex-identity-provider) supplies a compatible public-client registration when `dex.enabled=true`. Its `dex.consoleRedirectURI` must be the exact console root URL—default `http://localhost:3000/` for `pnpm dev`—because the chart derives Dex's browser CORS allowlist from that URL's origin. Do not register a callback subpath for this client.
+The optional Dex installation documented in [Helm chart packaging](helm-chart-roadmap.md#optional-dex-identity-provider) supplies a compatible public-client registration when `dex.enabled=true`. **Today, when `apiGateway.enabled=true` and `apiGateway.hostname` is set,** the chart's shared Gateway serves Dex at `<scheme>://<hostname>/dex`: leave `dex.issuer` and `dex.consoleRedirectURI` empty to derive that issuer and the console-root redirect URI (an explicit value wins). The Gateway forwards `/dex` without rewriting it, and the auth sidecars fetch Dex's JWKS from its in-cluster Service. This is the chart agreement surfaced by [Console](../user-guide/console.md#turn-it-on); the built `VITE_OIDC_ISSUER_URI` must still match the resolved issuer exactly.
+
+Without that Gateway hostname, set the redirect URI to the exact console root URL—default `http://localhost:3000/` for `pnpm dev`—because the chart derives Dex's browser CORS allowlist from that URL's origin. Do not register a callback subpath for this client.
 
 ## Current limits and change guidance
 
