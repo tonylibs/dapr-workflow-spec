@@ -25,6 +25,52 @@ export function EmptyState({
 }
 
 /**
+ * Shown in place of a screen's data while the operator is signed out.
+ *
+ * Every admin query is disabled until there is a logged-in user, and a
+ * disabled query stays pending, so without this the screen would sit on its
+ * loading skeletons with no hint that signing in is what it waits for. Login
+ * stays manual (auth roadmap Phase 1): this only offers the same action as the
+ * topbar's Sign in button.
+ */
+export function SignedOutState({
+	subject,
+	onSignIn,
+}: {
+	subject: string;
+	onSignIn: () => void;
+}) {
+	return (
+		<EmptyState title="Sign in to continue">
+			<span style={{ display: "block" }}>
+				Sign in to load {subject} from <code>dws-admin</code>.
+			</span>
+			<button
+				type="button"
+				className="btn-sm primary"
+				onClick={onSignIn}
+				style={{ marginTop: 12 }}
+			>
+				Sign in
+			</button>
+		</EmptyState>
+	);
+}
+
+/**
+ * Shown in place of a screen's data when the identity provider could not be
+ * initialized: no token can be obtained, so the admin queries never run.
+ */
+export function AuthUnavailableState({ subject }: { subject: string }) {
+	return (
+		<Banner variant="warn" role="status">
+			Authentication unavailable — the configured identity provider could not be
+			initialized, so {subject} cannot be loaded from <code>dws-admin</code>.
+		</Banner>
+	);
+}
+
+/**
  * Inline banner shown above a table or below a form.
  *
  * Defaults to the error skin (400 bad filter / limit); `warn` and `success`

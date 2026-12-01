@@ -8,10 +8,16 @@ import { Search } from "lucide-react";
 import { AppLayout } from "#/components/app-layout";
 import { DataTableHead, DataTableRows } from "#/components/data-table";
 import { SkeletonRows } from "#/components/skeleton";
-import { Banner, EmptyState } from "#/components/states";
+import {
+	AuthUnavailableState,
+	Banner,
+	EmptyState,
+	SignedOutState,
+} from "#/components/states";
 import { WorkflowTag } from "#/components/status";
 import { useWorkflows } from "#/lib/admin-hooks";
 import type { WorkflowRow } from "#/lib/mock-data";
+import { useAuth } from "#/lib/oidc";
 
 export const Route = createFileRoute("/workflows/")({
 	component: WorkflowList,
@@ -44,6 +50,7 @@ const COLS = [44, 20, 22, 14];
 
 function WorkflowList() {
 	const navigate = useNavigate();
+	const auth = useAuth();
 	const {
 		rows,
 		isPending,
@@ -60,10 +67,34 @@ function WorkflowList() {
 		columns,
 	});
 
+	const crumbs = [{ label: "Workflows", heading: true }];
+
+	// Admin queries only run for a signed-in operator, so without these blocks
+	// a signed-out screen would sit on its skeletons indefinitely.
+	if (auth.status === "signed-out") {
+		return (
+			<AppLayout active="workflows" crumbs={crumbs}>
+				<div className="pane">
+					<SignedOutState subject={"workflows"} onSignIn={auth.signIn} />
+				</div>
+			</AppLayout>
+		);
+	}
+
+	if (auth.status === "unavailable") {
+		return (
+			<AppLayout active="workflows" crumbs={crumbs}>
+				<div className="pane">
+					<AuthUnavailableState subject={"workflows"} />
+				</div>
+			</AppLayout>
+		);
+	}
+
 	return (
 		<AppLayout
 			active="workflows"
-			crumbs={[{ label: "Workflows", heading: true }]}
+			crumbs={crumbs}
 			topRight={
 				<span className="muted" style={{ fontSize: 12 }}>
 					reading from <b style={{ color: "var(--color-text)" }}>dws-admin</b>

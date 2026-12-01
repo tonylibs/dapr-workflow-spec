@@ -9,11 +9,17 @@ import { AppLayout } from "#/components/app-layout";
 import { DataTableHead, DataTableRows } from "#/components/data-table";
 import { DefinitionGraph } from "#/components/definition-graph";
 import { Skeleton, SkeletonRows } from "#/components/skeleton";
-import { Banner, EmptyState } from "#/components/states";
+import {
+	AuthUnavailableState,
+	Banner,
+	EmptyState,
+	SignedOutState,
+} from "#/components/states";
 import { DeploymentTag, WorkflowTag } from "#/components/status";
 import { ApiError } from "#/lib/admin-client";
 import { useWorkflowDetail } from "#/lib/admin-hooks";
 import type { WorkflowVersion } from "#/lib/mock-data";
+import { useAuth } from "#/lib/oidc";
 
 export const Route = createFileRoute("/workflows/$name")({
 	component: WorkflowDetail,
@@ -44,6 +50,7 @@ const versionColumns = vcol.columns([
 function WorkflowDetail() {
 	const { name } = Route.useParams();
 	const [tab, setTab] = useState<Tab>("versions");
+	const auth = useAuth();
 
 	const { data: detail, isPending, error, refetch } = useWorkflowDetail(name);
 
@@ -62,6 +69,31 @@ function WorkflowDetail() {
 		{ label: "Workflows", to: "/workflows" },
 		{ label: name, mono: true },
 	];
+
+	// Admin queries only run for a signed-in operator, so without these blocks
+	// a signed-out screen would sit on its skeletons indefinitely.
+	if (auth.status === "signed-out") {
+		return (
+			<AppLayout active="workflows" crumbs={crumbs}>
+				<div className="pane">
+					<SignedOutState
+						subject={`workflow “${name}”`}
+						onSignIn={auth.signIn}
+					/>
+				</div>
+			</AppLayout>
+		);
+	}
+
+	if (auth.status === "unavailable") {
+		return (
+			<AppLayout active="workflows" crumbs={crumbs}>
+				<div className="pane">
+					<AuthUnavailableState subject={`workflow “${name}”`} />
+				</div>
+			</AppLayout>
+		);
+	}
 
 	if (notFound) {
 		return (

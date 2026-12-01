@@ -13,7 +13,12 @@ import { Fragment, useState } from "react";
 import { AppLayout } from "#/components/app-layout";
 import { DataTableHead } from "#/components/data-table";
 import { Skeleton, SkeletonRows } from "#/components/skeleton";
-import { Banner, EmptyState } from "#/components/states";
+import {
+	AuthUnavailableState,
+	Banner,
+	EmptyState,
+	SignedOutState,
+} from "#/components/states";
 import {
 	InstanceStatusBadge,
 	TaskStatusBadge,
@@ -23,6 +28,7 @@ import { ApiError } from "#/lib/admin-client";
 import { useInstanceDetail, useInstanceLiveUpdates } from "#/lib/admin-hooks";
 import { isRunningInstanceStatus } from "#/lib/admin-live";
 import { statusClass, type TaskEvent } from "#/lib/mock-data";
+import { useAuth } from "#/lib/oidc";
 
 export const Route = createFileRoute("/instances/$id")({
 	component: InstanceDetail,
@@ -93,6 +99,7 @@ const taskColumns = tcol.columns([
 function InstanceDetail() {
 	const { id } = Route.useParams();
 	const [expanded, setExpanded] = useState<ExpandedState>({});
+	const auth = useAuth();
 
 	const { data: detail, isPending, error, refetch } = useInstanceDetail(id);
 
@@ -118,6 +125,28 @@ function InstanceDetail() {
 		{ label: "Instances", to: "/instances" },
 		{ label: id, mono: true },
 	];
+
+	// Admin queries only run for a signed-in operator, so without these blocks
+	// a signed-out screen would sit on its skeletons indefinitely.
+	if (auth.status === "signed-out") {
+		return (
+			<AppLayout active="instances" crumbs={crumbs}>
+				<div className="pane">
+					<SignedOutState subject={`instance “${id}”`} onSignIn={auth.signIn} />
+				</div>
+			</AppLayout>
+		);
+	}
+
+	if (auth.status === "unavailable") {
+		return (
+			<AppLayout active="instances" crumbs={crumbs}>
+				<div className="pane">
+					<AuthUnavailableState subject={`instance “${id}”`} />
+				</div>
+			</AppLayout>
+		);
+	}
 
 	if (notFound) {
 		return (

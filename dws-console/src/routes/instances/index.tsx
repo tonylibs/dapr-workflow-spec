@@ -8,7 +8,12 @@ import { useState } from "react";
 import { AppLayout } from "#/components/app-layout";
 import { DataTableHead, DataTableRows } from "#/components/data-table";
 import { SkeletonRows } from "#/components/skeleton";
-import { Banner, EmptyState } from "#/components/states";
+import {
+	AuthUnavailableState,
+	Banner,
+	EmptyState,
+	SignedOutState,
+} from "#/components/states";
 import { InstanceStatusBadge } from "#/components/status";
 import {
 	useInstanceListLiveUpdates,
@@ -20,6 +25,7 @@ import {
 	type InstanceRow,
 	type InstanceStatus,
 } from "#/lib/mock-data";
+import { useAuth } from "#/lib/oidc";
 
 export const Route = createFileRoute("/instances/")({
 	component: InstanceList,
@@ -63,6 +69,7 @@ const COLS = [22, 18, 10, 16, 17, 17];
 
 function InstanceList() {
 	const navigate = useNavigate();
+	const auth = useAuth();
 	const [workflow, setWorkflow] = useState<string | null>(null);
 	const [status, setStatus] = useState<InstanceStatus | null>(null);
 
@@ -113,10 +120,34 @@ function InstanceList() {
 
 	const filterCount = (workflow ? 1 : 0) + (status ? 1 : 0);
 
+	const crumbs = [{ label: "Instances", heading: true }];
+
+	// Admin queries only run for a signed-in operator, so without these blocks
+	// a signed-out screen would sit on its skeletons indefinitely.
+	if (auth.status === "signed-out") {
+		return (
+			<AppLayout active="instances" crumbs={crumbs}>
+				<div className="pane">
+					<SignedOutState subject={"instances"} onSignIn={auth.signIn} />
+				</div>
+			</AppLayout>
+		);
+	}
+
+	if (auth.status === "unavailable") {
+		return (
+			<AppLayout active="instances" crumbs={crumbs}>
+				<div className="pane">
+					<AuthUnavailableState subject={"instances"} />
+				</div>
+			</AppLayout>
+		);
+	}
+
 	return (
 		<AppLayout
 			active="instances"
-			crumbs={[{ label: "Instances", heading: true }]}
+			crumbs={crumbs}
 			topRight={
 				<span className="muted" style={{ fontSize: 12 }}>
 					most recent first
