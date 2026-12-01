@@ -1,8 +1,50 @@
 dapr:
   enabled: false
 
+# Option A on a local cluster: APISIX front door + in-chart Dex.
+# Fresh `helm install` only (bundled APISIX deadlocks when turned on via `helm upgrade`).
+# Assumes release `dws` in namespace `dws-system`, so the Dex Service is dws-dex on port 5556.
+#
+# One origin for everything, http://dws.local:8080:
+#   hosts file (C:\Windows\System32\drivers\etc\hosts on Windows):  127.0.0.1 dws.local
+#   kubectl port-forward -n dws-system svc/dws-apisix-gateway 8080:80
+# serves the console at /, the Admin API at /dws-admin and Dex at /dex. The /dex route is not
+# rendered by the chart yet: apply dex-httproute.yaml (next to this file) after installing.
+#
+# The published console image bakes the issuer http://dex.dws.local/dex at build time, so this
+# needs a console image rebuilt with
+#   docker build -t dws-console:local --build-arg VITE_OIDC_ISSUER_URI=http://dws.local:8080/dex dws-console
+
 console:
   enabled: true
+  image:
+    repository: dws-console
+    tag: local
+    pullPolicy: IfNotPresent   # local image, never pulled from a registry
+
+apiGateway:
+  enabled: true
+  # The Gateway listener only answers requests for this host. APISIX compares the Host header
+  # without its port, so http://dws.local:8080 matches.
+  hostname: dws.local
+
+apisix:
+  enabled: true         # bundled APISIX + ingress controller
+
+dex:
+  enabled: true
+  # Must equal the console image's VITE_OIDC_ISSUER_URI build arg exactly.
+  issuer: "http://dws.local:8080/dex"
+  # Console root URL as the browser sees it through the APISIX port-forward.
+  consoleRedirectURI: "http://dws.local:8080/"
+
+auth:
+  enabled: true
+  # Mode (a), not auth.dex.enabled: in the Dex-derived mode the sidecars would fetch
+  # http://dws.local:8080/dex/keys, which does not resolve inside the cluster.
+  issuer: "http://dws.local:8080/dex"  # matches the token's `iss`
+  audience: "dws-console"              # Dex sets aud = client_id
+  jwksURL: "http://dws-dex.dws-system.svc.cluster.local:5556/dex/keys"
 
 imagePullSecrets:
   - name: ghcr-pull
