@@ -109,7 +109,8 @@ kubectl -n dws-system get secret dws-dex-admin-credentials -o jsonpath='{.data.p
 | Console image bakes its OIDC issuer and Admin API URL at **build** time (`VITE_OIDC_ISSUER_URI`, default `http://dex.dws.local/dex`; `VITE_DWS_ADMIN_URL`, default `/dws-admin`) | Make Dex reachable at that issuer, or rebuild the image. Fixed by 12.3a (settings read at start) |
 | Dex is not routed through the gateway | Expose it yourself. Fixed by 12.3c |
 | `auth.enabled=true` changes the controller Service to the Dapr sidecar | Direct callers must use Dapr invoke + token ([Core](core-engine.md#2-submit-a-workflow)) |
-| Bundled Dex: no silent token renew, no provider logout | Expect re-login; provider change is Auth roadmap Phase 8 |
+| Reopening the console with an existing bundled-Dex session causes a full-page redirect | This restores the session because Dex cannot complete hidden-iframe `prompt=none`; a brief navigation is expected. It is not silent token renewal; provider interoperability remains Auth roadmap Phase 8. |
+| Bundled Dex has no provider logout endpoint | Expect re-login; provider change is Auth roadmap Phase 8 |
 | `console.ingress.enabled` | Removed — fails with migration steps ([chart README](../../charts/dws/README.md)) |
 
 ## Admin API (use it directly)

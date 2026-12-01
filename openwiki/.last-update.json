@@ -1,6 +1,6 @@
 {
-  "updatedAt": "2026-11-30T18:00:39.324Z",
+  "updatedAt": "2026-12-01T18:08:51.830Z",
   "command": "update",
-  "gitHead": "22dfaee75851df1d68acae63902113408ed6594d",
+  "gitHead": "d90f5946964ac7c551306107e15f4eb0d1c92f1f",
   "model": "gpt-5.6-terra"
 }

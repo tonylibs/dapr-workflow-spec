@@ -55,7 +55,9 @@ The optional Dex installation documented in [Helm chart packaging](helm-chart-ro
 
 ## Current limits and change guidance
 
-The client code supports silent-renew and RP-initiated logout through its provider contract, but the chart-pinned Dex 2.44.0 did not meet that browser-session acceptance bar during live validation: hidden-iframe `prompt=none` renew reaches its interactive login form and discovery does not advertise `end_session_endpoint`. The generic client/login implementation is complete; provider replacement or upgrade and the associated live acceptance checks are intentionally deferred to Phase 8 in `docs/roadmaps/dws-auth.md`. Do not claim that enabling the current bundled Dex proves silent renewal or provider logout.
+**Current bundled-Dex behavior:** on a return visit with an existing IdP session, the console restores it through a **full-page authorization redirect**, rather than a hidden `prompt=none` iframe. Dex 2.44.0 sends that iframe flow to its interactive login page, so the iframe never returns and OIDC initialization fails. The redirect avoids that failure and then returns the operator to the route they started from. It is not silent renewal: an operator may see a brief navigation on reopening the console.
+
+RP-initiated sign-out is still requested through the OIDC client, but Dex 2.44.0 discovery does not advertise `end_session_endpoint`; do not claim that enabling the bundled provider proves provider logout. Provider replacement or upgrade, non-interactive renewal, logout, and the associated live acceptance checks remain deferred to Phase 8 in `docs/roadmaps/dws-auth.md`.
 
 For changes in this area:
 
