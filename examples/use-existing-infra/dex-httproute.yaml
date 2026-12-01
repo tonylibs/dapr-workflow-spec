@@ -1,5 +1,5 @@
 # Serves the in-chart Dex at /dex on the chart's APISIX Gateway, so the browser reaches the
-# console, /dws-admin and Dex on one origin (http://dws.local:8080). Stopgap until the chart
+# console, /dws-admin and Dex on one origin (http://localhost:8080). Stopgap until the chart
 # renders this route itself (roadmap 12.3c, docs/roadmaps/helm-packaging.md).
 #
 # Apply after `helm install dws charts/dws -n dws-system -f values.yaml`:
