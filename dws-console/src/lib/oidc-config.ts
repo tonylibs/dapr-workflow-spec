@@ -15,10 +15,24 @@ export const DEFAULT_CLIENT_ID = "dws-console";
 /** `openid` is added by the OIDC client itself, so it is not listed here. */
 export const DEFAULT_SCOPES = "profile email";
 
+/**
+ * How the client restores an existing IdP session on page load.
+ *
+ * Always a full page redirect: Dex ignores `prompt=none` and answers the silent
+ * authorization request with its login page instead of `error=login_required`.
+ * In an iframe that page never redirects back, so the restore times out and the
+ * client fails to initialize (the console shows "Authentication unavailable"
+ * and no Sign in button). oidc-spa's default, `auto`, picks the iframe whenever
+ * Dex shares the console's host, as it does when served at `<hostname>/dex`
+ * through the chart's Gateway.
+ */
+export const SESSION_RESTORATION_METHOD = "full page redirect";
+
 export interface OidcConfig {
 	issuerUri: string;
 	clientId: string;
 	scopes: string[];
+	sessionRestorationMethod: typeof SESSION_RESTORATION_METHOD;
 }
 
 /**
@@ -37,6 +51,7 @@ export function resolveOidcConfig(env: {
 		issuerUri: env.VITE_OIDC_ISSUER_URI || DEFAULT_ISSUER_URI,
 		clientId: env.VITE_OIDC_CLIENT_ID || DEFAULT_CLIENT_ID,
 		scopes: (env.VITE_OIDC_SCOPES || DEFAULT_SCOPES).split(" ").filter(Boolean),
+		sessionRestorationMethod: SESSION_RESTORATION_METHOD,
 	};
 }
 

@@ -20,6 +20,7 @@ describe("resolveOidcConfig", () => {
 			issuerUri: "https://dex.example.com/dex",
 			clientId: "other-client",
 			scopes: ["profile", "email", "groups"],
+			sessionRestorationMethod: "full page redirect",
 		});
 	});
 
@@ -28,7 +29,18 @@ describe("resolveOidcConfig", () => {
 			issuerUri: DEFAULT_ISSUER_URI,
 			clientId: DEFAULT_CLIENT_ID,
 			scopes: ["profile", "email"],
+			sessionRestorationMethod: "full page redirect",
 		});
+	});
+
+	it("restores sessions by full page redirect, never the prompt=none iframe Dex ignores", () => {
+		// Dex answers `prompt=none` with its login page instead of
+		// `error=login_required`, so an iframe restore never returns and the
+		// client fails to initialize. `auto` picks the iframe whenever Dex shares
+		// the console's host, e.g. served at `<hostname>/dex` through the Gateway.
+		expect(resolveOidcConfig({}).sessionRestorationMethod).toBe(
+			"full page redirect",
+		);
 	});
 
 	it("does not request openid explicitly — the client adds it", () => {
