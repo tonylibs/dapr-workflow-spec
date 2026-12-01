@@ -1,8 +1,56 @@
 dapr:
   enabled: false
 
+# Option A on a local cluster: APISIX front door + in-chart Dex.
+# Fresh `helm install` only (bundled APISIX deadlocks when turned on via `helm upgrade`).
+# Assumes release `dws` in namespace `dws-system`, so the Dex Service is dws-dex on port 5556.
+#
+# One origin for everything, http://localhost:8080:
+#   kubectl port-forward -n dws-system svc/dws-apisix-gateway 8080:80
+# serves the console at /, the Admin API at /dws-admin and Dex at /dex (the chart renders the
+# /dex route, dws-dex-route, whenever apiGateway and dex are both enabled).
+#
+# Upgrading a release that had the earlier manual dex-httproute.yaml applied: delete that route
+# first (`kubectl delete httproute -n dws-system dws-dex-route`), or `helm upgrade` fails because
+# Helm does not own the existing object of the same name.
+#
+# Use localhost, not a hosts-file name such as dws.local: sign-in uses PKCE, which needs the
+# browser's crypto.subtle, and browsers only provide it in a secure context (HTTPS or localhost).
+# On plain http://dws.local the Sign in button fails with "Crypto.subtle is available only in
+# secure contexts (HTTPS)".
+#
+# The published console image bakes the issuer http://dex.dws.local/dex at build time, so this
+# needs a console image rebuilt with
+#   docker build -t dws-console:local --build-arg VITE_OIDC_ISSUER_URI=http://localhost:8080/dex dws-console
+
 console:
   enabled: true
+  image:
+    repository: dws-console
+    tag: local
+    pullPolicy: IfNotPresent   # local image, never pulled from a registry
+
+apiGateway:
+  enabled: true
+  hostname: ""          # no Host restriction, so http://localhost:8080 matches
+
+apisix:
+  enabled: true         # bundled APISIX + ingress controller
+
+dex:
+  enabled: true
+  # Must equal the console image's VITE_OIDC_ISSUER_URI build arg exactly.
+  issuer: "http://localhost:8080/dex"
+  # Console root URL as the browser sees it through the APISIX port-forward.
+  consoleRedirectURI: "http://localhost:8080/"
+
+auth:
+  enabled: true
+  # Mode (a), not auth.dex.enabled: in the Dex-derived mode the sidecars would fetch
+  # http://localhost:8080/dex/keys, which inside a pod is the pod itself.
+  issuer: "http://localhost:8080/dex"  # matches the token's `iss`
+  audience: "dws-console"              # Dex sets aud = client_id
+  jwksURL: "http://dws-dex.dws-system.svc.cluster.local:5556/dex/keys"
 
 imagePullSecrets:
   - name: ghcr-pull
