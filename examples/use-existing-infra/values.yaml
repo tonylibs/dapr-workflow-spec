@@ -7,8 +7,12 @@ dapr:
 #
 # One origin for everything, http://localhost:8080:
 #   kubectl port-forward -n dws-system svc/dws-apisix-gateway 8080:80
-# serves the console at /, the Admin API at /dws-admin and Dex at /dex. The /dex route is not
-# rendered by the chart yet: apply dex-httproute.yaml (next to this file) after installing.
+# serves the console at /, the Admin API at /dws-admin and Dex at /dex (the chart renders the
+# /dex route, dws-dex-route, whenever apiGateway and dex are both enabled).
+#
+# Upgrading a release that had the earlier manual dex-httproute.yaml applied: delete that route
+# first (`kubectl delete httproute -n dws-system dws-dex-route`), or `helm upgrade` fails because
+# Helm does not own the existing object of the same name.
 #
 # Use localhost, not a hosts-file name such as dws.local: sign-in uses PKCE, which needs the
 # browser's crypto.subtle, and browsers only provide it in a secure context (HTTPS or localhost).
