@@ -77,7 +77,7 @@ public final class JsonLogFormatter extends Formatter {
   private static String stackTrace(Throwable thrown) {
     StringWriter out = new StringWriter();
     thrown.printStackTrace(new PrintWriter(out));
-    return out.toString();
+    return out.toString().replace("\r\n", "\n");
   }
 
   /** Lowercase hex of exactly {@code length} characters that is not all zeros. */
