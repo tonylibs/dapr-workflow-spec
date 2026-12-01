@@ -24,7 +24,8 @@ Needs [Events](events.md) (history is built from lifecycle events) and [Core](co
 
 | Feature | Built from |
 |---|---|
-| **Sign in** with OIDC (bundled Dex, one admin account) | — |
+| **Sign in** with OIDC (bundled Dex, one admin account) | The Sign in button is shown on every console screen when you are signed out. |
+| **Authentication unavailable** | If the configured provider cannot initialize, the top bar says so but browsing remains available. See [Console OIDC login](../architecture/console-auth.md). |
 | **Workflow browser** — workflows, versions, deployment status | `definition.*`, `deployment.*` events |
 | **Instance monitor** — list, filter by status, detail, task timeline | `instance.*`, `task.*` events |
 | **Live updates** on running instances | same events, pushed as they arrive |
