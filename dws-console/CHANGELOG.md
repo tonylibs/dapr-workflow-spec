@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.2](https://github.com/tonylibs/dapr-workflow-spec/compare/dws-console-v0.3.1...dws-console-v0.3.2) (2026-12-01)
+
+
+### Bug Fixes
+
+* **console:** show sign-in state instead of endless skeletons when signed out ([0ff424a](https://github.com/tonylibs/dapr-workflow-spec/commit/0ff424a7a5da5f9f23cce0b5f3fd5e871cf1fe29))
+
 ## [0.3.1](https://github.com/tonylibs/dapr-workflow-spec/compare/dws-console-v0.3.0...dws-console-v0.3.1) (2026-12-01)
 
 
