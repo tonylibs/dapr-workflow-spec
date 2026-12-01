@@ -153,10 +153,17 @@ scheduleTime:
 # Enabling auth.enabled without either (a) or (b) fails render with an explicit error.
 auth:
   enabled: false
+  # Mode (b), an external IdP: issuer/audience are required, jwksURL optional (discovered from
+  # the issuer when empty). Ignored in mode (a) below, except jwksURL, which overrides there too.
   issuer: ""
   audience: ""
   jwksURL: ""
   dex:
+    # Mode (a): check tokens from the in-chart Dex (requires dex.enabled=true). Issuer is the
+    # resolved dex.issuer, audience the dws-console client id. JWKS: with apiGateway.enabled=true
+    # the sidecars fetch Dex's keys in-cluster
+    # (http://<dex Service>.<namespace>.svc.cluster.local:5556/dex/keys), because the public
+    # hostname usually does not resolve inside pods; otherwise <issuer>/keys.
     enabled: false
   # Dapr machine-auth tokens (auth roadmap Phase 10; charts/dws/README.md, "Machine-auth tokens").
   # Rendered ONLY when auth.enabled=true; there is no separate switch (auth.enabled=false is the
@@ -313,6 +320,8 @@ apiGateway:
   controllerName: apisix.apache.org/apisix-ingress-controller
   # Public hostname the Gateway listener answers on. Left empty, the listener has no hostname
   # restriction (matches any Host header) — set this for a real deployment alongside TLS below.
+  # With dex.enabled=true it is also the login hostname (roadmap 12.3c): Dex is routed at /dex and
+  # dex.issuer / dex.consoleRedirectURI default to <scheme>://<hostname>/dex and <scheme>://<hostname>/.
   hostname: ""
   tls:
     enabled: false
@@ -438,19 +447,27 @@ console:
 # bootstrap admin's bcrypt hash can be computed in-template — see templates/dex/secrets.yaml.
 dex:
   enabled: false
-  # Dex's own issuer URL (OIDC discovery + token `iss` claim), must be reachable by dws-console
-  # and any service validating tokens. This cluster-internal default only works for in-cluster
-  # validation; override with a real externally-reachable URL for anything beyond local testing.
-  issuer: "http://dex.dws.local/dex"
+  # Dex's own issuer URL (OIDC discovery + token `iss` claim), must be reachable by the browser
+  # and must equal the issuer the dws-console image was built with (VITE_OIDC_ISSUER_URI).
+  # Left empty, the chart derives it (roadmap 12.3c, "one front door"):
+  #   - apiGateway.enabled=true with apiGateway.hostname set: <scheme>://<hostname>/dex (https when
+  #     apiGateway.tls.enabled), and Dex is served there by the Gateway's /dex HTTPRoute
+  #     (templates/api-gateway/dex-httproute.yaml) — no separate Dex hostname or port-forward;
+  #   - otherwise: the cluster-internal placeholder http://dex.dws.local/dex, which only works for
+  #     in-cluster validation.
+  # Set it explicitly when the browser reaches the Gateway on an origin the hostname alone cannot
+  # express (e.g. a local `kubectl port-forward` on http://localhost:8080 → "http://localhost:8080/dex").
+  # Keep the path /dex whenever the Gateway is on: the /dex route forwards without rewriting.
+  issuer: ""
   # dws-console's registered OIDC redirect URI (public PKCE client, no client secret).
   # This MUST be the console's root URL, not a /callback sub-path: the console's OIDC client
   # completes the Authorization Code + PKCE exchange in place on the app's own root URL and then
   # restores the route the operator started from, so that root URL is the only redirect URI it
   # ever sends to Dex. Dex's browser CORS allowlist is derived from this URL's origin, keeping
-  # discovery/token/key requests aligned with the registered redirect. The default matches the
-  # console's dev server (`pnpm dev` → port 3000); override it with the console's real root URL for
-  # any deployed install.
-  consoleRedirectURI: "http://localhost:3000/"
+  # discovery/token/key requests aligned with the registered redirect. Left empty, the chart
+  # derives it the same way as issuer: <scheme>://<apiGateway.hostname>/ when the Gateway is on with
+  # a hostname, else the console's dev server http://localhost:3000/ (`pnpm dev`).
+  consoleRedirectURI: ""
   adminUser:
     # Bootstrap admin identity. The password is generated at install time and never rotated on
     # upgrade (see design.md) — never set a password here.

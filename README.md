@@ -246,7 +246,7 @@ chart's full schema. Annotated source of truth: [`charts/dws/values.yaml`](chart
 | *(Redis — no toggle)* | follows `dapr.enabled` | Backs DWS's Dapr pub/sub, definition store, and actor state store. |
 | `redis.external.host` | `""` | Points those at your Redis. The in-chart Redis still installs alongside (known trade-off). |
 | `auth.enabled` | `false` | JWT bearer auth on the controller. Needs `auth.issuer` + `auth.audience` (your OIDC) or `auth.dex.enabled=true`; render fails otherwise. |
-| `dex.enabled` | `false` | In-chart Dex for console login. Set `dex.issuer` and `dex.consoleRedirectURI` beyond local testing. |
+| `dex.enabled` | `false` | In-chart Dex for console login. With `apiGateway.enabled` + `apiGateway.hostname` it is served at `<hostname>/dex` and `dex.issuer` / `dex.consoleRedirectURI` are derived; otherwise set them beyond local testing ([details](charts/dws/README.md#login-on-the-consoles-hostname-dex-behind-the-gateway)). |
 | `apiGateway.enabled` | `false` | Gateway API front door for the console and `/dws-admin`. Requires `auth.enabled`, `admin.enabled`, `console.enabled`. |
 | `apiGateway.hostname` / `apiGateway.tls.*` | `""` / off | Public hostname and TLS Secret. |
 | `apisix.enabled` | `false` | Bundles APISIX as the gateway data plane — **fresh installs only** (see below). Otherwise set `apiGateway.external.gatewayProxyName` to your own APISIX. |

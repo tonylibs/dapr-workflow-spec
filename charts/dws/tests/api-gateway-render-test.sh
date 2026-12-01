@@ -184,4 +184,131 @@ test ! -d "$chart_dir/templates/admin-gateway"
 test ! -f "$chart_dir/templates/console/ingress.yaml"
 test ! -f "$chart_dir/tests/admin-gateway-cors-test.sh"
 
+# =============================================================================================
+# 10. One front door (roadmap 12.3c): with dex.enabled the Gateway also routes PathPrefix /dex
+#     to the dex subchart Service, and Dex's issuer / console redirect URI / the sidecars'
+#     bearer issuer are derived from apiGateway.hostname, while the sidecars fetch JWKS
+#     in-cluster. Explicit values still win.
+# =============================================================================================
+# Prints the one YAML document (between --- separators) that contains the given line.
+extract_doc() {
+  local needle="$1" file="$2"
+  awk -v needle="$needle" '
+    /^---/ { if (hit) { printf "%s", doc; exit } doc = ""; hit = 0; next }
+    { doc = doc $0 "\n"; if (index($0, needle)) hit = 1 }
+    END { if (hit) printf "%s", doc }
+  ' "$file"
+}
+
+# Decoded Dex config.yaml from the chart-owned config Secret.
+dex_config() {
+  helm template dws "$chart_dir" "$@" --show-only templates/dex/secrets.yaml \
+    | awk '$1 == "config.yaml:" { gsub(/"/, "", $2); print $2 }' | base64 -d
+}
+
+dex_args=(
+  "${gateway_args[@]}"
+  --namespace dws-system
+  --set apisix.enabled=true
+  --set dex.enabled=true
+  --set auth.dex.enabled=true
+)
+route_doc="$(mktemp)"
+config_doc="$(mktemp)"
+trap 'rm -f "$rendered" "$route_doc" "$config_doc"' EXIT
+
+# 10a. Gateway on, Dex off: still exactly the console and admin routes, no /dex rule.
+helm template dws "$chart_dir" "${gateway_args[@]}" --set apisix.enabled=true > "$rendered"
+assert_count '^kind: HTTPRoute$' 2 "$rendered"
+assert_absent 'value: /dex$' "$rendered"
+assert_absent 'name: dws-dex-route' "$rendered"
+
+# 10b. Gateway + Dex + hostname + TLS: a third HTTPRoute serving /dex on the shared Gateway.
+https_args=(
+  "${dex_args[@]}"
+  --set apiGateway.hostname=dws.example.test
+  --set apiGateway.tls.enabled=true
+  --set apiGateway.tls.certificateName=dws-tls
+)
+helm template dws "$chart_dir" "${https_args[@]}" > "$rendered"
+assert_count '^kind: HTTPRoute$' 3 "$rendered"
+extract_doc 'name: dws-dex-route' "$rendered" > "$route_doc"
+grep -q '^kind: HTTPRoute$' "$route_doc"
+grep -q 'namespace: dws-system' "$route_doc"
+grep -Eq '^    - name: dws-gateway$' "$route_doc"          # parentRef = the chart Gateway
+grep -Eq '^    - "dws\.example\.test"$' "$route_doc"      # same hostname as console/admin
+grep -Eq '^            type: PathPrefix$' "$route_doc"
+grep -Eq '^            value: /dex$' "$route_doc"
+grep -Eq '^        - name: dws-dex$' "$route_doc"          # dex subchart Service
+grep -Eq '^          port: 5556$' "$route_doc"
+assert_absent 'URLRewrite' "$route_doc"                   # Dex serves under /dex itself
+assert_absent 'dapr-api-token' "$route_doc"               # no admin token on the IdP route
+assert_absent 'RequestHeaderModifier' "$route_doc"
+# The Dex Service the route targets is the one the dex subchart actually renders.
+grep -q 'name: dws-dex$' "$rendered"
+# Hostname now on Gateway listener + three routes.
+assert_count '^ *- "dws\.example\.test"$' 3 "$rendered"
+
+# Both sidecars' bearer middleware: public issuer, in-cluster JWKS, Dex client audience.
+assert_count 'value: "https://dws\.example\.test/dex"$' 2 "$rendered"
+assert_count 'value: "http://dws-dex\.dws-system\.svc\.cluster\.local:5556/dex/keys"$' 2 "$rendered"
+assert_count 'value: "dws-console"$' 2 "$rendered"
+
+# Dex's own config: issuer, registered redirect URI and CORS origin on the public hostname.
+dex_config "${https_args[@]}" > "$config_doc"
+grep -Eq '^issuer: https://dws\.example\.test/dex$' "$config_doc"
+grep -Eq '^  - https://dws\.example\.test/$' "$config_doc"
+grep -Eq '^  - https://dws\.example\.test$' "$config_doc"
+
+# 10c. Without TLS the derived scheme is http.
+helm template dws "$chart_dir" "${dex_args[@]}" --set apiGateway.hostname=dws.example.test \
+  --show-only templates/controller/auth-component.yaml > "$rendered"
+grep -q 'value: "http://dws\.example\.test/dex"$' "$rendered"
+grep -q 'value: "http://dws-dex\.dws-system\.svc\.cluster\.local:5556/dex/keys"$' "$rendered"
+dex_config "${dex_args[@]}" --set apiGateway.hostname=dws.example.test > "$config_doc"
+grep -Eq '^issuer: http://dws\.example\.test/dex$' "$config_doc"
+grep -Eq '^  - http://dws\.example\.test/$' "$config_doc"
+
+# 10d. Explicit overrides win: dex.issuer / dex.consoleRedirectURI (e.g. a local port-forward
+#      the hostname cannot express), and auth.jwksURL even in auth.dex mode. The /dex route still
+#      renders (no hostname -> no hostnames restriction), and JWKS stays in-cluster by default.
+override_args=(
+  "${dex_args[@]}"
+  --set dex.issuer=http://localhost:8080/dex
+  --set dex.consoleRedirectURI=http://localhost:8080/
+)
+helm template dws "$chart_dir" "${override_args[@]}" > "$rendered"
+assert_count '^kind: HTTPRoute$' 3 "$rendered"
+assert_count 'value: "http://localhost:8080/dex"$' 2 "$rendered"
+assert_count 'value: "http://dws-dex\.dws-system\.svc\.cluster\.local:5556/dex/keys"$' 2 "$rendered"
+dex_config "${override_args[@]}" > "$config_doc"
+grep -Eq '^issuer: http://localhost:8080/dex$' "$config_doc"
+grep -Eq '^  - http://localhost:8080/$' "$config_doc"
+grep -Eq '^  - http://localhost:8080$' "$config_doc"
+helm template dws "$chart_dir" "${override_args[@]}" --set auth.jwksURL=https://keys.example.test/jwks \
+  --show-only templates/controller/auth-component.yaml > "$rendered"
+grep -q 'value: "https://keys\.example\.test/jwks"$' "$rendered"
+# An explicit issuer also beats a set hostname.
+helm template dws "$chart_dir" "${https_args[@]}" --set dex.issuer=https://login.example.test/dex \
+  --show-only templates/admin/auth-component.yaml > "$rendered"
+grep -q 'value: "https://login\.example\.test/dex"$' "$rendered"
+
+# 10e. Dex subchart naming overrides follow through to the route backend and the JWKS host.
+helm template dws "$chart_dir" "${https_args[@]}" --set dex.fullnameOverride=idp \
+  --set dex.service.ports.http.port=5557 > "$rendered"
+extract_doc 'name: dws-dex-route' "$rendered" > "$route_doc"
+grep -Eq '^        - name: idp$' "$route_doc"
+grep -Eq '^          port: 5557$' "$route_doc"
+grep -q 'value: "http://idp\.dws-system\.svc\.cluster\.local:5557/dex/keys"$' "$rendered"
+
+# 10f. Dex without the Gateway: no route, and the pre-12.3c defaults are unchanged.
+helm template dws "$chart_dir" "${base_args[@]}" --namespace dws-system \
+  --set auth.enabled=true --set auth.dex.enabled=true --set dex.enabled=true > "$rendered"
+assert_absent '^kind: HTTPRoute$' "$rendered"
+assert_count 'value: "http://dex\.dws\.local/dex"$' 2 "$rendered"
+assert_count 'value: "http://dex\.dws\.local/dex/keys"$' 2 "$rendered"
+dex_config "${base_args[@]}" --set dex.enabled=true > "$config_doc"
+grep -Eq '^issuer: http://dex\.dws\.local/dex$' "$config_doc"
+grep -Eq '^  - http://localhost:3000/$' "$config_doc"
+
 echo "api-gateway-render-test.sh: all checks passed"
