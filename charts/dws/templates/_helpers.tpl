@@ -276,13 +276,97 @@ which holds only the bcrypt hash consumed by Dex itself.
 {{- end }}
 
 {{/*
+Public origin of the shared Gateway front door (roadmap 12.3c): `<scheme>://<hostname>`, the
+scheme following apiGateway.tls.enabled. Empty unless apiGateway.enabled=true AND
+apiGateway.hostname is set — without a hostname the chart cannot know the URL browsers use
+(e.g. a local port-forward), so the Dex values below fall back to their explicit settings.
+*/}}
+{{- define "dws.apiGateway.publicURL" -}}
+{{- if and .Values.apiGateway.enabled .Values.apiGateway.hostname -}}
+{{- printf "%s://%s" (ternary "https" "http" (and .Values.apiGateway.tls.enabled true)) .Values.apiGateway.hostname -}}
+{{- end -}}
+{{- end }}
+
+{{/*
+Dex issuer (roadmap 12.3c). Precedence:
+  1. dex.issuer, when set — explicit override, always wins;
+  2. `<apiGateway public URL>/dex` when the Gateway is on with a hostname — Dex is then served
+     on the console's own hostname by templates/api-gateway/dex-httproute.yaml;
+  3. the legacy cluster-internal placeholder http://dex.dws.local/dex.
+The path must stay /dex: the Dex route forwards PathPrefix /dex without a rewrite, so Dex has to
+serve under that path, which it does exactly when the issuer's path is /dex.
+*/}}
+{{- define "dws.dex.issuer" -}}
+{{- $public := include "dws.apiGateway.publicURL" . -}}
+{{- if .Values.dex.issuer -}}
+{{- .Values.dex.issuer -}}
+{{- else if $public -}}
+{{- printf "%s/dex" $public -}}
+{{- else -}}
+http://dex.dws.local/dex
+{{- end -}}
+{{- end }}
+
+{{/*
+dws-console's registered redirect URI (roadmap 12.3c). Same precedence as dws.dex.issuer:
+dex.consoleRedirectURI when set, else the Gateway's public root `<public URL>/`, else the
+console dev server http://localhost:3000/.
+*/}}
+{{- define "dws.dex.consoleRedirectURI" -}}
+{{- $public := include "dws.apiGateway.publicURL" . -}}
+{{- if .Values.dex.consoleRedirectURI -}}
+{{- .Values.dex.consoleRedirectURI -}}
+{{- else if $public -}}
+{{- printf "%s/" $public -}}
+{{- else -}}
+http://localhost:3000/
+{{- end -}}
+{{- end }}
+
+{{/*
 Browser origin allowed to call Dex's discovery, token, and keys endpoints.
 The registered redirect URI is the console root, but CORS compares only the
 scheme and authority. Derive the origin here so the two values cannot drift.
 */}}
 {{- define "dws.dex.consoleOrigin" -}}
-{{- $redirect := urlParse .Values.dex.consoleRedirectURI -}}
+{{- $redirect := urlParse (include "dws.dex.consoleRedirectURI" .) -}}
 {{- printf "%s://%s" (get $redirect "scheme") (get $redirect "host") -}}
+{{- end }}
+
+{{/*
+Name, namespace and HTTP port of the Service the dex SUBCHART renders. Mirrors the pinned
+dexidp/helm-charts dex 0.24.1 "dex.fullname" / "dex.namespace" algorithms exactly (as
+dws.apisix.fullname does for APISIX), so the Dex HTTPRoute and the in-cluster JWKS URL follow
+dex.fullnameOverride / dex.nameOverride / dex.namespaceOverride / dex.service.ports.http.port.
+Not the same thing as dws.dex.fullname, which names chart-owned resources.
+*/}}
+{{- define "dws.dex.serviceName" -}}
+{{- if .Values.dex.fullnameOverride -}}
+{{- .Values.dex.fullnameOverride | trunc 63 | trimSuffix "-" -}}
+{{- else -}}
+{{- $name := default "dex" .Values.dex.nameOverride -}}
+{{- if contains $name .Release.Name -}}{{ .Release.Name | trunc 63 | trimSuffix "-" }}
+{{- else -}}{{ printf "%s-%s" .Release.Name $name | trunc 63 | trimSuffix "-" }}{{- end -}}
+{{- end -}}
+{{- end }}
+
+{{- define "dws.dex.serviceNamespace" -}}
+{{- .Values.dex.namespaceOverride | default (.Release.Namespace | trunc 63 | trimSuffix "-") -}}
+{{- end }}
+
+{{- define "dws.dex.servicePort" -}}
+{{- dig "service" "ports" "http" "port" 5556 .Values.dex -}}
+{{- end }}
+
+{{/*
+Dex's JWKS endpoint as reached from inside the cluster: the Dex Service DNS name plus the
+issuer's path and Dex's fixed /keys suffix. Used by the sidecars' bearer middleware when Dex is
+served through the Gateway, because the public hostname usually does not resolve (or resolves
+to the pod itself, for localhost) from inside a pod.
+*/}}
+{{- define "dws.dex.inClusterJwksURL" -}}
+{{- $path := trimSuffix "/" (get (urlParse (include "dws.dex.issuer" .)) "path") -}}
+{{- printf "http://%s.%s.svc.cluster.local:%v%s/keys" (include "dws.dex.serviceName" .) (include "dws.dex.serviceNamespace" .) (include "dws.dex.servicePort" .) $path -}}
 {{- end }}
 
 {{/*
@@ -328,7 +412,7 @@ see dws.dex.resolvePassword's memoization note.
 {{- define "dws.dex.config" -}}
 {{- $ := .root }}
 {{- $config := dict
-  "issuer" $.Values.dex.issuer
+  "issuer" (include "dws.dex.issuer" $)
   "storage" (dict "type" "memory")
   "web" (dict
     "http" "0.0.0.0:5556"
@@ -340,7 +424,7 @@ see dws.dex.resolvePassword's memoization note.
       "id" "dws-console"
       "name" "dws-console"
       "public" true
-      "redirectURIs" (list $.Values.dex.consoleRedirectURI)
+      "redirectURIs" (list (include "dws.dex.consoleRedirectURI" $))
     )
   )
   "staticPasswords" (list
@@ -367,8 +451,9 @@ redis.enabled toggle — Redis follows dapr.enabled (see Chart.yaml).
 {{/*
 Auth (dws-console auth roadmap Phase 2) — resolve issuer, audience, and JWKS URL for the
 controller sidecar's bearer middleware. Two modes:
-  (a) auth.dex.enabled=true → derive from the in-chart Dex (issuer from dex.issuer, audience
-      from the dws-console static client id, JWKS URL from Dex's fixed /keys path).
+  (a) auth.dex.enabled=true → derive from the in-chart Dex (issuer from dws.dex.issuer — so
+      `<scheme>://<apiGateway.hostname>/dex` when the Gateway is on with a hostname — audience
+      from the dws-console static client id, JWKS URL see below).
   (b) otherwise → use auth.issuer / auth.audience / auth.jwksURL directly.
 Each helper fails render with an explicit message when auth.enabled=true and no source is
 available for that field. jwksURL is optional (Dapr's bearer middleware discovers it from the
@@ -380,7 +465,7 @@ neither mode supplies one.
 {{- if not .Values.dex.enabled -}}
 {{- fail "auth.dex.enabled=true requires dex.enabled=true" -}}
 {{- end -}}
-{{- required "dex.issuer is required when auth.dex.enabled=true" .Values.dex.issuer -}}
+{{- include "dws.dex.issuer" . -}}
 {{- else -}}
 {{- required "auth.issuer is required when auth.enabled=true (set auth.issuer, or set auth.dex.enabled=true with dex.enabled=true)" .Values.auth.issuer -}}
 {{- end -}}
@@ -400,11 +485,21 @@ dws-console
 {{- end -}}
 {{- end }}
 
+{{/*
+JWKS URL precedence: auth.jwksURL when set (explicit override, either mode); otherwise, in mode
+(a), Dex's in-cluster Service when the Gateway is on (the issuer is then a public URL that
+usually does not resolve from a pod — roadmap 12.3c), else `<issuer>/keys`; in mode (b), empty
+(the middleware discovers it from the issuer).
+*/}}
 {{- define "dws.auth.jwksURL" -}}
-{{- if .Values.auth.dex.enabled -}}
-{{- printf "%s/keys" (trimSuffix "/" .Values.dex.issuer) -}}
-{{- else -}}
+{{- if .Values.auth.jwksURL -}}
 {{- .Values.auth.jwksURL -}}
+{{- else if .Values.auth.dex.enabled -}}
+{{- if .Values.apiGateway.enabled -}}
+{{- include "dws.dex.inClusterJwksURL" . -}}
+{{- else -}}
+{{- printf "%s/keys" (trimSuffix "/" (include "dws.dex.issuer" .)) -}}
+{{- end -}}
 {{- end -}}
 {{- end }}
 

@@ -188,7 +188,7 @@ helm upgrade <release> charts/dws --namespace <namespace> \
 ```
 
 On success, the legacy `Ingress` and `admin-gateway` `Deployment`/`Service`/`ConfigMap` are gone,
-and a `GatewayClass`/`Gateway`/two `HTTPRoute`s (console + `/dws-admin`) exist in their place.
+and a `GatewayClass`/`Gateway`/two `HTTPRoute`s (console + `/dws-admin`; a third, `/dex`, when `dex.enabled=true`) exist in their place.
 
 ### 4. Rollback
 
@@ -203,6 +203,58 @@ If a coordinated application-level change also shipped in the same migration (fo
 admin image built for a different listener contract than the one the old `admin-gateway` expects
 — see `docs/roadmaps/dws-auth.md` §2b), rolling back the chart's Kubernetes objects alone does not
 undo that; restore the matching application image alongside the chart-level rollback.
+
+## Login on the console's hostname (Dex behind the Gateway)
+
+With `apiGateway.enabled=true` and the in-chart Dex (`dex.enabled=true`), the Gateway serves Dex
+at `<scheme>://<apiGateway.hostname>/dex` next to the console (`/`) and the Admin API
+(`/dws-admin`): one origin, no separate Dex hostname or port-forward. The route
+(`templates/api-gateway/dex-httproute.yaml`, `<release>-dex-route`) forwards PathPrefix `/dex` to
+the dex subchart's Service (`<release>-dex:5556`) unmodified — no URL rewrite, because Dex serves
+under its issuer's path, and no `dapr-api-token` header or bearer check, because Dex's endpoints
+are public.
+
+```yaml
+apiGateway:
+  enabled: true
+  hostname: dws.example.com
+  tls:
+    enabled: true            # scheme of every derived URL; http when false
+    certificateName: dws-tls
+dex:
+  enabled: true              # issuer and consoleRedirectURI left empty: derived
+auth:
+  enabled: true
+  dex:
+    enabled: true            # sidecars check Dex tokens; nothing else to set
+```
+
+What the chart derives when a value is left empty (an explicit value always wins):
+
+| Value | Derived with the Gateway on and a hostname | Otherwise |
+|---|---|---|
+| `dex.issuer` | `https://dws.example.com/dex` | `http://dex.dws.local/dex` |
+| `dex.consoleRedirectURI` (and Dex's CORS origin) | `https://dws.example.com/` | `http://localhost:3000/` |
+| sidecars' bearer `issuer` (`auth.dex.enabled=true`) | the resolved `dex.issuer` | the resolved `dex.issuer` |
+| sidecars' bearer `jwksURL` (`auth.dex.enabled=true`) | `http://<release>-dex.<namespace>.svc.cluster.local:5556/dex/keys` | `<issuer>/keys` |
+
+The sidecars fetch Dex's keys in-cluster whenever the Gateway is on (with or without a hostname),
+because the public hostname usually doesn't resolve from inside a pod. `auth.jwksURL`, when set,
+overrides that in both auth modes. With `auth.dex.enabled=false` (an external IdP, or setting
+`auth.issuer`/`audience` by hand) nothing is derived for the sidecars.
+
+**Local port-forward.** With no hostname (`kubectl port-forward svc/<release>-apisix-gateway
+8080:80`), the chart can't know the browser's origin, so set it:
+
+```yaml
+dex:
+  issuer: http://localhost:8080/dex          # keep the /dex path: the route doesn't rewrite
+  consoleRedirectURI: http://localhost:8080/
+```
+
+**The console image must agree.** Until the console reads its OIDC settings at startup (roadmap
+12.3a), the issuer is baked into the image at build time (`VITE_OIDC_ISSUER_URI`); it must equal the
+resolved `dex.issuer` exactly.
 
 ## OpenTelemetry observability (Phase 1)
 
