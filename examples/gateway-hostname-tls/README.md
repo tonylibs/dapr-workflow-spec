@@ -16,8 +16,11 @@ Sign in button fails with "Crypto.subtle is available only in secure contexts (H
 
 ## Requirements
 
-- The chart from roadmap 12.3c, which serves Dex at `<hostname>/dex` through the Gateway and
-  derives the sidecars' token check from it.
+- A chart that:
+  - serves Dex at `<hostname>/dex` through the Gateway and derives the sidecars' token check from
+    it (roadmap 12.3c);
+  - defaults `apisix.ingress-controller.config.listenerPortMatchMode` to `"off"`. With `auto`,
+    every route returns 404 once the Gateway has both HTTP and HTTPS listeners.
 - A console with full-page session restoration. Dex ignores `prompt=none`, so the older
   iframe-based restore times out and the console shows "Authentication unavailable".
 - Dapr already installed in the cluster (`dapr.enabled: false` in [`values.yaml`](values.yaml)).
@@ -91,10 +94,10 @@ local port 8443 for HTTPS.
   - **Right after install:** the ingress controller syncs routes once APISIX is up, which can
     take a minute. Retry before digging further.
   - **If it persists:** check that `apisix.ingress-controller.config.listenerPortMatchMode` is
-    `"off"`, quoted. With the HTTP and HTTPS listeners on two ports, the bundled default `auto`
-    adds `server_port in [80, 443]` to every route. APISIX compares that with the port it
-    listens on (9080/9443), so nothing matches. After changing it, restart
-    `deploy/dws-ingress-controller`.
+    `"off"`, quoted. The chart defaults to it; an older chart, or an override back to `auto`,
+    breaks routing. With the HTTP and HTTPS listeners on two ports, `auto` adds
+    `server_port in [80, 443]` to every route. APISIX compares that with the port it listens on
+    (9080/9443), so nothing matches. After changing it, restart `deploy/dws-ingress-controller`.
 - **`curl` on Windows fails with exit code 60 against a mkcert or self-made CA.** Schannel
   tries to check certificate revocation, and a local CA has no CRL. Add `--ssl-no-revoke`.
 

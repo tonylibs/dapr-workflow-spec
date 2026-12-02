@@ -2,8 +2,10 @@
 # over HTTPS, https://dws.local:8443. Steps (certificate, hosts entry, console image, install,
 # port-forward) are in README.md next to this file.
 #
-# Requires the chart from roadmap 12.3c (Dex served at <hostname>/dex through the Gateway) and a
-# console with full-page session restoration (Dex ignores prompt=none).
+# Requires a chart that serves Dex at <hostname>/dex through the Gateway (roadmap 12.3c) and
+# defaults the APISIX ingress controller's listenerPortMatchMode to "off" (without it, every
+# route returns 404 once HTTP and HTTPS listeners coexist), and a console with full-page session
+# restoration (Dex ignores prompt=none).
 # Fresh `helm install` only (bundled APISIX deadlocks when turned on via `helm upgrade`).
 # Assumes release `dws` in namespace `dws-system`.
 
@@ -33,14 +35,9 @@ apisix:
   enabled: true         # bundled APISIX + ingress controller
   apisix:
     ssl:
-      enabled: true     # APISIX HTTPS listener (container 9443, Service port 443)
-  ingress-controller:
-    config:
-      # With two listener ports (80 and 443), `auto` adds `server_port in [80, 443]` to every
-      # route. APISIX compares that with the port it listens on (9080/9443), so every request
-      # gets "404 Route Not Found". Quoted: bare `off` is YAML false, which the controller's
-      # `default "auto"` turns back into auto.
-      listenerPortMatchMode: "off"
+      # APISIX HTTPS listener (container 9443, Service port 443). Required with
+      # apiGateway.tls.enabled; the chart fails to render without it.
+      enabled: true
 
 dex:
   enabled: true
