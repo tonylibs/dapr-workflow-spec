@@ -103,6 +103,28 @@ kubectl -n dws-system get secret dws-dex-admin-credentials -o jsonpath='{.data.p
 `helm install` prints the exact commands (`NOTES.txt`). Or bring the password with
 `dex.adminUser.existingSecret`.
 
+### Today: try the Gateway and Dex locally
+
+The checked-in [`examples/use-existing-infra/values.yaml`](../../examples/use-existing-infra/values.yaml)
+configures a fresh local install with bundled APISIX and Dex at one browser origin. It disables the
+bundled Dapr control plane, so install Dapr in the local cluster first; it also expects the
+`ghcr-pull` image-pull Secret in `dws-system` and a locally rebuilt `dws-console:local` image.
+
+```sh
+# Build the console with the same issuer the browser will use.
+docker build -t dws-console:local \
+  --build-arg VITE_OIDC_ISSUER_URI=http://localhost:8080/dex dws-console
+
+helm install dws charts/dws -n dws-system --create-namespace \
+  -f examples/use-existing-infra/values.yaml
+kubectl -n dws-system port-forward svc/dws-apisix-gateway 8080:80
+```
+
+Open `http://localhost:8080`. APISIX serves the console at `/`, the Admin API at `/dws-admin`, and
+Dex at `/dex`; `localhost` is required here because PKCE needs a secure browser context (HTTPS or
+localhost). This is a local-development example, not a production configuration. Its explicit
+issuer, redirect URI, and in-cluster JWKS URL are intentionally aligned; see [Console OIDC login](../architecture/console-auth.md#configuration-and-deployment-agreement).
+
 **Watch out (today)**
 
 | Trap | Fix |
