@@ -125,6 +125,22 @@ Dex at `/dex`; `localhost` is required here because PKCE needs a secure browser 
 localhost). This is a local-development example, not a production configuration. Its explicit
 issuer, redirect URI, and in-cluster JWKS URL are intentionally aligned; see [Console OIDC login](../architecture/console-auth.md#configuration-and-deployment-agreement).
 
+### Today: use a local hostname and HTTPS
+
+For a browser-realistic local origin, use the checked-in
+[`gateway-hostname-tls` example](../../examples/gateway-hostname-tls/README.md). It exposes the
+same console, Admin API, and Dex paths at `https://dws.local:8443`, using a `mkcert` certificate
+and a hosts-file entry. This avoids the secure-context failure that occurs on plain
+`http://dws.local`: PKCE sign-in needs HTTPS (or `localhost`) for `crypto.subtle`.
+
+Build the console with `VITE_OIDC_ISSUER_URI=https://dws.local:8443/dex`, then install with
+`-f examples/gateway-hostname-tls/values.yaml` and forward Gateway port `443` to local `8443`.
+The example states the required certificate Secret, Dapr prerequisite, credentials Secret, and
+troubleshooting steps. Its explicit `dex.issuer` and `dex.consoleRedirectURI` are necessary only
+because the local forward uses `8443`; when the Gateway is reachable on `443`, let the chart derive
+them from `apiGateway.hostname` instead. The issuer in the console bundle, Dex, and chart must
+match exactly, as [Console OIDC login](../architecture/console-auth.md#configuration-and-deployment-agreement) explains.
+
 **Watch out (today)**
 
 | Trap | Fix |
