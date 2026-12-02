@@ -1,0 +1,60 @@
+# Local cluster: console, Admin API and Dex behind the bundled APISIX Gateway on a real hostname
+# over HTTPS, https://dws.local:8443. Steps (certificate, hosts entry, console image, install,
+# port-forward) are in README.md next to this file.
+#
+# Requires a chart that serves Dex at <hostname>/dex through the Gateway (roadmap 12.3c) and
+# defaults the APISIX ingress controller's listenerPortMatchMode to "off" (without it, every
+# route returns 404 once HTTP and HTTPS listeners coexist), and a console with full-page session
+# restoration (Dex ignores prompt=none).
+# Fresh `helm install` only (bundled APISIX deadlocks when turned on via `helm upgrade`).
+# Assumes release `dws` in namespace `dws-system`.
+
+# Dapr is installed separately in this cluster; drop this to let the chart install it.
+dapr:
+  enabled: false
+
+console:
+  enabled: true
+  image:
+    repository: dws-console
+    tag: local
+    pullPolicy: IfNotPresent   # local image built with the issuer below, never pulled
+
+apiGateway:
+  enabled: true
+  # Both Gateway listeners (HTTP:80 and HTTPS:443) and every route answer only this host.
+  # A hostname needs HTTPS: sign-in uses PKCE, and browsers only provide crypto.subtle in a
+  # secure context (HTTPS or localhost).
+  hostname: dws.local
+  tls:
+    enabled: true
+    # kubernetes.io/tls Secret in the release namespace holding a certificate for dws.local.
+    certificateName: dws-local-tls
+
+apisix:
+  enabled: true         # bundled APISIX + ingress controller
+  apisix:
+    ssl:
+      # APISIX HTTPS listener (container 9443, Service port 443). Required with
+      # apiGateway.tls.enabled; the chart fails to render without it.
+      enabled: true
+
+dex:
+  enabled: true
+  # The chart derives https://dws.local/dex and https://dws.local/ from the hostname. Those
+  # carry no port, so they only work if the browser reaches the Gateway on 443. With the
+  # port-forward on 8443, state both with the port. Drop these two to use the derived ones
+  # when you forward (or expose) port 443.
+  # issuer must equal the console image's VITE_OIDC_ISSUER_URI build arg exactly.
+  issuer: "https://dws.local:8443/dex"
+  consoleRedirectURI: "https://dws.local:8443/"
+
+auth:
+  enabled: true
+  dex:
+    # Token check derived from Dex: issuer = dex.issuer, audience = dws-console, and the JWKS
+    # URL is Dex's in-cluster Service (the public hostname does not resolve inside pods).
+    enabled: true
+
+imagePullSecrets:
+  - name: ghcr-pull
