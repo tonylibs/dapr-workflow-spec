@@ -631,11 +631,17 @@ first one Helm evaluates.
 {{- if not .Values.apiGateway.tls.certificateName -}}
 {{- fail "apiGateway.tls.enabled=true requires apiGateway.tls.certificateName naming an existing TLS Secret in the release namespace" -}}
 {{- end -}}
+{{- /* Bundled APISIX only listens for HTTPS when its own subchart value says so, and Helm
+       cannot derive a subchart value from a parent one. An external APISIX is the operator's. */ -}}
+{{- if and .Values.apisix.enabled (not (dig "apisix" "ssl" "enabled" false .Values.apisix)) -}}
+{{- fail "apiGateway.tls.enabled=true with the bundled APISIX (apisix.enabled=true) requires apisix.apisix.ssl.enabled=true: without it APISIX has no HTTPS listener (container port 9443, Service port 443) behind the Gateway's HTTPS:443 listener. Set both." -}}
+{{- end -}}
 {{- end -}}
 {{- /* Bundled APISIX only: the chart owns that workload, so it must prove the admin Dapr API
        token reaches it. An external APISIX is the operator's to wire (README). */ -}}
 {{- if .Values.apisix.enabled -}}
 {{- include "dws.apiGateway.validateAdminTokenWiring" . -}}
+{{- include "dws.apiGateway.validateListenerPortMatchMode" . -}}
 {{- end -}}
 {{- end -}}
 {{- end }}
@@ -1022,5 +1028,20 @@ NOTE: the bundled subchart's own `apisix.nginx.envs` lives under the subchart's 
 {{- $nginxEnvs := dig "apisix" "nginx" "envs" list .Values.apisix -}}
 {{- if not (has $envName $nginxEnvs) -}}
 {{- fail (printf "apisix.apisix.nginx.envs (the bundled APISIX chart's apisix.nginx.envs) must list %s. APISIX's nginx workers can only read environment variables named in that allow-list, so without it $env://%s resolves to nothing and every /dws-admin request is rejected 401 by the Dapr sidecar." $envName $envName) -}}
+{{- end -}}
+{{- end }}
+
+{{/*
+Bundled-gateway guard for the ingress controller's listenerPortMatchMode (see values.yaml,
+apisix.ingress-controller.config). An unquoted `off` is YAML false, which the subchart's
+configmap template (`listenerPortMatchMode | default "auto"`) silently turns back into `auto`,
+and `auto` makes every route 404 because APISIX's container ports (9080/9443) never equal the
+Gateway listener ports (80/443). Fail on a boolean instead of rendering that. String values
+("off", "auto", "explicit") pass through untouched.
+*/}}
+{{- define "dws.apiGateway.validateListenerPortMatchMode" -}}
+{{- $mode := dig "ingress-controller" "config" "listenerPortMatchMode" "" .Values.apisix -}}
+{{- if kindIs "bool" $mode -}}
+{{- fail (printf "apisix.ingress-controller.config.listenerPortMatchMode is the boolean %v, not a string: quote it (\"off\"). Unquoted off is YAML false, which the APISIX ingress controller chart turns back into its default auto, and auto makes every Gateway route return 404 (APISIX listens on 9080/9443, not the Gateway's 80/443)." $mode) -}}
 {{- end -}}
 {{- end }}

@@ -198,6 +198,34 @@ fail_render "apiGateway.tls.enabled without certificateName" \
   --set apiGateway.tls.enabled=true
 assert_error_contains "apiGateway.tls.certificateName"
 
+# --- Negative: TLS on the bundled APISIX without its HTTPS listener is rejected --------------
+fail_render "apiGateway.tls.enabled with bundled APISIX but apisix.apisix.ssl.enabled=false" \
+  "${gateway_valid_args[@]}" \
+  --set apisix.enabled=true \
+  --set apiGateway.tls.enabled=true \
+  --set apiGateway.tls.certificateName=dws-tls
+assert_error_contains "requires apisix.apisix.ssl.enabled=true"
+
+# --- Positive: external APISIX owns its own HTTPS listener, so no ssl value is required -------
+helm template dws "$chart_dir" \
+  "${gateway_valid_args[@]}" \
+  --set apisix.enabled=false \
+  --set apiGateway.external.gatewayProxyName=existing-gateway-proxy \
+  --set apiGateway.tls.enabled=true \
+  --set apiGateway.tls.certificateName=dws-tls \
+  > /dev/null
+
+# --- Negative: an unquoted (boolean) listenerPortMatchMode is rejected ------------------------
+# Bare `off` in YAML is false; the subchart's `default "auto"` would silently render `auto`.
+bare_off_values="$(mktemp)"
+printf 'apisix:\n  ingress-controller:\n    config:\n      listenerPortMatchMode: off\n' > "$bare_off_values"
+fail_render "unquoted listenerPortMatchMode: off" \
+  "${gateway_valid_args[@]}" \
+  --set apisix.enabled=true \
+  -f "$bare_off_values"
+rm -f "$bare_off_values"
+assert_error_contains 'listenerPortMatchMode is the boolean false'
+
 # --- Negative: legacy console.ingress.enabled=true fails with migration guidance ------------
 fail_render "console.ingress.enabled=true legacy value" \
   "${base_args[@]}" \

@@ -163,11 +163,29 @@ apiGateway:
 
 apisix:
   enabled: false   # or true, ONLY on a fresh install — see above
+  # apisix:
+  #   ssl:
+  #     enabled: true  # required with apisix.enabled=true and apiGateway.tls.enabled=true
 
 console:
   ingress:
     enabled: false   # drop the legacy value entirely once migrated
 ```
+
+**HTTPS with the bundled APISIX.** `apiGateway.tls.enabled=true` adds an HTTPS:443 listener to
+the Gateway, but the bundled APISIX only listens for HTTPS (container port 9443, Service port 443)
+when its own subchart value `apisix.apisix.ssl.enabled` is true. Helm cannot set a subchart value
+from a parent value, so set both; rendering fails if `apiGateway.tls.enabled=true` and
+`apisix.enabled=true` but `apisix.apisix.ssl.enabled` is false. An external APISIX
+(`apisix.enabled=false`) is not checked: its HTTPS listener is the operator's.
+
+**Listener port matching.** The chart sets the bundled ingress controller's
+`apisix.ingress-controller.config.listenerPortMatchMode` to `"off"`. The controller's own default,
+`auto`, adds `server_port in [<Gateway listener ports>]` to every route, and APISIX compares that
+with the port it actually listens on (9080/9443), never the Gateway's 80/443: every request then
+gets `404 Route Not Found`, on HTTP and HTTPS alike. Keep the value quoted if you override it:
+bare `off` is YAML `false`, which the subchart turns back into `auto`, so rendering fails on a
+boolean there.
 
 `console.ingress.className` and `console.ingress.annotations` have no Gateway API equivalent —
 drop them; ingress-class-equivalent routing is expressed by `apiGateway.controllerName` /
@@ -221,6 +239,10 @@ apiGateway:
   tls:
     enabled: true            # scheme of every derived URL; http when false
     certificateName: dws-tls
+apisix:                      # bundled APISIX (fresh install only): its HTTPS listener
+  apisix:
+    ssl:
+      enabled: true          # required whenever apiGateway.tls.enabled=true
 dex:
   enabled: true              # issuer and consoleRedirectURI left empty: derived
 auth:
