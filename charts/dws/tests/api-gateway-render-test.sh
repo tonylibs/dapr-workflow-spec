@@ -77,6 +77,12 @@ assert_count '^kind: Gateway$' 1 "$rendered"
 assert_count '^kind: GatewayProxy$' 1 "$rendered"
 assert_count '^kind: HTTPRoute$' 2 "$rendered"
 
+# The bundled ingress controller must not add `server_port in [<listener ports>]` to routes:
+# APISIX listens on 9080/9443, never on the Gateway's 80/443, so `auto` 404s every request.
+# A bare `off` (YAML false) would render `auto` here via the subchart's `default "auto"`.
+assert_count '^    listener_port_match_mode: off$' 1 "$rendered"
+assert_absent 'listener_port_match_mode: auto' "$rendered"
+
 gateway_name="$(awk '/^kind: Gateway$/{found=1} found && /^metadata:/{getline; print $2; exit}' "$rendered")"
 parent_ref_count="$(grep -c "name: ${gateway_name}$" "$rendered")"
 # 1 Gateway metadata.name + 2 HTTPRoute parentRefs[].name == 3
@@ -120,6 +126,7 @@ helm template dws "$chart_dir" \
   --set apiGateway.hostname=dws.example.test \
   --set apiGateway.tls.enabled=true \
   --set apiGateway.tls.certificateName=dws-tls \
+  --set apisix.apisix.ssl.enabled=true \
   > "$rendered"
 
 grep -q 'protocol: HTTPS' "$rendered"
@@ -128,6 +135,10 @@ grep -q 'mode: Terminate' "$rendered"
 grep -q 'name: dws-tls' "$rendered"
 assert_count 'hostname: "dws\.example\.test"' 2 "$rendered"
 assert_count '^ *- "dws\.example\.test"$' 2 "$rendered"
+# The bundled APISIX data plane listens for HTTPS behind the Gateway's HTTPS:443 listener.
+awk '/^  - name: apisix-gateway-tls$/ { getline p; getline t; ok = (p ~ /^    port: 443$/ && t ~ /^    targetPort: 9443$/) }
+     END { exit !ok }' "$rendered"
+assert_count '^    listener_port_match_mode: off$' 1 "$rendered"
 
 # =============================================================================================
 # 5. Gateway disabled with defaults: no negative preflight failures, no gateway objects.
@@ -229,6 +240,7 @@ https_args=(
   --set apiGateway.hostname=dws.example.test
   --set apiGateway.tls.enabled=true
   --set apiGateway.tls.certificateName=dws-tls
+  --set apisix.apisix.ssl.enabled=true
 )
 helm template dws "$chart_dir" "${https_args[@]}" > "$rendered"
 assert_count '^kind: HTTPRoute$' 3 "$rendered"

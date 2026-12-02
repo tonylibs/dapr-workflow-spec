@@ -256,6 +256,13 @@ apisix:
     nginx:
       envs:
         - DWS_ADMIN_DAPR_API_TOKEN
+    # APISIX's HTTPS listener (container port 9443, exposed as Service port 443). Set it to true
+    # whenever apiGateway.tls.enabled=true: without it the Gateway's HTTPS:443 listener has no
+    # data-plane port behind it. Helm cannot set a subchart value from a parent value, so the
+    # chart cannot turn this on for you; rendering fails instead when apiGateway.tls.enabled=true
+    # and this is false (bundled APISIX only).
+    ssl:
+      enabled: false
   service:
     type: ClusterIP
     # The upstream apisix subchart's own default (externalTrafficPolicy: Cluster) is only valid
@@ -272,7 +279,17 @@ apisix:
     enabled: true
     config:
       disableGatewayAPI: false
-      listenerPortMatchMode: auto
+      # "off", not the controller's default `auto`. With `auto` the controller adds
+      # `vars: [["server_port", "in", [<Gateway listener ports>]]]` to every route it
+      # translates, and APISIX compares server_port with the port it physically listens on
+      # (9080/9443 in the pod), not the Gateway listener ports (80/443). Nothing ever matches:
+      # every request gets `404 Route Not Found`, on HTTP and HTTPS alike (verified live on
+      # docker-desktop with hostname + TLS; newer controllers skip the check when every listener
+      # has a hostname, the one bundled with apisix chart 2.16.0 does not). The Gateway's
+      # listener ports always differ from APISIX's container ports here, so the check can never
+      # help. Keep the quotes: bare `off` is YAML false, which the subchart's
+      # `default "auto"` turns back into auto (rendering fails on a boolean here).
+      listenerPortMatchMode: "off"
     gatewayProxy:
       # DWS owns creating its own release/namespace-qualified GatewayProxy
       # (templates/api-gateway/gatewayproxy.yaml) rather than using the ingress-controller's
