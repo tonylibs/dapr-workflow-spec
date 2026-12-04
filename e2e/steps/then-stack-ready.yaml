@@ -1,0 +1,79 @@
+# Then the version's stack is ready: definition ConfigMap (immutable), orchestrator Deployment
+# with a daprd sidecar, and the step's Knative Service, all labelled with the deployed versionId.
+#   bindings: workflow, stepService (Knative Service / Dapr app-id of a call/run task)
+apiVersion: chainsaw.kyverno.io/v1alpha1
+kind: StepTemplate
+metadata:
+  name: then-stack-ready
+spec:
+  try:
+    - script:
+        content: jq -j .body.versionId .state/deploy.json
+        outputs:
+          - name: versionId
+            value: ($stdout)
+    - assert:
+        resource:
+          apiVersion: v1
+          kind: ConfigMap
+          metadata:
+            name: (join('-', ['dws-def', $workflow, $versionId]))
+            labels:
+              dws.io/workflow: ($workflow)
+              dws.io/version: ($versionId)
+              dws.io/managed-by: dws-controller
+          immutable: true
+    - assert:
+        resource:
+          apiVersion: apps/v1
+          kind: Deployment
+          metadata:
+            name: (join('-', [$workflow, $versionId]))
+            labels:
+              dws.io/workflow: ($workflow)
+              dws.io/version: ($versionId)
+          spec:
+            template:
+              metadata:
+                annotations:
+                  dapr.io/enabled: "true"
+                  dapr.io/app-id: ($workflow)
+          status:
+            readyReplicas: 1
+    - assert:
+        resource:
+          apiVersion: v1
+          kind: Pod
+          metadata:
+            labels:
+              dws.io/workflow: ($workflow)
+              dws.io/version: ($versionId)
+          spec:
+            (length(containers[?name == 'daprd'])): 1
+          status:
+            phase: Running
+            (length(containerStatuses[?ready == `false`])): 0
+    - assert:
+        resource:
+          apiVersion: serving.knative.dev/v1
+          kind: Service
+          metadata:
+            name: ($stepService)
+            labels:
+              dws.io/workflow: ($workflow)
+              dws.io/version: ($versionId)
+          spec:
+            template:
+              metadata:
+                annotations:
+                  dapr.io/app-id: ($stepService)
+          status:
+            (conditions[?type == 'Ready']):
+              - status: "True"
+  catch:
+    - script:
+        content: kubectl -n "$NAMESPACE" logs deploy/dws-controller --all-containers --tail=200
+    - script:
+        env: [{ name: WORKFLOW, value: ($workflow) }]
+        content: kubectl -n "$NAMESPACE" logs -l "dws.io/workflow=$WORKFLOW" --all-containers --prefix --tail=100
+    - events: {}

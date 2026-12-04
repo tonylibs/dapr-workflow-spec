@@ -1,0 +1,25 @@
+# When I start an instance of <workflow> with <input>   -> .state/start.json, .state/instance
+#   bindings: workflow, input (default input.json)
+apiVersion: chainsaw.kyverno.io/v1alpha1
+kind: StepTemplate
+metadata:
+  name: when-start-instance
+spec:
+  bindings:
+    - name: input
+      value: input.json
+  try:
+    - script:
+        env:
+          - { name: WORKFLOW, value: ($workflow) }
+          - { name: INPUT, value: ($input) }
+        content: |
+          mkdir -p .state
+          echo "e2e-$WORKFLOW-$(date +%s)" > .state/instance
+          "$E2E_ROOT/lib/record.sh" start start-instance.hurl --variable "workflow=$WORKFLOW" \
+            --variable "input=$INPUT" --variable "instance=$(cat .state/instance)"
+    - script:
+        content: cat .state/start.json
+        check:
+          ($error): ~
+          (json_parse($stdout).status): 202
