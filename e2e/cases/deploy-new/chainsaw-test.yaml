@@ -1,0 +1,139 @@
+# L1 deploy-new: deploying a brand-new workflow creates its whole stack, and it runs.
+# Given  a namespace with no `orders` resources
+# When   POST /workflows with workflow.yaml
+# Then   201 + versionId; definition ConfigMap, orchestrator Deployment (with daprd) and the
+#        call-http Knative Service exist and are ready; GET /workflows/orders is READY;
+#        one instance completes with the stub's output.
+# Run:   ../../test.sh deploy-new   (after ../../up.sh)
+apiVersion: chainsaw.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: deploy-new
+spec:
+  description: L1 - deploy a new workflow, its stack becomes ready, and an instance completes.
+  steps:
+    - name: given-clean-namespace
+      try:
+        - script:
+            content: hurl --variables-file ../../.hurl-vars --variable name=orders ../../hurl/undeploy.hurl
+        - error:
+            resource:
+              apiVersion: apps/v1
+              kind: Deployment
+              metadata:
+                labels: { dws.io/workflow: orders }
+        - error:
+            resource:
+              apiVersion: v1
+              kind: ConfigMap
+              metadata:
+                labels: { dws.io/workflow: orders }
+        - error:
+            resource:
+              apiVersion: serving.knative.dev/v1
+              kind: Service
+              metadata:
+                labels: { dws.io/workflow: orders }
+
+    - name: when-deploy-then-stack-ready
+      try:
+        # When: POST /workflows. Then: 201, created, versionId captured for the next asserts.
+        - script:
+            content: hurl --variables-file ../../.hurl-vars --file-root . deploy.hurl
+            outputs:
+              - name: versionId
+                value: (json_parse($stdout).versionId)
+
+        # Definition ConfigMap: immutable, named and labelled by version.
+        - assert:
+            resource:
+              apiVersion: v1
+              kind: ConfigMap
+              metadata:
+                name: (join('', ['dws-def-orders-', $versionId]))
+                labels:
+                  dws.io/workflow: orders
+                  dws.io/version: ($versionId)
+                  dws.io/managed-by: dws-controller
+              immutable: true
+
+        # Orchestrator Deployment <workflow>-<versionId>, one ready replica, Dapr app-id = workflow.
+        - assert:
+            resource:
+              apiVersion: apps/v1
+              kind: Deployment
+              metadata:
+                name: (join('', ['orders-', $versionId]))
+                labels:
+                  dws.io/workflow: orders
+                  dws.io/version: ($versionId)
+              spec:
+                template:
+                  metadata:
+                    annotations:
+                      dapr.io/enabled: "true"
+                      dapr.io/app-id: orders
+              status:
+                readyReplicas: 1
+
+        # Its pod got the daprd sidecar injected and every container is ready.
+        - assert:
+            resource:
+              apiVersion: v1
+              kind: Pod
+              metadata:
+                labels:
+                  dws.io/workflow: orders
+                  dws.io/version: ($versionId)
+              spec:
+                (length(containers[?name == 'daprd'])): 1
+              status:
+                phase: Running
+                (length(containerStatuses[?ready == `false`])): 0
+
+        # call-http step: Knative Service named by the task's app-id, Ready.
+        - assert:
+            resource:
+              apiVersion: serving.knative.dev/v1
+              kind: Service
+              metadata:
+                name: check-inventory
+                labels:
+                  dws.io/workflow: orders
+                  dws.io/version: ($versionId)
+              spec:
+                template:
+                  metadata:
+                    annotations:
+                      dapr.io/app-id: check-inventory
+              status:
+                (conditions[?type == 'Ready']):
+                  - status: "True"
+
+        # Controller view: READY, one version, the call step listed.
+        - script:
+            env:
+              - name: VERSION_ID
+                value: ($versionId)
+            content: hurl --test --variables-file ../../.hurl-vars --variable "versionId=$VERSION_ID" detail.hurl
+      catch:
+        - script:
+            content: kubectl -n "$NAMESPACE" logs deploy/dws-controller --all-containers --tail=200
+        - podLogs:
+            selector: dws.io/workflow=orders
+            tail: 100
+        - events: {}
+      cleanup:
+        - script:
+            content: hurl --variables-file ../../.hurl-vars --variable name=orders ../../hurl/undeploy.hurl
+
+    - name: then-instance-completes
+      try:
+        - script:
+            content: hurl --test --variables-file ../../.hurl-vars --file-root . --variable "instance=e2e-deploy-new-$(date +%s)" run.hurl
+      catch:
+        - podLogs:
+            selector: dws.io/workflow=orders
+            tail: 200
+        - script:
+            content: kubectl -n "$NAMESPACE" logs deploy/wiremock --tail=100
