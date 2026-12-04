@@ -4,7 +4,7 @@ GET {{dapr}}/v1.0/invoke/{{workflow}}/method/workflows/instances/{{instance}}
 retry: 60
 retry-interval: 2s
 HTTP 200
-[Asserts]
-jsonpath "$.runtimeStatus" matches /^(COMPLETED|FAILED|TERMINATED)$/
 [Captures]
 body: body
+[Asserts]
+jsonpath "$.runtimeStatus" matches /^(COMPLETED|FAILED|TERMINATED)$/
