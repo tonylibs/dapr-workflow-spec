@@ -11,7 +11,7 @@ cd "$(dirname "$0")"
 [ -f .e2e-env ] || { echo "run ./up.sh first" >&2; exit 1; }
 # shellcheck disable=SC1091
 . ./.e2e-env
-for bin in kubectl chainsaw hurl; do
+for bin in kubectl chainsaw hurl jq; do
   command -v "$bin" >/dev/null || { echo "missing $bin" >&2; exit 1; }
 done
 
@@ -45,6 +45,7 @@ for url in "http://localhost:$CONTROLLER_PORT/workflows" \
   curl -fsS -o /dev/null "$url" || { echo "port-forward not ready: $url" >&2; exit 1; }
 done
 
+export E2E_ROOT="$PWD"   # used by steps/*.yaml and lib/*.sh
 target="cases"
 [ $# -gt 0 ] && target="cases/$1"
 mkdir -p reports

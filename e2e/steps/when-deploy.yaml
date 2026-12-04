@@ -1,0 +1,19 @@
+# When I deploy <definition>            -> .state/deploy.json
+#   bindings: workflow, definition (default workflow.yaml)
+# Registers a test-end cleanup that deletes the workflow.
+apiVersion: chainsaw.kyverno.io/v1alpha1
+kind: StepTemplate
+metadata:
+  name: when-deploy
+spec:
+  bindings:
+    - name: definition
+      value: workflow.yaml
+  try:
+    - script:
+        env: [{ name: DEFINITION, value: ($definition) }]
+        content: '"$E2E_ROOT/lib/record.sh" deploy deploy.hurl --variable "definition=$DEFINITION"'
+  cleanup:
+    - script:
+        env: [{ name: WORKFLOW, value: ($workflow) }]
+        content: '"$E2E_ROOT/lib/hurl.sh" undeploy.hurl --variable "name=$WORKFLOW"'
