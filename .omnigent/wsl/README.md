@@ -66,18 +66,37 @@ omnigent runs the codex harness inside its bwrap sandbox, which mounts only `/us
 install puts `codex` on `PATH` as `codex.js` (`#!/usr/bin/env node`), and
 linuxbrew's `node` is not visible in the sandbox. The wrapper exits with
 `/usr/bin/env: 'node': No such file or directory` and the turn fails with
-`Codex app-server closed stdout`. Point omnigent at the static native binary that
-ships in the same npm package, in `~/.omnigent/config.yaml` (user config only;
-omnigent ignores harness `command` overrides in project config):
+`Codex app-server closed stdout`.
 
-```yaml
-harness:
-  codex:
-    command: /home/linuxbrew/.linuxbrew/lib/node_modules/@openai/codex/node_modules/@openai/codex-linux-x64/vendor/x86_64-unknown-linux-musl/bin/codex
+Point omnigent at the static native binary that ships in the same npm package
+(`codex.js` only execs it), through the **`OMNIGENT_CODEX_PATH` environment
+variable**. Add it to `~/.zshenv` so every shell that can start omnigent has it:
+
+```sh
+_omnigent_codex=/home/linuxbrew/.linuxbrew/lib/node_modules/@openai/codex/node_modules/@openai/codex-linux-x64/vendor/x86_64-unknown-linux-musl/bin/codex
+[ -x "$_omnigent_codex" ] && export OMNIGENT_CODEX_PATH="$_omnigent_codex"
+unset _omnigent_codex
 ```
 
+Then restart omnigent from a new shell, because the host daemon keeps the
+environment it started with and every runner inherits it:
+
+```sh
+omnigent stop
+omnigent run .omnigent/wsl/config.yaml
+```
+
+To check that the running daemon has it (the first line of `host.pid` is its pid):
+`tr '\0' '\n' < /proc/$(head -1 ~/.omnigent/host.pid)/environ | grep OMNIGENT_CODEX_PATH`.
+
+A `harness.codex.command` entry in `~/.omnigent/config.yaml` is **not** enough.
+In omnigent 0.24 that key is read only for CLI-side native launches
+(`omnigent run --harness codex`). Sub-agent turns resolve codex in
+`omnigent/inner/codex_executor.py` (`_find_codex_cli`), which checks
+`OMNIGENT_CODEX_PATH` and then `PATH`. Without the variable they still get the
+`codex.js` wrapper.
+
 The path contains no version, so it survives `npm`/`brew` upgrades of `@openai/codex`.
-`OMNIGENT_CODEX_PATH` does the same and takes precedence.
 
 ## Keeping in sync
 
