@@ -34,3 +34,7 @@ os_env:
     allow_network: true
     # Git must see all tracked dotfiles to report the real working tree.
     cwd_allow_hidden: ["*"]
+    # Codex keeps its SQLite state in the host-granted CODEX_SQLITE_HOME instead of
+    # the private codex home, where omnigent symlinks ~/.codex/memories_1.sqlite
+    # (not writable here). See .omnigent/wsl/README.md.
+    env_passthrough: [CODEX_SQLITE_HOME]

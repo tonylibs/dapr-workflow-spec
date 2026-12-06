@@ -61,42 +61,79 @@ and restore the `type: auto` / `write_paths: ["."]` block the other writers use.
 
 ## Codex sub-agents (`dotnet-developer`, `go-developer`)
 
-omnigent runs the codex harness inside its bwrap sandbox, which mounts only `/usr`,
-`/lib*`, `/bin`, `/sbin` and the `codex` binary's own directory. A Homebrew/npm
-install puts `codex` on `PATH` as `codex.js` (`#!/usr/bin/env node`), and
-linuxbrew's `node` is not visible in the sandbox. The wrapper exits with
-`/usr/bin/env: 'node': No such file or directory` and the turn fails with
-`Codex app-server closed stdout`.
+omnigent runs the codex harness inside its bwrap sandbox. Every codex turn there
+failed with `Codex app-server closed stdout` (or `401 Unauthorized`) until all four
+host-side fixes below were in place. Each fix addresses a separate cause:
 
-Point omnigent at the static native binary that ships in the same npm package
-(`codex.js` only execs it), through the **`OMNIGENT_CODEX_PATH` environment
-variable**. Add it to `~/.zshenv` so every shell that can start omnigent has it:
+| Symptom (runner log, `OMNIGENT_LOG_LEVEL=DEBUG`) | Cause | Fix |
+|---|---|---|
+| `/usr/bin/env: 'node': No such file or directory` | `codex` on `PATH` is the npm `codex.js` wrapper; linuxbrew's `node` is not mounted in the sandbox | `OMNIGENT_CODEX_PATH` → native binary |
+| `failed to open memories DB … memories_1.sqlite … (code: 14)` | omnigent symlinks `~/.codex/memories_1.sqlite` into the private codex home; `~/.codex` is not writable in the sandbox, and codex opens that DB even with `features.memories=false` | `CODEX_SQLITE_HOME` → a granted directory |
+| `401 Unauthorized: Missing bearer or basic authentication` | omnigent symlinks `~/.codex/auth.json` the same way; the link dangles in the sandbox (`codex login status`: "Not logged in") | read grant on `~/.codex/auth.json` |
+| `Cannot validate trusted runtime: mutable hard-link alias` (any sandboxed harness) | omnigent was installed with uv's default hard links into its cache | reinstall with `--link-mode copy` |
+
+A `harness.codex.command` entry in `~/.omnigent/config.yaml` does **not** help.
+omnigent 0.24 reads that key only for CLI-side native launches
+(`omnigent run --harness codex`). Sub-agent turns resolve codex in
+`omnigent/inner/codex_executor.py` (`_find_codex_cli`), which checks
+`OMNIGENT_CODEX_PATH` and then `PATH`.
+
+### 1. Install omnigent with copied files
 
 ```sh
-_omnigent_codex=/home/linuxbrew/.linuxbrew/lib/node_modules/@openai/codex/node_modules/@openai/codex-linux-x64/vendor/x86_64-unknown-linux-musl/bin/codex
-[ -x "$_omnigent_codex" ] && export OMNIGENT_CODEX_PATH="$_omnigent_codex"
-unset _omnigent_codex
+uv tool install --force --link-mode copy \
+  --with 'omnigent[antigravity]' --with 'omnigent[copilot]' omnigent
 ```
 
-Then restart omnigent from a new shell, because the host daemon keeps the
-environment it started with and every runner inherits it:
+Use `--link-mode copy` on every reinstall or upgrade. Check with
+`find ~/.local/share/uv/tools/omnigent -type f -links +1 | wc -l` (must be `0`).
+
+### 2. Host grants (`~/.omnigent/config.yaml`)
+
+```yaml
+runner:
+  sandbox_grants:
+    write_paths:
+      - /home/<you>/.local/state/omnigent-codex-sqlite   # create it: mkdir -m 700
+    read_paths:
+      - /home/<you>/.codex/auth.json
+```
+
+These apply to **every** sandboxed sub-agent. All of them can then read your
+codex ChatGPT token. Refreshed tokens can't be written back from inside the
+sandbox, so run `codex` on the host now and then to keep `auth.json` fresh.
+
+### 3. Daemon environment
+
+The host daemon passes only an allowlist of variables to runners. It keeps the
+environment of whichever `omnigent` command started it. Set the variables on
+`omnigent` only, not globally, so your interactive `codex` keeps its state in
+`~/.codex`. Add to `~/.zshrc`:
+
+```sh
+omnigent() {
+  OMNIGENT_CODEX_PATH=/home/linuxbrew/.linuxbrew/lib/node_modules/@openai/codex/node_modules/@openai/codex-linux-x64/vendor/x86_64-unknown-linux-musl/bin/codex \
+  CODEX_SQLITE_HOME="$HOME/.local/state/omnigent-codex-sqlite" \
+  OMNIGENT_RUNNER_ENV_PASSTHROUGH=CODEX_SQLITE_HOME \
+  command omnigent "$@"
+}
+```
+
+`OMNIGENT_RUNNER_ENV_PASSTHROUGH` forwards `CODEX_SQLITE_HOME` from the CLI to the
+daemon and runners. The agents' `os_env.sandbox.env_passthrough: [CODEX_SQLITE_HOME]`
+forwards it into the codex sandbox. The binary path contains no version, so it
+survives `npm`/`brew` upgrades of `@openai/codex`.
+
+Restart from a new shell, then check the daemon:
 
 ```sh
 omnigent stop
 omnigent run .omnigent/wsl/config.yaml
+tr '\0' '\n' < /proc/$(head -1 ~/.omnigent/host.pid)/environ | grep -E 'OMNIGENT_CODEX_PATH|CODEX_SQLITE_HOME'
 ```
 
-To check that the running daemon has it (the first line of `host.pid` is its pid):
-`tr '\0' '\n' < /proc/$(head -1 ~/.omnigent/host.pid)/environ | grep OMNIGENT_CODEX_PATH`.
-
-A `harness.codex.command` entry in `~/.omnigent/config.yaml` is **not** enough.
-In omnigent 0.24 that key is read only for CLI-side native launches
-(`omnigent run --harness codex`). Sub-agent turns resolve codex in
-`omnigent/inner/codex_executor.py` (`_find_codex_cli`), which checks
-`OMNIGENT_CODEX_PATH` and then `PATH`. Without the variable they still get the
-`codex.js` wrapper.
-
-The path contains no version, so it survives `npm`/`brew` upgrades of `@openai/codex`.
+If `omnigent stop` reports a "stale daemon record … (pid recycled)" after a
+reinstall, the old daemon is still running. Stop it with `kill <pid>`.
 
 ## Keeping in sync
 
