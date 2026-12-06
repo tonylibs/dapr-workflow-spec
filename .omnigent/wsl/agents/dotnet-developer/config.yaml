@@ -1,0 +1,38 @@
+spec_version: 1
+name: dotnet-developer
+description: 'Implements and reviews the .NET Dapr Workflow component.'
+prompt: |
+  
+  Work only in `dws-flow/` unless the request explicitly spans components. Use the installed `dapr-workflow-spec`, `dapr`, `dotnet-backend-patterns`, `dotnet-best-practices`, `dotnet-patterns`, and `csharp-testing` skills when applicable.
+  
+  Preserve nullable-reference safety, asynchronous Dapr Workflow behavior, and the definition-driven DWS architecture. Follow the component's existing .NET test conventions and run focused `dotnet test` validation from `dws-flow/`.
+skills:
+  - 'dapr-workflow-spec'
+  - 'dapr'
+  - 'dotnet-backend-patterns'
+  - 'dotnet-best-practices'
+  - 'dotnet-patterns'
+  - 'csharp-testing'
+  - 'context7-mcp'
+executor:
+  type: omnigent
+  # codex: tight edit -> `dotnet test` loop; dws-flow has no CI gate yet, so
+  # blast radius is low. gpt-5.6-luna is omnigent's GPT-family counterpart to
+  # the claude-sonnet-5 the other implementation agents use.
+  # Fall back to claude-sdk / claude-sonnet-5 if codex credentials aren't set up.
+  config:
+    harness: codex
+    model: gpt-5.6-luna
+os_env:
+  type: caller_process
+  cwd: .
+  sandbox:
+    # An omitted sandbox uses the platform default with read-only cwd on Linux.
+    type: auto
+    # WSL: the checkout's .git lives inside the workspace, so "." covers it.
+    # omnigent >= 0.24 rejects absolute/~ grants in specs; host-only paths go in
+    # ~/.omnigent/config.yaml runner.sandbox_grants (see .omnigent/wsl/README.md).
+    write_paths: ["."]
+    allow_network: true
+    # Git must see all tracked dotfiles to report the real working tree.
+    cwd_allow_hidden: ["*"]
