@@ -65,4 +65,3 @@ _No automated workflows detected in the repository._
 | /test   | Run all test files matching `*.test.*` |
 | /lint   | Lint the codebase for style and errors |
 | /build  | Compile the TypeScript code |
-```
