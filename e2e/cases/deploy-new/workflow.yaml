@@ -1,0 +1,16 @@
+# L1 fixture: one `set` task + one `call: http` to WireMock.
+document:
+  dsl: '1.0.0'
+  namespace: default
+  name: orders
+  version: '1.0.0'
+do:
+  - prepareOrder:
+      set:
+        orderId: ${ .orderId }
+        qty: ${ .qty }
+  - checkInventory:              # -> Knative Service / Dapr app-id "check-inventory"
+      call: http
+      with:
+        method: post
+        endpoint: http://wiremock.dws-e2e.svc.cluster.local:8080/deploy-new/inventory

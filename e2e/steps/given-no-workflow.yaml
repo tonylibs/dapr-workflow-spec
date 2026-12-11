@@ -1,0 +1,31 @@
+# Given no workflow <workflow> is deployed
+#   bindings: workflow
+apiVersion: chainsaw.kyverno.io/v1alpha1
+kind: StepTemplate
+metadata:
+  name: given-no-workflow
+spec:
+  try:
+    - script:
+        env: [{ name: WORKFLOW, value: ($workflow) }]
+        content: |
+          rm -rf .state
+          "$E2E_ROOT/lib/hurl.sh" undeploy.hurl --variable "name=$WORKFLOW"
+    - error:
+        resource:
+          apiVersion: apps/v1
+          kind: Deployment
+          metadata:
+            labels: { dws.io/workflow: ($workflow) }
+    - error:
+        resource:
+          apiVersion: v1
+          kind: ConfigMap
+          metadata:
+            labels: { dws.io/workflow: ($workflow) }
+    - error:
+        resource:
+          apiVersion: serving.knative.dev/v1
+          kind: Service
+          metadata:
+            labels: { dws.io/workflow: ($workflow) }
