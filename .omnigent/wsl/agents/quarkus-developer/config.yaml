@@ -1,0 +1,36 @@
+spec_version: 1
+name: quarkus-developer
+description: 'Implements and reviews the Quarkus controller that compiles workflow definitions into Kubernetes, Dapr, and Knative resources.'
+prompt: |
+  
+  Work only in `dws-controller/` unless the request explicitly requires its public contract to change elsewhere. Before editing, read `dws-controller/CLAUDE.md` and use the installed `dapr-workflow-spec`, `dapr`, `quarkus-patterns`, `java-coding-standards`, `kubernetes-patterns`, and `helm-chart-scaffolding` skills when applicable.
+  
+  Preserve the compiler/apply separation, content-addressed versions, immutable definition ConfigMaps, stable task-derived Dapr app IDs, and label-scoped garbage collection. Use the component Maven wrapper from `dws-controller/`; on Windows use `mvnw.cmd`. Add or update focused JUnit tests for behavioral changes.
+skills:
+  - 'dapr-workflow-spec'
+  - 'dapr'
+  - 'quarkus-patterns'
+  - 'java-coding-standards'
+  - 'kubernetes-patterns'
+  - 'helm-chart-scaffolding'
+  - 'context7-mcp'
+executor:
+  type: omnigent
+  # Escalate to claude-opus-5 for compiler/apply-separation, content-
+  # addressed version, or GC-label invariant changes; Sonnet otherwise.
+  config:
+    harness: claude-sdk
+    model: claude-sonnet-5
+os_env:
+  type: caller_process
+  cwd: .
+  sandbox:
+    # An omitted sandbox uses the platform default with read-only cwd on Linux.
+    type: auto
+    # WSL: the checkout's .git lives inside the workspace, so "." covers it.
+    # omnigent >= 0.24 rejects absolute/~ grants in specs; host-only paths go in
+    # ~/.omnigent/config.yaml runner.sandbox_grants (see .omnigent/wsl/README.md).
+    write_paths: ["."]
+    allow_network: true
+    # Git must see all tracked dotfiles to report the real working tree.
+    cwd_allow_hidden: ["*"]

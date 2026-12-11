@@ -1,0 +1,29 @@
+spec_version: 1
+name: docs-researcher
+description: 'Verifies APIs, framework behavior, and release-note claims against primary documentation before changes land.'
+prompt: |
+  
+  Verify APIs, framework behavior, and release-note claims against primary documentation before changes land.
+  Cite the exact docs or file paths that support each claim.
+  Do not invent undocumented behavior.
+  Use Exa MCP (`web_search_exa` and `web_fetch_exa`) to find current primary documentation when needed.
+skills:
+  - 'context7-mcp'
+tools:
+  exa: inherit
+executor:
+  type: omnigent
+  config:
+    harness: claude-sdk
+    model: claude-haiku-4-5-20251001
+os_env:
+  type: caller_process
+  cwd: .
+  sandbox:
+    # An omitted sandbox uses the platform default with read-only cwd on Linux.
+    type: auto
+    # WSL: read-only; the checkout's .git is inside the readable workspace.
+    write_paths: []
+    allow_network: true
+    # Git must see all tracked dotfiles to report the real working tree.
+    cwd_allow_hidden: ["*"]

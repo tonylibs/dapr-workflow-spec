@@ -1,4 +1,8 @@
-```markdown
+---
+name: dapr-workflow-spec
+description: Development patterns and conventions for dapr-workflow-spec
+---
+
 # dapr-workflow-spec Development Patterns
 
 > Auto-generated skill from repository analysis
@@ -61,4 +65,3 @@ _No automated workflows detected in the repository._
 | /test   | Run all test files matching `*.test.*` |
 | /lint   | Lint the codebase for style and errors |
 | /build  | Compile the TypeScript code |
-```

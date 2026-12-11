@@ -1,7 +1,7 @@
 ---
 name: python-developer
 description: Implements and reviews the DWS Python A2A step service and future Python workflow components.
-tools: Read, Edit, Write, Grep, Glob, Bash, mcp__plugin_context7_context7__resolve-library-id, mcp__plugin_context7_context7__query-docs
+tools: Read, Edit, Write, Grep, Glob, Bash, mcp__context7__resolve-library-id, mcp__context7__query-docs
 model: sonnet
 skills: [context7-mcp]
 ---

@@ -1,7 +1,7 @@
 ---
 name: docs-researcher
 description: Verifies APIs, framework behavior, and release-note claims against primary documentation before changes land.
-tools: Read, Grep, Glob, WebFetch, WebSearch, mcp__plugin_context7_context7__resolve-library-id, mcp__plugin_context7_context7__query-docs, mcp__exa__web_search_exa, mcp__exa__web_fetch_exa
+tools: Read, Grep, Glob, WebFetch, WebSearch, mcp__context7__resolve-library-id, mcp__context7__query-docs, mcp__exa__web_search_exa, mcp__exa__web_fetch_exa
 mcpServers: exa
 model: sonnet
 skills: [context7-mcp]
