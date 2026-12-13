@@ -18,8 +18,8 @@ skills:
 executor:
   type: omnigent
   config:
-    harness: antigravity
-    model: gemini-4-argon
+    harness: antigravity-native
+    model: gemini-4-argon-high
 os_env:
   type: caller_process
   cwd: .

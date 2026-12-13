@@ -1,6 +1,11 @@
 # AGENTS.md
 
-This file provides guidance to AI coding agents when working with code in this repository.
+This file is the entry point for AI coding agents working in this repository. It covers the
+architecture, package map, commands, and verification gates. The root `CLAUDE.md` and `GEMINI.md`
+both point here.
+
+Each package also has its own `CLAUDE.md` with that stack's idioms only — read the package one
+before writing code there.
 
 ## Agent code execution
 
@@ -24,17 +29,31 @@ generated**. A definition is `POST`ed to the controller, which compiles it and d
 corresponding Dapr-backed resources; a generic orchestrator then interprets the definition at
 runtime.
 
-This is a **monorepo of five independently-built components**, each with its own toolchain,
+This is a **monorepo of independently-built packages**, each with its own toolchain,
 `Dockerfile`, and path-filtered CI workflow. There is no shared build system — always `cd` into
-the component directory before running its commands.
+the package directory before running its commands.
 
-| Component | Language/Framework | Role |
+### Package map
+
+| Path | Stack | Role |
 |---|---|---|
-| [`dws-controller`](dws-controller) | Java 25, Quarkus | Accepts DSL 1.0 definitions, compiles them, deploys one stack per definition (definition ConfigMap, Dapr Configuration component, Knative Services per I/O task, orchestrator Deployment). Has its own [`dws-controller/CLAUDE.md`](dws-controller/CLAUDE.md) — read it before working in that directory. |
+| [`dws-controller`](dws-controller) | Java 25, Quarkus | DSL 1.0 compiler + Kubernetes apply pass. Accepts DSL 1.0 definitions, compiles them, deploys one stack per definition (definition ConfigMap, Dapr Configuration component, Knative Services per I/O task, orchestrator Deployment). |
 | [`dws-orchestrator`](dws-orchestrator) | Java 25, Spring Boot | Generic, config-driven Dapr workflow orchestrator (interpreter pattern). Loads one workflow definition at startup and walks its task list. |
+| [`dws-step`](dws-step) | Java 25, Spring Boot | Minimal single-node step activity host. |
 | [`dws-call-http`](dws-call-http) | Go 1.26 | Prebuilt step image for `call: http` tasks. One image serves every HTTP call step; behavior is entirely environment-configured. |
-| [`dws-call-openapi`](dws-call-openapi) | Node 24, TypeScript, Fastify | Prebuilt step image for `call: openapi` tasks. Loads an OpenAPI document, resolves an operation, executes it via `swagger-client` + `undici`. |
+| [`dws-call-grpc`](dws-call-grpc) | Go 1.26 | `call: grpc` step image (unary only). |
+| [`dws-jq`](dws-jq) | Go 1.26 | Per-expression jq function (ADR 0014): one compiled expression, `POST /run`; not yet called or deployed. |
 | [`dws-run`](dws-run) | Go 1.26 | Prebuilt step images for `run: shell` and `run: script` tasks. One codebase produces three images (`dws-run-shell`, `dws-run-script-js`, `dws-run-script-python`) differing only in base layer and interpreter. |
+| [`dws-call-openapi`](dws-call-openapi) | Node 24, TypeScript, Fastify | Prebuilt step image for `call: openapi` tasks. Loads an OpenAPI document, resolves an operation, executes it via `swagger-client` + `undici`. |
+| [`dws-call-asyncapi`](dws-call-asyncapi) | Node 24, TypeScript, Fastify | `call: asyncapi` step image. |
+| [`dws-call-a2a`](dws-call-a2a) | Python 3.13, FastAPI | Prebuilt step image for `call: a2a` tasks. |
+| [`dws-admin`](dws-admin) | Node, TypeScript, NestJS, Drizzle | Admin/query API + lifecycle-event projection. |
+| [`dws-console`](dws-console) | TypeScript, React, TanStack Start/Router, Vite | Admin console frontend. |
+| [`dws-flow`](dws-flow) | .NET 10 | Generic `kind: flow` single-node host (early phase). |
+| [`dws-schedule-time`](dws-schedule-time) | .NET 10 | Time-trigger scheduler for `schedule.every`/`cron`/`after` of v1 workflows (scheduling Phase 6a, ADR 0013): watches trigger ConfigMaps, keeps one Dapr job per workflow, starts instances through the orchestrator. Deployed by the chart (`scheduleTime.*`, Core layer). |
+| [`dws-mid-basic`](dws-mid-basic) | Go 1.23, TinyGo 0.34.0 (pinned) | Wasm guest for daprd's `middleware.http.wasm`: adds `Authorization: Basic` on a step's sidecar (ADR 0010 Decision 4a). Image only delivers `basic.wasm` to an init container. |
+| [`dws-mid-bearer`](dws-mid-bearer) | Go 1.23 language level, TinyGo 0.34.0 | Wasm HTTP middleware guest + delivery image: adds `Authorization: Bearer` on a step's Dapr sidecar (OWS 4.1c). |
+| [`charts/dws`](charts/dws) | Helm | Chart packaging the control plane (`dws-controller`, `dws-admin` + Postgres, optional console/Dapr/Redis/Dex/APISIX). Not a code package — see its own [`README.md`](charts/dws/README.md). |
 
 ### How it fits together
 
@@ -52,7 +71,9 @@ the root [`README.md`](README.md) for the full deployment diagram.
 
 ## Commands
 
-There is no top-level build — run these from inside each component directory.
+There is no top-level build — run these from inside each package directory. This section gives
+day-to-day commands for the original five packages; the per-package gate for **every** package is
+in [Before calling a change done](#before-calling-a-change-done-run-that-packages-own-gate).
 
 ### dws-controller (Java 25, Quarkus, Maven)
 
@@ -67,7 +88,7 @@ cd dws-controller
 ```
 
 Windows: use `mvnw.cmd` instead of `./mvnw`. See `dws-controller/CLAUDE.md` for the compiler/apply
-architecture, key invariants, and cdk8s build quirks.
+architecture, key invariants, and cdk8s build quirks — read it before working in that directory.
 
 ### dws-orchestrator (Java 25, Spring Boot, Maven)
 
@@ -124,6 +145,56 @@ pnpm dev             # node --watch --experimental-strip-types src/index.ts
 CI gate: `pnpm lint && pnpm test && pnpm build`. To run a single test file, use vitest directly:
 `pnpm vitest run test/auth.test.ts`.
 
+### Before calling a change done, run that package's own gate
+
+There is no root-level build; always `cd` into the package first. Exact commands, pulled from
+each package's own config:
+
+| Package | Command |
+|---|---|
+| `dws-controller` | `./mvnw verify` (Spotless auto-formats on `process-sources`; `./mvnw spotless:check` to check without applying) |
+| `dws-orchestrator` | `./mvnw verify` |
+| `dws-step` | `./mvnw verify` (Spotless auto-formats on `process-sources`; `./mvnw spotless:check` first to see drift, as CI does) |
+| `dws-call-http` | `make lint && make test` |
+| `dws-call-grpc` | `make lint && make test` |
+| `dws-run` | `make lint && make test` |
+| `dws-call-openapi` | `pnpm lint && pnpm test && pnpm build` |
+| `dws-call-asyncapi` | `pnpm lint && pnpm test && pnpm build` |
+| `dws-call-a2a` | `uv run ruff check . && uv run ruff format --check . && uv run pyright && uv run pytest` |
+| `dws-admin` | `pnpm lint && pnpm test && pnpm build` |
+| `dws-console` | `pnpm check && pnpm typecheck && pnpm test && pnpm build` (`check` = Biome lint+format) |
+| `dws-jq` | `make lint && make test` (the expression corpus runs inside `go test`; reads `conformance/expressions/` at the repo root) |
+| `dws-mid-bearer` | `make lint && make test` (TinyGo only runs inside `make docker`) |
+| `dws-flow` | `dotnet test test/dws-flow.Tests.csproj` (name the test project: a bare `dotnet test` in `dws-flow/` only finds the app project, runs no tests and exits 0). No lint/format gate configured yet — no `.editorconfig`, no analyzers |
+| `dws-schedule-time` | `dotnet test test/dws-schedule-time.Tests.csproj` (name the test project, as for `dws-flow`). No lint/format gate configured yet |
+| `dws-mid-basic` | `make lint && make test && make wasm && make test-wasm`, with `GOTOOLCHAIN=go1.23.12` exported (TinyGo 0.34.0 rejects newer Go). `make wasm` needs Docker, or `TINYGO=/path/to/tinygo` pointing at TinyGo 0.34.0 exactly; see its `CLAUDE.md` |
+
+Windows: Java packages use `mvnw.cmd` instead of `./mvnw`.
+
+`charts/dws` has no build, but it has its own gate — run it from the repository root before
+calling a chart change done:
+
+The observability render test byte-compares a fixture and therefore requires Helm 4.3.0, matching
+the pinned version in `.github/workflows/helm.yml`.
+
+```sh
+helm lint charts/dws
+helm template dws charts/dws
+bash charts/dws/tests/values-schema-test.sh charts/dws
+bash charts/dws/tests/api-gateway-render-test.sh charts/dws
+bash charts/dws/tests/auth-pipeline-placement-test.sh charts/dws
+bash charts/dws/tests/observability-render-test.sh charts/dws
+bash charts/dws/tests/orchestrator-wiring-render-test.sh charts/dws
+bash charts/dws/tests/image-pull-secrets-render-test.sh charts/dws
+bash charts/dws/tests/api-tokens-render-test.sh charts/dws
+bash charts/dws/tests/schedule-time-render-test.sh charts/dws
+```
+
+`helm lint`/`helm template` do not run Kubernetes' apimachinery validation, so a manifest that
+renders cleanly can still be rejected by a real API server (this has bitten the APISIX Service's
+`externalTrafficPolicy` before). For anything touching the Gateway/auth path, rehearse against a
+live cluster with `scripts/verify-console-ingress-migration.sh`.
+
 ## Cross-cutting architecture
 
 These conventions span multiple components — understanding them requires reading more than one
@@ -146,17 +217,21 @@ codebase, so they're captured here rather than in a single component's docs.
   schema-required but **ignored** for
   routing. This convention is implicit and independently relied on by both `dws-controller`
   (which names the Knative Service/app-id) and `dws-orchestrator` (which derives the same name
-  from the task) — keep the two in sync if this logic changes.
+  from the task) — keep the two in sync if this logic changes. Changing it in one without the
+  other breaks routing silently (wrong app-id, 404 at runtime, not a compile-time error).
 - **Content-addressed versioning**: workflow versions are `<name>@v<sha256-8>` of the
   *canonicalized* (parsed, key-sorted, re-serialized) definition. Identical content re-posted is a
   no-op. Definition storage is immutable; Knative Service names are **not** version-suffixed
   (they're the stable Dapr app-id), so a new version updates the same object in place and old,
   dropped steps are garbage-collected by label.
-- **Shared step-service HTTP contract**: `dws-call-http`, `dws-call-openapi`, and `dws-run`
-  independently implement the *same* contract — `POST /run` (body = current workflow data JSON,
-  empty body = `{}`), `GET /healthz`, `OUTPUT=replace|merge` response shaping, and `502` (not
-  `400`/`500`) for upstream/transport failures specifically so the orchestrator's retry policy
-  re-invokes the step. A new step image should follow this same contract.
+- **Shared step-service HTTP contract** (partly stale — see the known-drift note under
+  [Cross-package contract-change etiquette](RULES.md#cross-package-contract-change-etiquette)):
+  `dws-call-http`, `dws-call-openapi`, and `dws-run` were built to the *same* contract —
+  `POST /run` (body = current workflow data JSON, empty body = `{}`), `GET /healthz`,
+  `OUTPUT=replace|merge` response shaping, and `502` (not `400`/`500`) for upstream/transport
+  failures specifically so the orchestrator's retry policy re-invokes the step. The TypeScript
+  services still serve it over HTTP; the Go services no longer serve `POST /run`. A new step image
+  should follow the contract of the sibling in its own language, verified against code, not README.
 - **No persistence layer anywhere**: `dws-controller` answers every `GET` from live cluster state
   selected by `dws.io/*` labels; `dws-orchestrator` holds only its one pinned, immutable
   definition for the pod's lifetime (no config-change subscription, no DB).
@@ -164,6 +239,13 @@ codebase, so they're captured here rather than in a single component's docs.
   (`.github/workflows/<component>.yml`) — test/lint/build gates on every push and PR, image
   build+push to `ghcr.io/tonylibs/<component>` only on merge to `main` (PRs build the image to
   validate the Dockerfile but don't push).
+
+## Cross-cutting style rules
+
+Read [RULES.md](RULES.md) before making changes. It covers commit messages, cross-package
+contract changes, and releases.
+
+@./RULES.md
 
 ## Workflow routing (read on session start)
 
