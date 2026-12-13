@@ -1,0 +1,50 @@
+name: dws-code-opensandbox
+
+services:
+  opensandbox-server:
+    image: opensandbox/server:release-1.2.1
+    network_mode: bridge
+    ports:
+      - "127.0.0.1:8090:8090"
+    # Listen on the container interface and advertise loopback to SDK clients.
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        sed '/^\[server\]/,/^\[/ {
+          /^[[:space:]]*eip[[:space:]]*=/d
+          /^[[:space:]]*host[[:space:]]*=/ {
+            s/.*/host = "0.0.0.0"/
+            a eip = "127.0.0.1"
+          }
+        }' /etc/opensandbox/config.toml > /tmp/opensandbox.toml
+        exec opensandbox-server --config /tmp/opensandbox.toml
+    environment:
+      OPENSANDBOX_INSECURE_SERVER: "YES"
+    volumes:
+      - type: bind
+        source: ./opensandbox.toml
+        target: /etc/opensandbox/config.toml
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /var/run/docker.sock
+        target: /var/run/docker.sock
+        bind:
+          create_host_path: false
+      - state:/app/.local
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - |-
+          from urllib.request import urlopen
+          urlopen('http://127.0.0.1:8090/health', timeout=2).close()
+      interval: 5s
+      timeout: 3s
+      retries: 6
+
+volumes:
+  state:
