@@ -1,7 +1,8 @@
 # Omnigent config for a local WSL/Linux host
 
 Same orchestrator, tools, skills, and 12 sub-agents as [`../config.yaml`](../config.yaml),
-which targets the agent-sandbox image (omnigent 0.21.0). Only `os_env.sandbox` differs.
+which targets the agent-sandbox image (omnigent 0.21.0). Only `os_env.sandbox` and the
+MCP entries under `tools:` differ (see [Network and MCP servers](#network-and-mcp-servers-claude-sdk-agents)).
 
 ## Why a separate config
 
@@ -142,29 +143,126 @@ environment of whichever `omnigent` command started it. Set the variables on
 omnigent() {
   OMNIGENT_CODEX_PATH=/home/linuxbrew/.linuxbrew/lib/node_modules/@openai/codex/node_modules/@openai/codex-linux-x64/vendor/x86_64-unknown-linux-musl/bin/codex \
   CODEX_SQLITE_HOME="$HOME/.local/state/omnigent-codex-sqlite" \
-  OMNIGENT_RUNNER_ENV_PASSTHROUGH=CODEX_SQLITE_HOME \
+  OMNIGENT_RUNNER_ENV_PASSTHROUGH=CODEX_SQLITE_HOME,CONTEXT7_API_KEY,EXA_API_KEY \
   command omnigent "$@"
 }
 ```
 
-`OMNIGENT_RUNNER_ENV_PASSTHROUGH` forwards `CODEX_SQLITE_HOME` from the CLI to the
-daemon and runners. The agents' `os_env.sandbox.env_passthrough: [CODEX_SQLITE_HOME]`
+`OMNIGENT_RUNNER_ENV_PASSTHROUGH` forwards `CODEX_SQLITE_HOME` (and the context7/exa
+keys, see [Network and MCP servers](#network-and-mcp-servers-claude-sdk-agents))
+from the CLI to the daemon and runners. The agents' `os_env.sandbox.env_passthrough: [CODEX_SQLITE_HOME]`
 forwards it into the codex sandbox. The binary path contains no version, so it
 survives `npm`/`brew` upgrades of `@openai/codex`.
 
-Restart from a new shell, then check the daemon:
+Restart from a new terminal, or run `source ~/.zshrc` first, because a shell
+opened before the edit keeps the old `omnigent()`. Then check the daemon (names
+only):
 
 ```sh
 omnigent stop
 omnigent run .omnigent/wsl/config.yaml
-tr '\0' '\n' < /proc/$(head -1 ~/.omnigent/host.pid)/environ | grep -E 'OMNIGENT_CODEX_PATH|CODEX_SQLITE_HOME'
+tr '\0' '\n' < /proc/$(head -1 ~/.omnigent/host.pid)/environ | cut -d= -f1 \
+  | grep -E 'OMNIGENT_CODEX_PATH|CODEX_SQLITE_HOME|CONTEXT7_API_KEY|EXA_API_KEY'
 ```
+
+All four names must be listed. The daemon takes the environment of the
+`omnigent` command that *starts* it: a reused daemon keeps its own, and a command
+run through `script -c` or a non-interactive shell bypasses the wrapper.
 
 If `omnigent stop` reports a "stale daemon record … (pid recycled)" after a
 reinstall, the old daemon is still running. Stop it with `kill <pid>`.
 
+## Network and MCP servers (`claude-sdk` agents)
+
+### Egress is allow-listed
+
+omnigent brokers the Claude login of `claude-sdk` agents (the orchestrator and 8
+sub-agents). It then routes the sandbox through its own egress proxy and turns
+off direct network access, whatever `allow_network` says. The proxy denies every
+host not in `os_env.sandbox.egress_rules`, apart from the model endpoint:
+
+```
+Proxy refused to open a tunnel: 403 Forbidden           # Claude's MCP log
+403 Forbidden - GET https://registry.npmjs.org/...      # npm inside the sandbox
+```
+
+`egress_rules` (`"<METHODS> <host>/<path glob>"`) require `sandbox.type:
+linux_bwrap`, which is what `auto` picks on Linux. Every `claude-sdk` agent here
+allows `mcp.context7.com` and `mcp.exa.ai`. Two also allow their build's package
+hosts:
+
+| Agent | Extra hosts (GET only) |
+|---|---|
+| `nestjs-developer` | `registry.npmjs.org` (pnpm, pinned by `packageManager`, and packages) |
+| `python-developer` | `pypi.org`, `files.pythonhosted.org`; GitHub release downloads for uv's Python 3.13 (`.python-version`), which the host lacks |
+
+Not covered:
+
+- **Maven** (`java-spring-developer`, `quarkus-developer`). The proxy sets only
+  `HTTP(S)_PROXY` and CA-bundle variables (`SSL_CERT_FILE`,
+  `NODE_EXTRA_CA_CERTS`, ...). The JVM reads neither, so a Maven Central rule
+  alone can't make `./mvnw` download.
+- **`kubectl` to docker-desktop** (`platform-deployment-developer`). Not tested.
+  The proxy intercepts TLS (it re-signs with its own CA), which is likely to
+  break kubeconfig client-certificate auth. The chart's dependencies are
+  vendored in `charts/dws/charts/`, so `helm template` and `helm lint` need no
+  network.
+
+`codex` sandboxes weren't checked.
+
+### context7 and exa come from `.mcp.json`
+
+`claude-sdk` agents use the checkout's `.mcp.json` servers, with your keys, the
+same as interactive Claude Code. Four settings carry them there:
+
+1. **Host, `~/.omnigent/config.yaml`.** Keep only these two inherited servers:
+
+   ```yaml
+   harness:
+     claude-sdk:
+       mcp:
+         inherit: false
+         allow: [context7, exa]
+   ```
+
+   omnigent passes `allowedMcpServers: [omnigent, context7, exa]` to each launch.
+   That drops `notion` (browser OAuth) and `opensandbox*` (local ports), which
+   can't work in the sandbox, and any MCP servers in `~/.claude.json`. Project
+   config can't set this.
+2. **Each agent's `egress_rules`** open the two hosts (above).
+3. **Each agent's `env_passthrough: [CONTEXT7_API_KEY, EXA_API_KEY]`** gives
+   `claude` the keys that `.mcp.json` headers reference.
+4. **The `omnigent()` wrapper** lists both keys in
+   `OMNIGENT_RUNNER_ENV_PASSTHROUGH` (see [Daemon environment](#3-daemon-environment)).
+   Without that, the CLI's allowlist strips them from the daemon.
+
+Any code a `claude-sdk` agent runs can read both keys. The egress rules limit
+where it can send them.
+
+Why not omnigent's own `tools:` MCP entries:
+
+- omnigent 0.24 expands `${VAR}` only in operator-authored server agents, never
+  in a config passed to `omnigent run`. A `'Bearer ${CONTEXT7_API_KEY}'` header
+  is sent literally, and every tool call returns `Invalid API key`.
+- Its keyed alternative, the server-side MCP registry, needs AWS KMS or a Vault
+  server to encrypt stored keys.
+
+The `codex`, `copilot` and `antigravity` agents don't read `.mcp.json`. They keep
+an anonymous (rate-limited) omnigent `context7` entry. `exa: inherit` under
+`tools:` does nothing in 0.24: non-mapping entries are skipped.
+
+Check after a restart. On the daemon (names only):
+
+```sh
+tr '\0' '\n' < /proc/$(head -1 ~/.omnigent/host.pid)/environ | cut -d= -f1 | grep -E 'CONTEXT7|EXA'
+```
+
+In a sub-agent's Claude MCP log, under its sandbox home
+(`/tmp/omnigent-osenv-*/home/.cache/claude-cli-nodejs/*/mcp-logs-context7/`),
+there should be no `403` and no "unset environment variables".
+
 ## Keeping in sync
 
 `agents/*/config.yaml` are copies of `../agents/*/config.yaml` with only the
-`os_env.sandbox` block changed. When you edit a prompt, model, skill, or tool there,
-make the same edit here.
+`os_env.sandbox` and `tools:` blocks changed (see [Network and MCP servers](#network-and-mcp-servers-claude-sdk-agents)). When you edit a prompt,
+model, skill, or tool there, make the same edit here.

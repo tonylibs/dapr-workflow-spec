@@ -91,8 +91,8 @@ os_env:
   type: caller_process
   cwd: .
   sandbox:
-    # An omitted sandbox uses the platform default with read-only cwd on Linux.
-    type: auto
+    # linux_bwrap is what auto picks on Linux; egress_rules require it by name.
+    type: linux_bwrap
     # WSL: the checkout's .git lives inside the workspace, so "." covers it.
     # omnigent >= 0.24 rejects absolute/~ grants in specs; host-only paths
     # (~/.kube/config, optionally ~/.config/gh) go in ~/.omnigent/config.yaml
@@ -100,6 +100,14 @@ os_env:
     # passthrough: the host's KUBECONFIG lists non-local clusters.
     write_paths: ["."]
     allow_network: true
+    # The sandbox reaches the network only through omnigent's egress proxy,
+    # which denies every host not listed here (see README "Network and MCP servers").
+    # MCP servers from the checkout's .mcp.json:
+    egress_rules:
+      - "* mcp.context7.com/**"
+      - "* mcp.exa.ai/**"
+    # .mcp.json's ${CONTEXT7_API_KEY}/${EXA_API_KEY} headers.
+    env_passthrough: [CONTEXT7_API_KEY, EXA_API_KEY]
     # Git must see all tracked dotfiles to report the real working tree.
     cwd_allow_hidden: ["*"]
 
@@ -121,16 +129,6 @@ tools:
     - python-developer
     - quarkus-developer
 
-  context7:
-    type: mcp
-    url: https://mcp.context7.com/mcp
-    headers:
-      Authorization: 'Bearer ${CONTEXT7_API_KEY}'
-  exa:
-    type: mcp
-    url: https://mcp.exa.ai/mcp
-    headers:
-      x-api-key: '${EXA_API_KEY}'
   github:
     type: mcp
     command: npx

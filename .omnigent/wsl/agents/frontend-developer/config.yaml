@@ -20,6 +20,10 @@ executor:
   config:
     harness: antigravity
     model: gemini-4-argon
+tools:
+  context7:
+    type: mcp
+    url: https://mcp.context7.com/mcp
 os_env:
   type: caller_process
   cwd: .
