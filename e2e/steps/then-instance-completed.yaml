@@ -1,0 +1,25 @@
+# Then the instance completes with output equal to <expected> (a JSON file in the case folder)
+#   bindings: workflow, expected (default expected-output.json)
+apiVersion: chainsaw.kyverno.io/v1alpha1
+kind: StepTemplate
+metadata:
+  name: then-instance-completed
+spec:
+  bindings:
+    - name: expected
+      value: expected-output.json
+  try:
+    - script:
+        env:
+          - { name: WORKFLOW, value: ($workflow) }
+          - { name: EXPECTED, value: ($expected) }
+        content: |
+          "$E2E_ROOT/lib/record.sh" status instance-finished.hurl --variable "workflow=$WORKFLOW" \
+            --variable "instance=$(cat .state/instance)" > /dev/null
+          jq -e --slurpfile want "$EXPECTED" \
+            '.body.runtimeStatus == "COMPLETED" and .body.output == $want[0]' .state/status.json >/dev/null \
+            || { echo "want COMPLETED with output:"; cat "$EXPECTED"; echo "got:"; cat .state/status.json; exit 1; }
+  catch:
+    - script:
+        env: [{ name: WORKFLOW, value: ($workflow) }]
+        content: kubectl -n "$NAMESPACE" logs -l "dws.io/workflow=$WORKFLOW" --all-containers --prefix --tail=200

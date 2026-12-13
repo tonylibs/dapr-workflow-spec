@@ -1,0 +1,24 @@
+# Then the deploy response is <status> with created = <created> and a new versionId
+#   bindings: workflow, status (default 201), created (default true)
+apiVersion: chainsaw.kyverno.io/v1alpha1
+kind: StepTemplate
+metadata:
+  name: then-deploy-response
+spec:
+  bindings:
+    - name: status
+      value: 201
+    - name: created
+      value: true
+  try:
+    - script:
+        content: cat .state/deploy.json
+        check:
+          ($error): ~
+          (json_parse($stdout)):
+            status: ($status)
+            body:
+              workflow: ($workflow)
+              created: ($created)
+              (regex_match('^v[0-9a-f]{8}$', versionId)): true
+              (version == join('@', [$workflow, versionId])): true
