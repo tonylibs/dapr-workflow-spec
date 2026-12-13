@@ -50,6 +50,34 @@ The copilot harness here uses its native login (`~/.copilot`). The sandbox's
 out unless copilot fails to authenticate. If you add it, every sub-agent can read
 your GitHub token.
 
+## Turn off the conversation auto-open
+
+An interactive `omnigent run` opens each conversation's page in a browser by
+default. Python's `webbrowser` opens it with `gio open` when there is no
+`xdg-open`, `wslview`, Linux browser or `$BROWSER`. `gio` has no `http` handler
+there either, so it falls back to the `text/html` default, GNOME Text Editor.
+That GTK4 app can't initialize Mesa under WSLg and writes to the omnigent
+terminal:
+
+```
+libEGL warning: failed to get driver name for fd -1
+MESA: error: ZINK: failed to choose pdev
+libEGL warning: egl: failed to create dri2 screen
+```
+
+These are warnings only: the session keeps running, but they overwrite the
+terminal display. Turn the auto-open off in `~/.omnigent/config.yaml`
+(`omnigent run` has no `--no-open` flag):
+
+```yaml
+auto_open_conversation: false
+```
+
+Open conversations by hand at `http://127.0.0.1:6767/c/<id>`. Or, to keep the
+auto-open, set `BROWSER=explorer.exe` (Windows browser) for `omnigent`. Without
+`BROWSER`, an installed Linux browser would still be launched through `gio`, and
+its GPU warnings would reach the terminal the same way.
+
 ## Unsandboxed sub-agents (`frontend-developer`, `nodejs-developer`)
 
 omnigent 0.24's `antigravity` and `copilot` harnesses cannot install its sandbox
