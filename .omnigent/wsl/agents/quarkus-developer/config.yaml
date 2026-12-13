@@ -25,12 +25,20 @@ os_env:
   type: caller_process
   cwd: .
   sandbox:
-    # An omitted sandbox uses the platform default with read-only cwd on Linux.
-    type: auto
+    # linux_bwrap is what auto picks on Linux; egress_rules require it by name.
+    type: linux_bwrap
     # WSL: the checkout's .git lives inside the workspace, so "." covers it.
     # omnigent >= 0.24 rejects absolute/~ grants in specs; host-only paths go in
     # ~/.omnigent/config.yaml runner.sandbox_grants (see .omnigent/wsl/README.md).
     write_paths: ["."]
     allow_network: true
+    # The sandbox reaches the network only through omnigent's egress proxy,
+    # which denies every host not listed here (see README "Network and MCP servers").
+    # MCP servers from the checkout's .mcp.json:
+    egress_rules:
+      - "* mcp.context7.com/**"
+      - "* mcp.exa.ai/**"
+    # .mcp.json's ${CONTEXT7_API_KEY}/${EXA_API_KEY} headers.
+    env_passthrough: [CONTEXT7_API_KEY, EXA_API_KEY]
     # Git must see all tracked dotfiles to report the real working tree.
     cwd_allow_hidden: ["*"]

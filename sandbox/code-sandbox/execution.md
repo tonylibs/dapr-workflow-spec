@@ -1,6 +1,6 @@
 # DWS OpenSandbox execution
 
-The trusted host helpers require Python 3.11+, Git, Docker Desktop (Docker CLI context `desktop-linux`), the installed OpenSandbox server and MCP executable, and the `osb` CLI. The bootstrap uses the installed server on PATH or the locally cached `opensandbox-server==1.2.1` package through offline `uvx`. The execution profile contains no host bind mounts, Docker socket, Kubernetes credentials, or SSH bootstrap.
+The trusted host helpers require Python 3.11+, Git, Docker Desktop (Docker CLI context `desktop-linux`), the OpenSandbox MCP executable, and the `osb` CLI. The host-process bootstrap uses the installed server on PATH or the locally cached `opensandbox-server==1.2.1` package through offline `uvx`. The execution profile contains no host bind mounts, Docker socket, Kubernetes credentials, or SSH bootstrap.
 
 Sandboxes run as containers on the running Docker Desktop, the same daemon the [agent-sandbox](../agent-sandbox) server uses. The bootstrap always targets the `desktop-linux` context and ignores `DOCKER_HOST`/`DOCKER_CONTEXT` from the calling shell. The profile publishes sandbox ports on `127.0.0.1` only (`publish_host`), where the MCP client and the CLI reach them.
 
@@ -9,6 +9,19 @@ py -3 sandbox/code-sandbox/ensure-server.py
 ```
 
 The listener uses `127.0.0.1:8090` and local loopback mode, separate from the agent-sandbox server on `127.0.0.1:8080`. Pass startup or configuration errors back to the user. When another service occupies port 8090, preserve it and report the conflict. The bootstrap writes startup diagnostics to the ignored `sandbox/code-sandbox/.local` directory.
+
+To start the server with [Docker Compose](compose.yaml), run this from the repository root with
+Docker Desktop as the active Docker daemon. Both launch methods use port 8090. Stop the
+host-process server before starting Compose.
+
+```sh
+docker compose -f sandbox/code-sandbox/compose.yaml up -d --wait
+```
+
+Compose publishes the lifecycle API at `127.0.0.1:8090` for `opensandbox-mcp` and stores SQLite
+state in its `state` volume. It mounts `opensandbox.toml` read-only and sets the listen address and
+advertised address in a container-local copy. To stop the Compose server, run
+`docker compose -f sandbox/code-sandbox/compose.yaml stop`.
 
 OpenSandbox does not scope its Docker runtime to one server: it manages every container labelled `opensandbox.io/id` on the daemon. With both servers on Docker Desktop, `sandbox_list` also shows agent sandboxes, and `command_run`/`sandbox_kill` would act on them, including any that mount the host kubeconfig or Docker socket. Only operate on sandboxes this task created, identified by `metadata.purpose` `dws-code-execution` and the task ID. The server also refuses to start when it cannot restore the expiry of an existing sandbox container; report the daemon error from `server.err.log`.
 
