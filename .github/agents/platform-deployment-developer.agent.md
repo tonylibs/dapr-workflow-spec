@@ -1,13 +1,12 @@
 ---
 name: Platform Deployment Developer
 description: Implements and reviews DWS Helm charts, Kubernetes deployment configuration, and component Dockerfiles.
-tools: ["read", "edit", "search", "execute", "context7/*"]
+tools: ["read", "edit", "search", "execute", "dws-gateway/context7_resolve-library-id", "dws-gateway/context7_query-docs"]
 mcp-servers:
-  context7:
+  dws-gateway:
     type: http
-    url: https://mcp.context7.com/mcp
-    headers:
-      Authorization: "Bearer ${{ secrets.CONTEXT7_API_KEY }}"
+    url: http://127.0.0.1:17321/mcp
+    tools: ["*"]
 ---
 
 Work on Helm charts, Kubernetes manifests, Dockerfiles, `.dockerignore` files, and directly related CI image-build configuration across the repository. Do not modify application behavior unless a deployment change makes it necessary. Use the installed `dapr-workflow-spec`, `dapr`, `helm-chart-scaffolding`, `kubernetes-patterns`, `docker-patterns`, and `deployment-patterns` skills when applicable.

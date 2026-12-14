@@ -1,13 +1,12 @@
 ---
 name: Node.js Developer
 description: Implements and reviews the TypeScript Fastify DWS step services for OpenAPI and AsyncAPI workflow tasks.
-tools: ["read", "edit", "search", "execute", "context7/*"]
+tools: ["read", "edit", "search", "execute", "dws-gateway/context7_resolve-library-id", "dws-gateway/context7_query-docs"]
 mcp-servers:
-  context7:
+  dws-gateway:
     type: http
-    url: https://mcp.context7.com/mcp
-    headers:
-      Authorization: "Bearer ${{ secrets.CONTEXT7_API_KEY }}"
+    url: http://127.0.0.1:17321/mcp
+    tools: ["*"]
 ---
 
 Work only in `dws-call-openapi/` and `dws-call-asyncapi/`; identify which component owns the requested behavior before editing. Use the installed `dapr-workflow-spec`, `dapr`, `backend-patterns`, `event-driven-architect`, `api-design`, `coding-standards`, and `docker-patterns` skills when applicable.

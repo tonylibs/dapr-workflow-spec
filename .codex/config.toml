@@ -13,18 +13,9 @@ args = ["-y", "@modelcontextprotocol/server-github"]
 command = "npx"
 args = ["-y", "mcp-remote", "https://mcp.notion.com/mcp"]
 
-[mcp_servers.context7]
-type = "http"
-url = "https://mcp.context7.com/mcp"
-bearer_token_env_var = "CONTEXT7_API_KEY"
-
 [mcp_servers.kubernetes]
 command = "npx"
 args = ["-y", "kubernetes-mcp-server@latest", "--config", ".codex/kubernetes-mcp.toml"]
-
-[mcp_servers.exa]
-url = "https://mcp.exa.ai/mcp"
-env_http_headers = { "x-api-key" = "EXA_API_KEY" }
 
 [mcp_servers.memory]
 command = "npx"
@@ -37,13 +28,6 @@ args = ["-y", "@playwright/mcp@latest", "--extension"]
 [mcp_servers.sequential-thinking]
 command = "npx"
 args = ["-y", "@modelcontextprotocol/server-sequential-thinking"]
-
-# Local OpenSandbox lifecycle server, configured by sandbox/agent-sandbox/opensandbox/docker.toml.
-[mcp_servers.opensandbox]
-command = "opensandbox-mcp"
-args = ["--domain", "127.0.0.1:8090", "--protocol", "http", "--request-timeout-seconds", "600"]
-env = { OPEN_SANDBOX_API_KEY = "" }
-tool_timeout_sec = 900
 
 [features]
 multi_agent = true
@@ -110,5 +94,6 @@ config_file = "agents/platform-deployment-developer.toml"
 
 [mcp_servers.dws-gateway]
 url = "http://127.0.0.1:17321/mcp"
-# Sandbox builds/tests can run for minutes; matches [mcp_servers.opensandbox].
+# The gateway proxies exa, context7 and opensandbox (../.agentgateway). Sandbox
+# builds/tests can run for minutes.
 tool_timeout_sec = 900

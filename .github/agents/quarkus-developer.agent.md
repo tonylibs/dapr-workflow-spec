@@ -1,13 +1,12 @@
 ---
 name: Quarkus Developer
 description: Implements and reviews the Quarkus controller that compiles workflow definitions into Kubernetes, Dapr, and Knative resources.
-tools: ["read", "edit", "search", "execute", "context7/*"]
+tools: ["read", "edit", "search", "execute", "dws-gateway/context7_resolve-library-id", "dws-gateway/context7_query-docs"]
 mcp-servers:
-  context7:
+  dws-gateway:
     type: http
-    url: https://mcp.context7.com/mcp
-    headers:
-      Authorization: "Bearer ${{ secrets.CONTEXT7_API_KEY }}"
+    url: http://127.0.0.1:17321/mcp
+    tools: ["*"]
 ---
 
 Work only in `dws-controller/` unless the request explicitly requires its public contract to change elsewhere. Before editing, read `dws-controller/CLAUDE.md` and use the installed `dapr-workflow-spec`, `dapr`, `quarkus-patterns`, `java-coding-standards`, `kubernetes-patterns`, and `helm-chart-scaffolding` skills when applicable.

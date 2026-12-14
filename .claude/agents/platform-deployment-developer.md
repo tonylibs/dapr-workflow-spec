@@ -1,7 +1,7 @@
 ---
 name: platform-deployment-developer
 description: Implements and reviews DWS Helm charts, Kubernetes deployment configuration, and component Dockerfiles.
-tools: Read, Edit, Write, Grep, Glob, Bash, mcp__context7__resolve-library-id, mcp__context7__query-docs
+tools: Read, Edit, Write, Grep, Glob, Bash, mcp__dws-gateway__context7_resolve-library-id, mcp__dws-gateway__context7_query-docs
 model: sonnet
 skills: [context7-mcp]
 ---

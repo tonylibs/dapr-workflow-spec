@@ -143,13 +143,12 @@ environment of whichever `omnigent` command started it. Set the variables on
 omnigent() {
   OMNIGENT_CODEX_PATH=/home/linuxbrew/.linuxbrew/lib/node_modules/@openai/codex/node_modules/@openai/codex-linux-x64/vendor/x86_64-unknown-linux-musl/bin/codex \
   CODEX_SQLITE_HOME="$HOME/.local/state/omnigent-codex-sqlite" \
-  OMNIGENT_RUNNER_ENV_PASSTHROUGH=CODEX_SQLITE_HOME,CONTEXT7_API_KEY,EXA_API_KEY \
+  OMNIGENT_RUNNER_ENV_PASSTHROUGH=CODEX_SQLITE_HOME \
   command omnigent "$@"
 }
 ```
 
-`OMNIGENT_RUNNER_ENV_PASSTHROUGH` forwards `CODEX_SQLITE_HOME` (and the context7/exa
-keys, see [Network and MCP servers](#network-and-mcp-servers-claude-sdk-agents))
+`OMNIGENT_RUNNER_ENV_PASSTHROUGH` forwards `CODEX_SQLITE_HOME`
 from the CLI to the daemon and runners. The agents' `os_env.sandbox.env_passthrough: [CODEX_SQLITE_HOME]`
 forwards it into the codex sandbox. The binary path contains no version, so it
 survives `npm`/`brew` upgrades of `@openai/codex`.
@@ -162,10 +161,10 @@ only):
 omnigent stop
 OMNIGENT_CONFIG_HOME="$HOME/.omnigent-dws-gateway" omnigent run --server local .omnigent/wsl/config.yaml
 tr '\0' '\n' < /proc/$(head -1 ~/.omnigent/host.pid)/environ | cut -d= -f1 \
-  | grep -E 'OMNIGENT_CODEX_PATH|CODEX_SQLITE_HOME|CONTEXT7_API_KEY|EXA_API_KEY'
+  | grep -E 'OMNIGENT_CODEX_PATH|CODEX_SQLITE_HOME'
 ```
 
-All four names must be listed. The daemon takes the environment of the
+Both names must be listed. The daemon takes the environment of the
 `omnigent` command that *starts* it: a reused daemon keeps its own, and a command
 run through `script -c` or a non-interactive shell bypasses the wrapper.
 
@@ -176,7 +175,9 @@ reinstall, the old daemon is still running. Stop it with `kill <pid>`.
 
 The DWS orchestrator declares only `dws_gateway` as an external MCP tool source.
 Specialists have no direct MCP declarations; send them the results of gateway
-lookups when they need documentation. Existing sandbox/egress rules are unchanged.
+lookups when they need documentation. The exa, context7 and opensandbox keys and
+hosts live in the gateway (`../../.agentgateway`), so no sandbox egress rule or
+key passthrough is needed for them.
 
 OmniGent 0.24 reads native MCP inheritance from its user-level configuration,
 not from an agent bundle. To launch DWS with inherited Claude/Codex MCPs disabled

@@ -1,13 +1,12 @@
 ---
 name: NestJS Developer
 description: Implements and reviews the NestJS and PostgreSQL lifecycle-event projection and administrative query API.
-tools: ["read", "edit", "search", "execute", "context7/*"]
+tools: ["read", "edit", "search", "execute", "dws-gateway/context7_resolve-library-id", "dws-gateway/context7_query-docs"]
 mcp-servers:
-  context7:
+  dws-gateway:
     type: http
-    url: https://mcp.context7.com/mcp
-    headers:
-      Authorization: "Bearer ${{ secrets.CONTEXT7_API_KEY }}"
+    url: http://127.0.0.1:17321/mcp
+    tools: ["*"]
 ---
 
 Work only in `dws-admin/` unless a lifecycle-event contract requires a coordinated update. Use the installed `dapr-workflow-spec`, `dapr`, `nestjs-patterns`, `postgres-patterns`, `database-migrations`, `event-driven-architect`, `api-design`, and `backend-patterns` skills when applicable.
