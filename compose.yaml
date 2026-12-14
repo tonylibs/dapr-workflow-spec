@@ -1,26 +1,31 @@
 name: dws-agentgateway
+
+# One image for both services: agentgateway plus the npx/uvx runners.
+x-image: &image
+  build:
+    context: ./.agentgateway
+  image: dws-agentgateway:1.8.1
+  # Always build on `up` (layer-cached), so a Dockerfile change never runs
+  # on an older image that kept the same tag.
+  pull_policy: build
+  init: true
+  security_opt:
+    - no-new-privileges:true
+
+networks:
+  default:
+    # Fixed so opensandbox-mcp can bind this network's gateway IP.
+    ipam:
+      config:
+        - subnet: 172.31.250.0/24
+          gateway: 172.31.250.1
+
 services:
   agentgateway:
-    build:
-      context: ./.agentgateway
-    image: dws-agentgateway:1.8.1
-    # Always build on `up` (layer-cached), so a Dockerfile change never runs
-    # on an older image that kept the same tag.
-    pull_policy: build
-    init: true
+    <<: *image
     environment:
       EXA_API_KEY: ${EXA_API_KEY:-}
       CONTEXT7_API_KEY: ${CONTEXT7_API_KEY:-}
-      # Listen on the container interface so the port publishing below works.
-      DWS_GATEWAY_BIND_ADDRESS: 0.0.0.0
-    # opensandbox-server (sandbox/code-sandbox/compose.yaml) sits on the default
-    # bridge network and publishes only 127.0.0.1:8090 on the host, so the
-    # gateway reaches it through the host: Docker Desktop forwards
-    # host.docker.internal to host loopback. Pinned here instead of relying on
-    # Desktop's injected DNS entry. A native Linux engine (WSL) does not
-    # forward to host loopback; use compose.wsl.yaml there.
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
     ports:
       - "127.0.0.1:17321:17321"
       - "127.0.0.1:17322:17322"
@@ -33,5 +38,31 @@ services:
         source: ./.agentgateway
         target: /etc/dws-agentgateway
         read_only: true
-    security_opt:
-      - no-new-privileges:true
+
+  # opensandbox-server (sandbox/code-sandbox/compose.yaml) publishes its API
+  # and every sandbox's execd port on 127.0.0.1 only, and advertises sandbox
+  # endpoints as 127.0.0.1:<port>. opensandbox-mcp must therefore run where
+  # that loopback is the engine host's: the host network. It serves MCP on
+  # this project's bridge gateway IP, which only the engine host and its
+  # containers can reach, and agentgateway proxies it as a remote target.
+  # Same on Docker Desktop and on a native engine in WSL.
+  opensandbox-mcp:
+    <<: *image
+    network_mode: host
+    # Retries until the bridge address above exists, e.g. after an engine restart.
+    restart: unless-stopped
+    entrypoint: ["uvx"]
+    command:
+      - opensandbox-mcp@1.3.0
+      - --transport
+      - streamable-http
+      - --host
+      - 172.31.250.1
+      - --port
+      - "17323"
+      - --domain
+      - 127.0.0.1:8090
+      - --protocol
+      - http
+      - --request-timeout-seconds
+      - "600"
