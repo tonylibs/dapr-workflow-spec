@@ -1,0 +1,4 @@
+mcp:
+  inherit: false
+  allow: []
+auto_open_conversation: false

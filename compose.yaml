@@ -1,0 +1,30 @@
+name: dws-agentgateway
+services:
+  agentgateway:
+    build:
+      context: ./.agentgateway
+    image: dws-agentgateway:1.8.1
+    init: true
+    environment:
+      EXA_API_KEY: ${EXA_API_KEY:-}
+      CONTEXT7_API_KEY: ${CONTEXT7_API_KEY:-}
+      # Listen on the container interface so the port publishing below works.
+      DWS_GATEWAY_BIND_ADDRESS: 0.0.0.0
+    # opensandbox-server (sandbox/code-sandbox/compose.yaml) sits on the default
+    # bridge network and publishes only 127.0.0.1:8090 on the host, so the
+    # gateway reaches it through the host: Docker Desktop forwards
+    # host.docker.internal to host loopback. Pinned here instead of relying on
+    # Desktop's injected DNS entry. A native Linux engine (WSL) does not
+    # forward to host loopback; use compose.wsl.yaml there.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "127.0.0.1:17321:17321"
+      - "127.0.0.1:17322:17322"
+    volumes:
+      - type: bind
+        source: ./.agentgateway/agentgateway.yaml
+        target: /etc/dws-agentgateway.yaml
+        read_only: true
+    security_opt:
+      - no-new-privileges:true

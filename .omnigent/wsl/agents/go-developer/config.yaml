@@ -14,17 +14,12 @@ skills:
   - 'api-design'
   - 'python-patterns'
   - 'docker-patterns'
-  - 'context7-mcp'
 executor:
   type: omnigent
   # codex: tight edit -> `make lint && make test` loop suits Go codegen.
   # Fall back to claude-sdk / claude-sonnet-5 if codex credentials aren't set up.
   config:
     harness: codex
-tools:
-  context7:
-    type: mcp
-    url: https://mcp.context7.com/mcp
 os_env:
   type: caller_process
   cwd: .

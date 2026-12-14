@@ -13,7 +13,6 @@ skills:
   - 'dotnet-best-practices'
   - 'dotnet-patterns'
   - 'csharp-testing'
-  - 'context7-mcp'
 executor:
   type: omnigent
   # codex: tight edit -> `dotnet test` loop; dws-flow has no CI gate yet, so

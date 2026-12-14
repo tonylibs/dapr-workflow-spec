@@ -1,4 +1,4 @@
-[mcp_servers.opensandbox_exec]
+[mcp_servers.opensandbox]
 command = "opensandbox-mcp"
 args = ["--domain", "127.0.0.1:8090", "--protocol", "http", "--request-timeout-seconds", "600"]
 env = { OPEN_SANDBOX_API_KEY = "" }

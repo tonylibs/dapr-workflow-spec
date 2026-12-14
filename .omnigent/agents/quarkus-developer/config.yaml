@@ -13,7 +13,6 @@ skills:
   - 'java-coding-standards'
   - 'kubernetes-patterns'
   - 'helm-chart-scaffolding'
-  - 'context7-mcp'
 executor:
   type: omnigent
   # Escalate to claude-opus-5 for compiler/apply-separation, content-

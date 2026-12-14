@@ -15,7 +15,6 @@ skills:
   - 'event-driven-architect'
   - 'api-design'
   - 'backend-patterns'
-  - 'context7-mcp'
 executor:
   type: omnigent
   config:

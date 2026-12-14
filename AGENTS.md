@@ -12,7 +12,7 @@ before writing code there.
 Use the [opensandbox-exec skill](.agents/skills/opensandbox-exec/SKILL.md) only when executing
 code for a DWS component in a `dws-*` directory: building, testing, linting, installing that
 component's dependencies, or running its scripts or application. Run those commands through
-the dedicated `opensandbox_exec` MCP server. This requirement also applies to delegated agents
+the DWS `opensandbox` MCP server on backend port 8090. This requirement also applies to delegated agents
 and to the component commands below.
 
 Do not use OpenSandbox for repository workflow or management tools that do not execute

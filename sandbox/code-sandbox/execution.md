@@ -8,7 +8,7 @@ Sandboxes run as containers on the running Docker Desktop, the same daemon the [
 py -3 sandbox/code-sandbox/ensure-server.py
 ```
 
-The listener uses `127.0.0.1:8090` and local loopback mode, separate from the agent-sandbox server on `127.0.0.1:8080`. Pass startup or configuration errors back to the user. When another service occupies port 8090, preserve it and report the conflict. The bootstrap writes startup diagnostics to the ignored `sandbox/code-sandbox/.local` directory.
+The listener uses `127.0.0.1:8090` in local loopback mode as the single OpenSandbox backend for this project. Pass startup or configuration errors back to the user. When another service occupies port 8090, preserve it and report the conflict. The bootstrap writes startup diagnostics to the ignored `sandbox/code-sandbox/.local` directory.
 
 To start the server with [Docker Compose](compose.yaml), run this from the repository root with
 Docker Desktop as the active Docker daemon. Both launch methods use port 8090. Stop the
@@ -33,7 +33,7 @@ Read [profiles.json](profiles.json). Use the component's profile, or select a su
 docker --context desktop-linux build --target java-node -t dws-code-exec-java-node:jdk25-node24 sandbox/code-sandbox
 ```
 
-For example, use `opensandbox_exec.sandbox_create`:
+For example, use `opensandbox.sandbox_create`:
 
 ```json
 {
@@ -56,7 +56,7 @@ Review the source scope first. Pass `--scope` once per component or shared path 
 py -3 sandbox/code-sandbox/upload-worktree.py --sandbox-id <sandbox-id> --scope dws-controller
 ```
 
-The helper prints the remote archive path and SHA-256. With `opensandbox_exec.command_run`, set `working_directory` to `/` and use the following preparation command after substituting the returned hash and path. The placeholders are the helper's hex digest and its fixed remote archive path.
+The helper prints the remote archive path and SHA-256. With `opensandbox.command_run`, set `working_directory` to `/` and use the following preparation command after substituting the returned hash and path. The placeholders are the helper's hex digest and its fixed remote archive path.
 
 ```sh
 set -eu
@@ -69,4 +69,4 @@ printf '%s\n' "$worktree"
 
 Run the preflight and confirm the versions match the component's manifests or CI. Run the intended command with `working_directory` set to the printed path plus the component directory. For the controller, use `./mvnw test` as the command and `background: false`. Confirm the returned `exit_code`. The Linux wrapper `./mvnw` is executable in the snapshot even when uploaded from Windows. If a verification command may outlive the tool timeout, write its logs and actual exit code to files inside the sandbox and poll those using MCP.
 
-Read text reports with `opensandbox_exec.file_read`. For a requested binary, download to an explicit local artifact path with `osb file download` targeting the same lifecycle server. Collect artifacts before calling `sandbox_kill`.
+Read text reports with `opensandbox.file_read`. For a requested binary, download to an explicit local artifact path with `osb file download` targeting the same lifecycle server. Collect artifacts before calling `sandbox_kill`.

@@ -1,5 +1,6 @@
 {
   "mcpServers": {
+    "dws-gateway": { "serverUrl": "http://127.0.0.1:17321/mcp" },
     "notion": {
       "command": "npx",
       "args": [
@@ -21,15 +22,6 @@
       }
     },
     "opensandbox": {
-      "command": "opensandbox-mcp",
-      "args": [
-        "--domain",
-        "localhost:8080",
-        "--protocol",
-        "http"
-      ]
-    },
-    "opensandbox_exec": {
       "command": "opensandbox-mcp",
       "args": [
         "--domain",
