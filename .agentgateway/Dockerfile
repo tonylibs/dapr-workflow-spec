@@ -19,4 +19,5 @@ ENV HOME=/tmp
 USER 65532:65532
 EXPOSE 17321 17322
 ENTRYPOINT ["/usr/local/bin/agentgateway"]
-CMD ["-f", "/etc/dws-agentgateway.yaml"]
+# ../compose.yaml mounts .agentgateway/ read-only at /etc/dws-agentgateway.
+CMD ["-f", "/etc/dws-agentgateway/agentgateway.yaml"]

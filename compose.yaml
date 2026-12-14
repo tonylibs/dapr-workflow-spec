@@ -24,10 +24,14 @@ services:
     ports:
       - "127.0.0.1:17321:17321"
       - "127.0.0.1:17322:17322"
+    # Mount the directory, not the single file: editors and `sed -i` save by
+    # replacing the file, which leaves a single-file bind mount on the old
+    # inode (stale config) or, under Docker Desktop's WSL integration, fails
+    # with "error mounting ... no such file or directory".
     volumes:
       - type: bind
-        source: ./.agentgateway/agentgateway.yaml
-        target: /etc/dws-agentgateway.yaml
+        source: ./.agentgateway
+        target: /etc/dws-agentgateway
         read_only: true
     security_opt:
       - no-new-privileges:true
