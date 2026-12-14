@@ -110,3 +110,5 @@ config_file = "agents/platform-deployment-developer.toml"
 
 [mcp_servers.dws-gateway]
 url = "http://127.0.0.1:17321/mcp"
+# Sandbox builds/tests can run for minutes; matches [mcp_servers.opensandbox].
+tool_timeout_sec = 900

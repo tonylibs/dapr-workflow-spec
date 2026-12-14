@@ -23,9 +23,9 @@ mcp:
   policies:
     mcpAuthorization:
       rules:
-        - 'mcp.tool.target == "exa" && (mcp.tool.name == "web_search_exa" || mcp.tool.name == "web_fetch_exa")'
+        - 'mcp.tool.target == "exa"'
         - 'mcp.tool.target == "context7"'
-        - 'mcp.tool.target == "opensandbox" && mcp.tool.name == "sandbox_list"'
+        - 'mcp.tool.target == "opensandbox"'
   targets:
     # Remote targets mirror the exa/context7 entries in ../.mcp.json.
     - name: exa
@@ -44,7 +44,7 @@ mcp:
     - name: opensandbox
       stdio:
         cmd: uvx
-        args: [opensandbox-mcp@1.3.0, --transport, stdio, --domain, 'host.docker.internal:8090', --protocol, http, --request-timeout-seconds, '30']
+        args: [opensandbox-mcp@1.3.0, --transport, stdio, --domain, 'host.docker.internal:8090', --protocol, http, --request-timeout-seconds, '600']
         clear_env: true
         env:
           PATH: /usr/local/bin:/usr/bin:/bin

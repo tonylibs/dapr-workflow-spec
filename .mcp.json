@@ -1,6 +1,6 @@
 {
   "mcpServers": {
-    "dws-gateway": { "type": "http", "url": "http://127.0.0.1:17321/mcp" },
+    "dws-gateway": { "type": "http", "url": "http://127.0.0.1:17321/mcp", "timeout": 900000 },
     "notion": {
       "command": "npx",
       "args": [

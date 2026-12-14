@@ -4,6 +4,9 @@ services:
     build:
       context: ./.agentgateway
     image: dws-agentgateway:1.8.1
+    # Always build on `up` (layer-cached), so a Dockerfile change never runs
+    # on an older image that kept the same tag.
+    pull_policy: build
     init: true
     environment:
       EXA_API_KEY: ${EXA_API_KEY:-}

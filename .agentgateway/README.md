@@ -14,7 +14,7 @@ docker compose up -d
 - OpenSandbox talks to the existing backend through Docker Desktop's `host.docker.internal:8090`.
 - Native Docker Engine inside WSL (no Docker Desktop): run `docker compose -f compose.yaml -f compose.wsl.yaml up -d` (Compose 2.24+). The override puts the gateway on the host network, binds its listeners to `127.0.0.1` and maps `host.docker.internal` to `127.0.0.1`, because a native engine does not route to the 127.0.0.1-only publish of opensandbox-server. Do not use it with Docker Desktop, including a WSL distro using Desktop integration (`docker info` shows "Docker Desktop"): the plain command works there. No workspace mount or Docker socket is needed. The gateway exposes only `opensandbox_sandbox_list`. For DWS component builds/tests, use the direct project `opensandbox` entry with the `opensandbox-exec` skill. Both paths use the same backend on 8090; the gateway does not expose execution tools.
 - Notion keeps its existing direct browser OAuth path and is not proxied by this gateway.
-- `docker compose stop` stops only this Compose project. Use `docker compose up -d --build` after updating the Dockerfile. The gateway YAML is mounted read-only; use `docker compose restart agentgateway` after changing it, or recreate if the environment changed.
+- `docker compose stop` stops only this Compose project. The gateway YAML is mounted read-only; use `docker compose restart agentgateway` after changing it, or recreate if the environment changed.
 
 ## Clients
 
