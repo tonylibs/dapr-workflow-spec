@@ -45,7 +45,7 @@ os_env:
     write_paths: []
     allow_network: true
     # The sandbox reaches the network only through omnigent's egress proxy,
-    # which allows the model endpoint only. MCP tools (exa, context7,
-    # opensandbox) come from dws_gateway, outside the sandbox.
+    # which allows the model endpoint only. MCP tools come from dws_gateway,
+    # outside the sandbox.
     # Git must see all tracked dotfiles to report the real working tree.
     cwd_allow_hidden: ["*"]
