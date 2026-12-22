@@ -1,149 +1,170 @@
 {
-  "version": 1,
   "skills": {
     "a2a-protocol": {
-      "source": "terminalskills/skills",
-      "sourceType": "github",
+      "computedHash": "",
       "skillPath": "skills/a2a-protocol/SKILL.md",
-      "computedHash": "892089905bd91aa37202a6a7df741ceb3ff605e9c63114ed7ada49a23d2cd5d1"
+      "source": "terminalskills/skills",
+      "sourceType": "github"
     },
     "dapr": {
-      "source": "membranedev/application-skills",
-      "sourceType": "github",
+      "computedHash": "",
       "skillPath": "skills/dapr/SKILL.md",
-      "computedHash": "db54702d167bc8a523cd0de714ff76ad136087ef9cf200e4871effd313e2de0b"
+      "source": "membranedev/application-skills",
+      "sourceType": "github"
     },
     "dotnet-backend-patterns": {
-      "source": "wshobson/agents",
-      "sourceType": "github",
+      "computedHash": "",
       "skillPath": "plugins/dotnet-contribution/skills/dotnet-backend-patterns/SKILL.md",
-      "computedHash": "624af9f8faea713dadaa51fc2f2040a4b365b4e083b9b9f82d7e9df1f627ea79"
+      "source": "wshobson/agents",
+      "sourceType": "github"
     },
     "dotnet-best-practices": {
-      "source": "github/awesome-copilot",
-      "sourceType": "github",
+      "computedHash": "2e386d6bb04d6e0c706faa8755059d961c57d9319dab2ce19c41d28198cc7be9",
       "skillPath": "skills/dotnet-best-practices/SKILL.md",
-      "computedHash": "9ef94db7f06c167d544369817e5a4415eeb7886dcff0d47026837a1aada260e3"
+      "source": "github/awesome-copilot",
+      "sourceType": "github"
     },
     "dotnet-design-pattern-review": {
-      "source": "github/awesome-copilot",
-      "sourceType": "github",
+      "computedHash": "8e89f460772cab69a3fc66afb2a46ad58cef5259254d84eefc1b696ef1d04b1e",
       "skillPath": "skills/dotnet-design-pattern-review/SKILL.md",
-      "computedHash": "0b2b93ae1950e075045546dcf8d5a0971eea77abc5707916c99033c334accf69"
+      "source": "github/awesome-copilot",
+      "sourceType": "github"
     },
     "event-driven-architect": {
-      "source": "patricio0312rev/skills",
-      "sourceType": "github",
+      "computedHash": "",
       "skillPath": "backend/event-driven-architect/SKILL.md",
-      "computedHash": "93f5ff4ae967cc7641d68fd0cb7d4e07438cb33b7d4b14179ba059449eda457f"
+      "source": "patricio0312rev/skills",
+      "sourceType": "github"
     },
     "fastapi": {
-      "source": "fastapi/fastapi",
-      "sourceType": "github",
+      "computedHash": "",
       "skillPath": "fastapi/.agents/skills/fastapi/SKILL.md",
-      "computedHash": "187b2e06c41cdb6c6beeab15e6db4aeb1bf62f57735974646ad5646af8aacc66"
+      "source": "fastapi/fastapi",
+      "sourceType": "github"
     },
     "find-skills": {
-      "source": "vercel-labs/skills",
-      "sourceType": "github",
+      "computedHash": "",
       "skillPath": "skills/find-skills/SKILL.md",
-      "computedHash": "b146008599c31057cef1c145774cea5d5afb30e8f43fa802e47a4b461419aaaf"
+      "source": "vercel-labs/skills",
+      "sourceType": "github"
     },
     "frontend-design": {
-      "source": "anthropics/skills",
-      "sourceType": "github",
+      "computedHash": "",
       "skillPath": "skills/frontend-design/SKILL.md",
-      "computedHash": "93f53fd1c0352d3d7ec17b8f73d7351bf76f4821e55d123c9d2abc2c53ba48e4"
+      "source": "anthropics/skills",
+      "sourceType": "github"
     },
     "helm-chart-scaffolding": {
-      "source": "wshobson/agents",
-      "sourceType": "github",
+      "computedHash": "",
       "skillPath": "plugins/kubernetes-operations/skills/helm-chart-scaffolding/SKILL.md",
-      "computedHash": "b1d32f4512f1fc5748d6f8bcfb6af4fb685281c182df3471535f2328a8214a3c"
+      "source": "wshobson/agents",
+      "sourceType": "github"
     },
     "java-add-graalvm-native-image-support": {
-      "source": "github/awesome-copilot",
-      "sourceType": "github",
+      "computedHash": "4e4135202b1ef78921f242d69f773450db3adf29f53cc02c947bf3ae904e2d6d",
       "skillPath": "skills/java-add-graalvm-native-image-support/SKILL.md",
-      "computedHash": "81dbd0ee073c906db0fa9f7942b610e5b12b977757bc880dc282a5150e705fcf"
+      "source": "github/awesome-copilot",
+      "sourceType": "github"
     },
     "java-springboot": {
-      "source": "github/awesome-copilot",
-      "sourceType": "github",
+      "computedHash": "82195ffee03b3e75b525d315c389dce32ce048145a5f9ce5a5fb6da45b616c9d",
       "skillPath": "skills/java-springboot/SKILL.md",
-      "computedHash": "f1b9c6b1277178fc33e5a612761c1cd1cf6ab5f946d05d69d52026d142c0a0c1"
+      "source": "github/awesome-copilot",
+      "sourceType": "github"
     },
     "knative": {
-      "source": "julianobarbosa/claude-code-skills",
-      "sourceType": "github",
+      "computedHash": "",
       "skillPath": "skills/knative/SKILL.md",
-      "computedHash": "01b002e372ff1383ed874e0a33d144748d8a4699691dfe2a1dfff396d330bdb1"
+      "source": "julianobarbosa/claude-code-skills",
+      "sourceType": "github"
     },
     "kubernetes-patterns": {
-      "source": "affaan-m/ecc",
-      "sourceType": "github",
+      "computedHash": "66b4d10fec3ca575df8fa953b3558211d0199e7c1ba5b91b5dc81e54867a13db",
       "skillPath": "skills/kubernetes-patterns/SKILL.md",
-      "computedHash": "6fd59a4251b58b5c38edd9727affbed1fb808b9d88b5f7fb2745eae45ec4973f"
+      "source": "affaan-m/ecc",
+      "sourceType": "github"
     },
     "nestjs-patterns": {
-      "source": "affaan-m/ecc",
-      "sourceType": "github",
+      "computedHash": "6af78622c8a23f94764b457ab836b7d7997c0310a04182798efd5c0691e26c9a",
       "skillPath": "skills/nestjs-patterns/SKILL.md",
-      "computedHash": "838807825d825b067786a83ad714872139cb53123acf6cf11335fd23f8f75c4e"
+      "source": "affaan-m/ecc",
+      "sourceType": "github"
+    },
+    "opensandbox-exec": {
+      "commit": "98e02ca3d0d86adfed0164238f179f674c9f695e",
+      "computedHash": "ddd70432d260085fe0c0060456eae38dc20fc2d9c11f92a6057ae9124ba82f84",
+      "skillPath": "plugins/opensandbox/skills/opensandbox-exec/SKILL.md",
+      "source": "tonylibs/agent-skills",
+      "sourceType": "github"
+    },
+    "opensandbox-sandboxes": {
+      "commit": "98e02ca3d0d86adfed0164238f179f674c9f695e",
+      "computedHash": "f2e675c04821bf4aad483f78c66ae4d826a536fcd425934bd07c7d0a342e018c",
+      "skillPath": "plugins/opensandbox/skills/opensandbox-sandboxes/SKILL.md",
+      "source": "tonylibs/agent-skills",
+      "sourceType": "github"
+    },
+    "opensandbox-server": {
+      "commit": "98e02ca3d0d86adfed0164238f179f674c9f695e",
+      "computedHash": "c49bfbb1afd07906188513d355966aa8f8f8133ad190db132cd5d9345a37046c",
+      "skillPath": "plugins/opensandbox/skills/opensandbox-server/SKILL.md",
+      "source": "tonylibs/agent-skills",
+      "sourceType": "github"
     },
     "python-design-patterns": {
-      "source": "wshobson/agents",
-      "sourceType": "github",
+      "computedHash": "",
       "skillPath": "plugins/python-development/skills/python-design-patterns/SKILL.md",
-      "computedHash": "a8f1eebda28a169f366da393b6a2f836583022b4ca3f2c330eabde1e5cccb08b"
+      "source": "wshobson/agents",
+      "sourceType": "github"
     },
     "python-testing-patterns": {
-      "source": "wshobson/agents",
-      "sourceType": "github",
+      "computedHash": "",
       "skillPath": "plugins/python-development/skills/python-testing-patterns/SKILL.md",
-      "computedHash": "f4de9bdbf2db1c1f8e8211e6af463ad49956f15aa604e2f08ae716c71e71f64b"
+      "source": "wshobson/agents",
+      "sourceType": "github"
     },
     "quarkus-patterns": {
-      "source": "affaan-m/ecc",
-      "sourceType": "github",
+      "computedHash": "c5d7d9c55407e47ac1b442462d7fc8a2d72eee1fea4efec91c45eea8e471431f",
       "skillPath": "skills/quarkus-patterns/SKILL.md",
-      "computedHash": "e3a53e06dd7d464e14afd70a8787ed295c306fc345348a928249888c8ca8286d"
+      "source": "affaan-m/ecc",
+      "sourceType": "github"
     },
     "tanstack-form": {
-      "source": "tanstack-skills/tanstack-skills",
-      "sourceType": "github",
+      "computedHash": "",
       "skillPath": "plugins/tanstack-form/skills/tanstack-form/SKILL.md",
-      "computedHash": "6d00fa22960ef5c45d14906f8f05d91870de658effb8c76bacc69d60a1000098"
+      "source": "tanstack-skills/tanstack-skills",
+      "sourceType": "github"
     },
     "tanstack-query": {
-      "source": "tanstack-skills/tanstack-skills",
-      "sourceType": "github",
+      "computedHash": "",
       "skillPath": "plugins/tanstack-query/skills/tanstack-query/SKILL.md",
-      "computedHash": "bfe2977e92667b84efeb4b12e5c3010807934aab2f7ac2b059241cd3da2a3e6e"
+      "source": "tanstack-skills/tanstack-skills",
+      "sourceType": "github"
     },
     "tanstack-query-best-practices": {
-      "source": "deckardger/tanstack-agent-skills",
-      "sourceType": "github",
+      "computedHash": "",
       "skillPath": "skills/tanstack-query/SKILL.md",
-      "computedHash": "addf4358803d7746f7fe0475a3370d835775217e00dd5fc7bbd8a7d6c53d81e5"
+      "source": "deckardger/tanstack-agent-skills",
+      "sourceType": "github"
     },
     "tanstack-router": {
-      "source": "tanstack-skills/tanstack-skills",
-      "sourceType": "github",
+      "computedHash": "",
       "skillPath": "plugins/tanstack-router/skills/tanstack-router/SKILL.md",
-      "computedHash": "6aba9066ca12bf6bb6eebec9c58f5d4e33b6b06e2b11bf263f5b7a5c18edc389"
+      "source": "tanstack-skills/tanstack-skills",
+      "sourceType": "github"
     },
     "tanstack-start": {
-      "source": "tanstack-skills/tanstack-skills",
-      "sourceType": "github",
+      "computedHash": "",
       "skillPath": "plugins/tanstack-start/skills/tanstack-start/SKILL.md",
-      "computedHash": "31690f8eb3a24feb093bfd14d673f0519078cdcd297f79fc2bbb584b4daa4db1"
+      "source": "tanstack-skills/tanstack-skills",
+      "sourceType": "github"
     },
     "tanstack-table": {
-      "source": "tanstack-skills/tanstack-skills",
-      "sourceType": "github",
+      "computedHash": "",
       "skillPath": "plugins/tanstack-table/skills/tanstack-table/SKILL.md",
-      "computedHash": "5527e42e541ac26fc1157e49d58c399b95e44eb276ef3caa7576ab138558d593"
+      "source": "tanstack-skills/tanstack-skills",
+      "sourceType": "github"
     }
-  }
+  },
+  "version": 2
 }
