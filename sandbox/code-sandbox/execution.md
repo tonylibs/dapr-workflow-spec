@@ -8,20 +8,23 @@ Sandboxes run as containers on the running Docker Desktop, the same daemon the [
 py -3 sandbox/code-sandbox/ensure-server.py
 ```
 
-The listener uses `127.0.0.1:8090` and local loopback mode, separate from the agent-sandbox server on `127.0.0.1:8080`. Pass startup or configuration errors back to the user. When another service occupies port 8090, preserve it and report the conflict. The bootstrap writes startup diagnostics to the ignored `sandbox/code-sandbox/.local` directory.
+The listener uses `127.0.0.1:8090` in local loopback mode as the single OpenSandbox backend for this project. Pass startup or configuration errors back to the user. When another service occupies port 8090, preserve it and report the conflict. The bootstrap writes startup diagnostics to the ignored `sandbox/code-sandbox/.local` directory.
 
-To start the server with [Docker Compose](compose.yaml), run this from the repository root with
-Docker Desktop as the active Docker daemon. Both launch methods use port 8090. Stop the
+To start the server with Docker Compose instead, use the `opensandbox-server` service of the
+repository-root [`compose.yaml`](../../compose.yaml), which also runs the
+[dws-gateway](../../.agentgateway/README.md) and its `opensandbox-mcp`. Run this from the repository
+root with Docker Desktop as the active Docker daemon. Both launch methods use port 8090. Stop the
 host-process server before starting Compose.
 
 ```sh
-docker compose -f sandbox/code-sandbox/compose.yaml up -d --wait
+docker compose up -d --wait opensandbox-server   # the server only
+docker compose up -d                             # server, opensandbox-mcp and the gateway
 ```
 
 Compose publishes the lifecycle API at `127.0.0.1:8090` for `opensandbox-mcp` and stores SQLite
-state in its `state` volume. It mounts `opensandbox.toml` read-only and sets the listen address and
-advertised address in a container-local copy. To stop the Compose server, run
-`docker compose -f sandbox/code-sandbox/compose.yaml stop`.
+state in the `dws-code-opensandbox_state` volume. It mounts `opensandbox.toml` read-only and sets
+the listen address and advertised address in a container-local copy. To stop the Compose server,
+run `docker compose stop opensandbox-server`.
 
 OpenSandbox does not scope its Docker runtime to one server: it manages every container labelled `opensandbox.io/id` on the daemon. With both servers on Docker Desktop, `sandbox_list` also shows agent sandboxes, and `command_run`/`sandbox_kill` would act on them, including any that mount the host kubeconfig or Docker socket. Only operate on sandboxes this task created, identified by `metadata.purpose` `dws-code-execution` and the task ID. The server also refuses to start when it cannot restore the expiry of an existing sandbox container; report the daemon error from `server.err.log`.
 
@@ -33,7 +36,7 @@ Read [profiles.json](profiles.json). Use the component's profile, or select a su
 docker --context desktop-linux build --target java-node -t dws-code-exec-java-node:jdk25-node24 sandbox/code-sandbox
 ```
 
-For example, use `opensandbox_exec.sandbox_create`:
+For example, use `opensandbox.sandbox_create`:
 
 ```json
 {
@@ -56,7 +59,7 @@ Review the source scope first. Pass `--scope` once per component or shared path 
 py -3 sandbox/code-sandbox/upload-worktree.py --sandbox-id <sandbox-id> --scope dws-controller
 ```
 
-The helper prints the remote archive path and SHA-256. With `opensandbox_exec.command_run`, set `working_directory` to `/` and use the following preparation command after substituting the returned hash and path. The placeholders are the helper's hex digest and its fixed remote archive path.
+The helper prints the remote archive path and SHA-256. With `opensandbox.command_run`, set `working_directory` to `/` and use the following preparation command after substituting the returned hash and path. The placeholders are the helper's hex digest and its fixed remote archive path.
 
 ```sh
 set -eu
@@ -69,4 +72,4 @@ printf '%s\n' "$worktree"
 
 Run the preflight and confirm the versions match the component's manifests or CI. Run the intended command with `working_directory` set to the printed path plus the component directory. For the controller, use `./mvnw test` as the command and `background: false`. Confirm the returned `exit_code`. The Linux wrapper `./mvnw` is executable in the snapshot even when uploaded from Windows. If a verification command may outlive the tool timeout, write its logs and actual exit code to files inside the sandbox and poll those using MCP.
 
-Read text reports with `opensandbox_exec.file_read`. For a requested binary, download to an explicit local artifact path with `osb file download` targeting the same lifecycle server. Collect artifacts before calling `sandbox_kill`.
+Read text reports with `opensandbox.file_read`. For a requested binary, download to an explicit local artifact path with `osb file download` targeting the same lifecycle server. Collect artifacts before calling `sandbox_kill`.

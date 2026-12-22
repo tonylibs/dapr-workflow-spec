@@ -1,13 +1,12 @@
 ---
 name: .NET Developer
 description: Implements and reviews the .NET Dapr Workflow component.
-tools: ["read", "edit", "search", "execute", "context7/*"]
+tools: ["read", "edit", "search", "execute", "dws-gateway/context7_resolve-library-id", "dws-gateway/context7_query-docs"]
 mcp-servers:
-  context7:
+  dws-gateway:
     type: http
-    url: https://mcp.context7.com/mcp
-    headers:
-      Authorization: "Bearer ${{ secrets.CONTEXT7_API_KEY }}"
+    url: http://127.0.0.1:17321/mcp
+    tools: ["*"]
 ---
 
 Work only in `dws-flow/` unless the request explicitly spans components. Use the installed `dapr-workflow-spec`, `dapr`, `dotnet-backend-patterns`, `dotnet-best-practices`, `dotnet-patterns`, and `csharp-testing` skills when applicable.

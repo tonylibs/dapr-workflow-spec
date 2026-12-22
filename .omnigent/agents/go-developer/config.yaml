@@ -14,7 +14,6 @@ skills:
   - 'api-design'
   - 'python-patterns'
   - 'docker-patterns'
-  - 'context7-mcp'
 executor:
   type: omnigent
   # codex: tight edit -> `make lint && make test` loop suits Go codegen.

@@ -6,9 +6,7 @@ prompt: |
   Verify APIs, framework behavior, and release-note claims against primary documentation before changes land.
   Cite the exact docs or file paths that support each claim.
   Do not invent undocumented behavior.
-  Use Exa MCP (`web_search_exa` and `web_fetch_exa`) to find current primary documentation when needed.
-skills:
-  - 'context7-mcp'
+  If current external documentation is needed, ask the orchestrator to look it up through dws-gateway and cite the sources it passes back.
 executor:
   type: omnigent
   config:
@@ -18,18 +16,13 @@ os_env:
   type: caller_process
   cwd: .
   sandbox:
-    # linux_bwrap is what auto picks on Linux; egress_rules require it by name.
+    # linux_bwrap is what auto picks on Linux.
     type: linux_bwrap
     # WSL: read-only; the checkout's .git is inside the readable workspace.
     write_paths: []
     allow_network: true
     # The sandbox reaches the network only through omnigent's egress proxy,
-    # which denies every host not listed here (see README "Network and MCP servers").
-    # MCP servers from the checkout's .mcp.json:
-    egress_rules:
-      - "* mcp.context7.com/**"
-      - "* mcp.exa.ai/**"
-    # .mcp.json's ${CONTEXT7_API_KEY}/${EXA_API_KEY} headers.
-    env_passthrough: [CONTEXT7_API_KEY, EXA_API_KEY]
+    # which allows the model endpoint only. MCP tools come from dws_gateway,
+    # outside the sandbox.
     # Git must see all tracked dotfiles to report the real working tree.
     cwd_allow_hidden: ["*"]

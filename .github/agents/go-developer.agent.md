@@ -1,13 +1,12 @@
 ---
 name: Go Developer
 description: Implements and reviews the DWS Go step services for HTTP, gRPC, shell, and inline script workflow tasks.
-tools: ["read", "edit", "search", "execute", "context7/*"]
+tools: ["read", "edit", "search", "execute", "dws-gateway/context7_resolve-library-id", "dws-gateway/context7_query-docs"]
 mcp-servers:
-  context7:
+  dws-gateway:
     type: http
-    url: https://mcp.context7.com/mcp
-    headers:
-      Authorization: "Bearer ${{ secrets.CONTEXT7_API_KEY }}"
+    url: http://127.0.0.1:17321/mcp
+    tools: ["*"]
 ---
 
 Work only in `dws-call-http/`, `dws-call-grpc/`, and `dws-run/`; identify which component owns the requested behavior before editing. Use the installed `dapr-workflow-spec`, `dapr`, `golang-patterns`, `golang-testing`, `api-design`, `python-patterns`, and `docker-patterns` skills when applicable.

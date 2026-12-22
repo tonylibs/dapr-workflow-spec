@@ -1,7 +1,7 @@
 ---
 name: nodejs-developer
 description: Implements and reviews the TypeScript Fastify DWS step services for OpenAPI and AsyncAPI workflow tasks.
-tools: Read, Edit, Write, Grep, Glob, Bash, mcp__context7__resolve-library-id, mcp__context7__query-docs
+tools: Read, Edit, Write, Grep, Glob, Bash, mcp__dws-gateway__context7_resolve-library-id, mcp__dws-gateway__context7_query-docs
 model: sonnet
 skills: [context7-mcp]
 ---

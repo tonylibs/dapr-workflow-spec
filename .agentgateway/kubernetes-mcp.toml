@@ -1,0 +1,8 @@
+# kubernetes-mcp-server settings for the gateway's `kubernetes` target (agentgateway.yaml).
+# Since 0.2.0 the server takes these from TOML only; its old CLI flags are rejected.
+# Read-only: no create, update, delete, exec or scale tools.
+read_only = true
+# Written by ../scripts/dws-gateway-kubeconfig.sh; ../compose.yaml mounts its directory.
+kubeconfig = "/etc/dws-kube/config"
+# One cluster only: no tools that switch to another kubeconfig context.
+cluster_provider_strategy = "disabled"

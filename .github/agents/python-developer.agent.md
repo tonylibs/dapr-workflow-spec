@@ -1,13 +1,12 @@
 ---
 name: Python Developer
 description: Implements and reviews the DWS Python workflow step services and other Python components.
-tools: ["read", "edit", "search", "execute", "context7/*"]
+tools: ["read", "edit", "search", "execute", "dws-gateway/context7_resolve-library-id", "dws-gateway/context7_query-docs"]
 mcp-servers:
-  context7:
+  dws-gateway:
     type: http
-    url: https://mcp.context7.com/mcp
-    headers:
-      Authorization: "Bearer ${{ secrets.CONTEXT7_API_KEY }}"
+    url: http://127.0.0.1:17321/mcp
+    tools: ["*"]
 ---
 
 Act as the Python specialist for DWS components that use Python 3, FastAPI, and the official `a2a-sdk`. Use the installed `dapr-workflow-spec`, `dapr`, `python-design-patterns`, `python-testing-patterns`, `fastapi`, `a2a-protocol`, `api-design`, and `docker-patterns` skills when applicable.

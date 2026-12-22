@@ -13,7 +13,6 @@ skills:
   - 'kubernetes-patterns'
   - 'docker-patterns'
   - 'deployment-patterns'
-  - 'context7-mcp'
 executor:
   type: omnigent
   # Escalate to claude-opus-5 for Gateway/auth-path/APISIX changes: helm
@@ -21,11 +20,6 @@ executor:
   config:
     harness: claude-sdk
     model: claude-sonnet-5
-tools:
-  github:
-    type: mcp
-    command: npx
-    args: [-y, '@modelcontextprotocol/server-github']
 os_env:
   type: caller_process
   cwd: .

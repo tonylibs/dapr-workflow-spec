@@ -15,7 +15,6 @@ skills:
   - 'event-driven-architect'
   - 'api-design'
   - 'backend-patterns'
-  - 'context7-mcp'
 executor:
   type: omnigent
   config:
@@ -34,13 +33,9 @@ os_env:
     allow_network: true
     # The sandbox reaches the network only through omnigent's egress proxy,
     # which denies every host not listed here (see README "Network and MCP servers").
-    # MCP servers from the checkout's .mcp.json:
+    # MCP tools come from dws_gateway, outside the sandbox.
     egress_rules:
-      - "* mcp.context7.com/**"
-      - "* mcp.exa.ai/**"
       # pnpm (pinned packageManager) and packages
       - "GET registry.npmjs.org/**"
-    # .mcp.json's ${CONTEXT7_API_KEY}/${EXA_API_KEY} headers.
-    env_passthrough: [CONTEXT7_API_KEY, EXA_API_KEY]
     # Git must see all tracked dotfiles to report the real working tree.
     cwd_allow_hidden: ["*"]
