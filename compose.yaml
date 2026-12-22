@@ -40,16 +40,68 @@ services:
         target: /etc/dws-agentgateway
         read_only: true
 
-  # opensandbox-server (sandbox/code-sandbox/compose.yaml) publishes its API
-  # and every sandbox's execd port on 127.0.0.1 only, and advertises sandbox
-  # endpoints as 127.0.0.1:<port>. opensandbox-mcp must therefore run where
-  # that loopback is the engine host's: the host network. It serves MCP on
-  # this project's bridge gateway IP, which only the engine host and its
-  # containers can reach, and agentgateway proxies it as a remote target.
-  # Same on Docker Desktop and on a native engine in WSL.
+  # The DWS code-execution OpenSandbox server: the backend behind
+  # opensandbox-mcp (sandbox/code-sandbox/execution.md). It creates sandboxes
+  # as containers on this engine through the Docker socket, so it runs on the
+  # engine's default bridge, not on this project's network.
+  opensandbox-server:
+    image: opensandbox/server:release-1.2.1
+    network_mode: bridge
+    ports:
+      - "127.0.0.1:8090:8090"
+    # Listen on the container interface and advertise loopback to SDK clients.
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        sed '/^\[server\]/,/^\[/ {
+          /^[[:space:]]*eip[[:space:]]*=/d
+          /^[[:space:]]*host[[:space:]]*=/ {
+            s/.*/host = "0.0.0.0"/
+            a eip = "127.0.0.1"
+          }
+        }' /etc/opensandbox/config.toml > /tmp/opensandbox.toml
+        exec opensandbox-server --config /tmp/opensandbox.toml
+    environment:
+      OPENSANDBOX_INSECURE_SERVER: "YES"
+    volumes:
+      - type: bind
+        source: ./sandbox/code-sandbox/opensandbox.toml
+        target: /etc/opensandbox/config.toml
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /var/run/docker.sock
+        target: /var/run/docker.sock
+        bind:
+          create_host_path: false
+      - opensandbox-state:/app/.local
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - |-
+          from urllib.request import urlopen
+          urlopen('http://127.0.0.1:8090/health', timeout=2).close()
+      interval: 5s
+      timeout: 3s
+      retries: 6
+
+  # opensandbox-server publishes its API and every sandbox's execd port on
+  # 127.0.0.1 only, and advertises sandbox endpoints as 127.0.0.1:<port>.
+  # opensandbox-mcp must therefore run where that loopback is the engine
+  # host's: the host network. It serves MCP on this project's bridge gateway
+  # IP, which only the engine host and its containers can reach, and
+  # agentgateway proxies it as a remote target. Same on Docker Desktop and on
+  # a native engine in WSL.
   opensandbox-mcp:
     <<: *image
     network_mode: host
+    depends_on:
+      opensandbox-server:
+        condition: service_healthy
     # Retries until the bridge address above exists, e.g. after an engine restart.
     restart: unless-stopped
     entrypoint: ["uvx"]
@@ -67,3 +119,10 @@ services:
       - http
       - --request-timeout-seconds
       - "600"
+
+volumes:
+  # SQLite state of opensandbox-server. The explicit name keeps the volume of
+  # the former standalone dws-code-opensandbox project, so existing sandbox
+  # records survive the move into this file.
+  opensandbox-state:
+    name: dws-code-opensandbox_state
