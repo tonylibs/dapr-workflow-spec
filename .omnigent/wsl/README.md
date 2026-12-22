@@ -175,7 +175,7 @@ reinstall, the old daemon is still running. Stop it with `kill <pid>`.
 
 The DWS orchestrator declares only `dws_gateway` as an external MCP tool source.
 Specialists have no direct MCP declarations; send them the results of gateway
-lookups when they need documentation. The exa, context7 and opensandbox keys and
+lookups when they need documentation. The exa, context7, opensandbox and notion keys and
 hosts live in the gateway (`../../.agentgateway`), so no sandbox egress rule or
 key passthrough is needed for them.
 

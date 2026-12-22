@@ -26,6 +26,7 @@ services:
     environment:
       EXA_API_KEY: ${EXA_API_KEY:-}
       CONTEXT7_API_KEY: ${CONTEXT7_API_KEY:-}
+      NOTION_TOKEN: ${NOTION_TOKEN:-}
     ports:
       - "127.0.0.1:17321:17321"
       - "127.0.0.1:17322:17322"

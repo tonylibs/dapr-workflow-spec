@@ -9,10 +9,6 @@ web_search = "live"
 command = "npx"
 args = ["-y", "@modelcontextprotocol/server-github"]
 
-[mcp_servers.notion]
-command = "npx"
-args = ["-y", "mcp-remote", "https://mcp.notion.com/mcp"]
-
 [mcp_servers.kubernetes]
 command = "npx"
 args = ["-y", "kubernetes-mcp-server@latest", "--config", ".codex/kubernetes-mcp.toml"]
@@ -94,6 +90,6 @@ config_file = "agents/platform-deployment-developer.toml"
 
 [mcp_servers.dws-gateway]
 url = "http://127.0.0.1:17321/mcp"
-# The gateway proxies exa, context7 and opensandbox (../.agentgateway). Sandbox
+# The gateway proxies exa, context7, opensandbox and notion (../.agentgateway). Sandbox
 # builds/tests can run for minutes.
 tool_timeout_sec = 900

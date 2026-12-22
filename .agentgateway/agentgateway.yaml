@@ -17,6 +17,7 @@ mcp:
         - 'mcp.tool.target == "exa"'
         - 'mcp.tool.target == "context7"'
         - 'mcp.tool.target == "opensandbox"'
+        - 'mcp.tool.target == "notion"'
   targets:
     # Remote targets mirror the exa/context7 entries in ../.mcp.json.
     - name: exa
@@ -37,3 +38,11 @@ mcp:
     - name: opensandbox
       mcp:
         host: http://172.31.250.1:17323/mcp
+    # Notion's self-hosted server over stdio, spawned by the gateway on first
+    # use. It reads NOTION_TOKEN (an ntn_ integration token) from the
+    # environment the gateway passes through from ../compose.yaml. The hosted
+    # mcp.notion.com needs browser OAuth, or a Business/Enterprise MCP token.
+    - name: notion
+      stdio:
+        cmd: npx
+        args: ["-y", "@notionhq/notion-mcp-server@2.7.0"]
