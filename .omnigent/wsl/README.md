@@ -175,9 +175,10 @@ reinstall, the old daemon is still running. Stop it with `kill <pid>`.
 
 The DWS orchestrator declares only `dws_gateway` as an external MCP tool source.
 Specialists have no direct MCP declarations; send them the results of gateway
-lookups when they need documentation. The exa, context7, opensandbox and notion keys and
-hosts live in the gateway (`../../.agentgateway`), so no sandbox egress rule or
-key passthrough is needed for them.
+lookups when they need documentation. The keys, hosts and kubeconfig of every
+gateway target (exa, context7, opensandbox, notion, github, kubernetes,
+sequential-thinking) live in the gateway (`../../.agentgateway`), so no sandbox
+egress rule or key passthrough is needed for them.
 
 OmniGent 0.24 reads native MCP inheritance from its user-level configuration,
 not from an agent bundle. To launch DWS with inherited Claude/Codex MCPs disabled

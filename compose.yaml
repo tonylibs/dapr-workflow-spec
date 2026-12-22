@@ -27,6 +27,11 @@ services:
       EXA_API_KEY: ${EXA_API_KEY:-}
       CONTEXT7_API_KEY: ${CONTEXT7_API_KEY:-}
       NOTION_TOKEN: ${NOTION_TOKEN:-}
+      GITHUB_PERSONAL_ACCESS_TOKEN: ${GITHUB_PERSONAL_ACCESS_TOKEN:-}
+    # The `kubernetes` MCP target reaches the local cluster's API server on the
+    # engine host under this name, which Docker Desktop's certificate is valid for.
+    extra_hosts:
+      - "kubernetes:host-gateway"
     ports:
       - "127.0.0.1:17321:17321"
       - "127.0.0.1:17322:17322"
@@ -39,6 +44,15 @@ services:
         source: ./.agentgateway
         target: /etc/dws-agentgateway
         read_only: true
+      # Single-context kubeconfig written by scripts/dws-gateway-kubeconfig.sh,
+      # never the host's ~/.kube/config (it may list remote clusters). If it
+      # is missing, only the `kubernetes` target fails.
+      - type: bind
+        source: ${DWS_GATEWAY_KUBE_DIR:-${HOME}/.kube/dws-gateway}
+        target: /etc/dws-kube
+        read_only: true
+        bind:
+          create_host_path: true
 
   # The DWS code-execution OpenSandbox server: the backend behind
   # opensandbox-mcp (sandbox/code-sandbox/execution.md). It creates sandboxes

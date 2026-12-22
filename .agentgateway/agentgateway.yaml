@@ -18,6 +18,9 @@ mcp:
         - 'mcp.tool.target == "context7"'
         - 'mcp.tool.target == "opensandbox"'
         - 'mcp.tool.target == "notion"'
+        - 'mcp.tool.target == "github"'
+        - 'mcp.tool.target == "kubernetes"'
+        - 'mcp.tool.target == "sequential-thinking"'
   targets:
     # Remote targets mirror the exa/context7 entries in ../.mcp.json.
     - name: exa
@@ -46,3 +49,26 @@ mcp:
       stdio:
         cmd: npx
         args: ["-y", "@notionhq/notion-mcp-server@2.7.0"]
+    # GitHub's hosted server, authenticated with a personal access token as a
+    # bearer token. The token's scopes decide what agents may do; add an
+    # `X-MCP-Readonly: "true"` header below to expose read tools only.
+    # A header, not backendAuth: agentgateway refuses to start when a
+    # backendAuth key expands to empty, so an unset token would take down
+    # every target; this way only github fails (401, failOpen).
+    - name: github
+      mcp:
+        host: https://api.githubcopilot.com/mcp/
+      policies:
+        requestHeaderModifier:
+          set:
+            Authorization: Bearer ${GITHUB_PERSONAL_ACCESS_TOKEN}
+    # Read-only, single-cluster access to the local cluster: settings in
+    # kubernetes-mcp.toml, kubeconfig from ../scripts/dws-gateway-kubeconfig.sh.
+    - name: kubernetes
+      stdio:
+        cmd: npx
+        args: ["-y", "kubernetes-mcp-server@0.2.0", "--config", "/etc/dws-agentgateway/kubernetes-mcp.toml"]
+    - name: sequential-thinking
+      stdio:
+        cmd: npx
+        args: ["-y", "@modelcontextprotocol/server-sequential-thinking@2.2.2"]
