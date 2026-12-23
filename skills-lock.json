@@ -91,22 +91,25 @@
       "sourceType": "github"
     },
     "opensandbox-exec": {
-      "commit": "98e02ca3d0d86adfed0164238f179f674c9f695e",
-      "computedHash": "ddd70432d260085fe0c0060456eae38dc20fc2d9c11f92a6057ae9124ba82f84",
+      "commit": "b6b4249de957c012905c61faee91dde9fb87b6af",
+      "computedHash": "0298fde26626e9e90bfe1fcb899d5381f51067a095639e8592707ccb1613a15d",
+      "ref": "claude/inspiring-montalcini-8b160e",
       "skillPath": "plugins/opensandbox/skills/opensandbox-exec/SKILL.md",
       "source": "tonylibs/agent-skills",
       "sourceType": "github"
     },
     "opensandbox-sandboxes": {
-      "commit": "98e02ca3d0d86adfed0164238f179f674c9f695e",
-      "computedHash": "f2e675c04821bf4aad483f78c66ae4d826a536fcd425934bd07c7d0a342e018c",
+      "commit": "b6b4249de957c012905c61faee91dde9fb87b6af",
+      "computedHash": "9815dc8c342c8de81752d35e815e25d6821155a29d3b790f0ffa5efa9df053e5",
+      "ref": "claude/inspiring-montalcini-8b160e",
       "skillPath": "plugins/opensandbox/skills/opensandbox-sandboxes/SKILL.md",
       "source": "tonylibs/agent-skills",
       "sourceType": "github"
     },
     "opensandbox-server": {
-      "commit": "98e02ca3d0d86adfed0164238f179f674c9f695e",
-      "computedHash": "c49bfbb1afd07906188513d355966aa8f8f8133ad190db132cd5d9345a37046c",
+      "commit": "b6b4249de957c012905c61faee91dde9fb87b6af",
+      "computedHash": "0d4ddd2f81fefc122b33f45c017d06f68ee2d2adcf9dcdfc6d5eafb2a706e574",
+      "ref": "claude/inspiring-montalcini-8b160e",
       "skillPath": "plugins/opensandbox/skills/opensandbox-server/SKILL.md",
       "source": "tonylibs/agent-skills",
       "sourceType": "github"
