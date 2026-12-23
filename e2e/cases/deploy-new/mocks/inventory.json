@@ -1,0 +1,15 @@
+{
+  "request": {
+    "method": "POST",
+    "url": "/deploy-new/inventory",
+    "bodyPatterns": [
+      { "matchesJsonPath": "$[?(@.orderId == 'o-1001')]" },
+      { "matchesJsonPath": "$[?(@.qty == 2)]" }
+    ]
+  },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "application/json" },
+    "jsonBody": { "orderId": "o-1001", "inStock": true, "reserved": 2 }
+  }
+}

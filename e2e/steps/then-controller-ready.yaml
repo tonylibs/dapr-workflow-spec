@@ -1,0 +1,15 @@
+# Then GET /workflows/<workflow> reports READY with one version and <stepService> listed
+#   bindings: workflow, stepService
+apiVersion: chainsaw.kyverno.io/v1alpha1
+kind: StepTemplate
+metadata:
+  name: then-controller-ready
+spec:
+  try:
+    - script:
+        env:
+          - { name: WORKFLOW, value: ($workflow) }
+          - { name: STEP, value: ($stepService) }
+        content: |
+          "$E2E_ROOT/lib/hurl.sh" workflow-ready.hurl --variable "workflow=$WORKFLOW" \
+            --variable "step=$STEP" --variable "versionId=$(jq -r .body.versionId .state/deploy.json)"

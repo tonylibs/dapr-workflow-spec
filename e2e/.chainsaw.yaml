@@ -1,0 +1,19 @@
+# Chainsaw settings for the DWS e2e suite. Namespace and kube context come from test.sh.
+apiVersion: chainsaw.kyverno.io/v1alpha2
+kind: Configuration
+metadata:
+  name: dws-e2e
+spec:
+  timeouts:
+    apply: 30s
+    assert: 5m      # image pulls + Knative revisions on a fresh kind cluster are slow
+    error: 3m
+    cleanup: 3m
+    delete: 3m
+    exec: 5m        # Hurl polling (retry) lives inside script operations
+  execution:
+    parallel: 1     # cases share one namespace and one WireMock
+  report:
+    format: JUNIT-TEST
+    path: reports
+    name: chainsaw-report

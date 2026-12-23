@@ -1,0 +1,42 @@
+# L1 deploy-new: deploying a brand-new workflow creates its whole stack, and it runs.
+# Each step is a sentence; its mechanics live in ../../steps/<name>.yaml.
+# Run: make -C e2e test CASE=deploy-new
+apiVersion: chainsaw.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: deploy-new
+spec:
+  description: L1 - deploy a new workflow, its stack becomes ready, and an instance completes.
+  bindings:
+    - { name: case, value: deploy-new }
+    - { name: workflow, value: orders }          # document.name in workflow.yaml
+    - { name: stepService, value: check-inventory }   # app-id of the call: http task
+  steps:
+    # Given
+    - name: Given no workflow "orders" is deployed
+      use: { template: ../../steps/given-no-workflow.yaml }
+    - name: Given the inventory service has received no requests
+      use: { template: ../../steps/given-fresh-mocks.yaml }
+
+    # When I deploy
+    - name: When I deploy workflow.yaml
+      use: { template: ../../steps/when-deploy.yaml }
+    - name: Then it is created as a new version (201)
+      use: { template: ../../steps/then-deploy-response.yaml }
+    - name: Then its ConfigMap, orchestrator and step service are ready
+      use: { template: ../../steps/then-stack-ready.yaml }
+    - name: Then the controller reports it READY
+      use: { template: ../../steps/then-controller-ready.yaml }
+
+    # When I run it
+    - name: When I start an instance with input.json
+      use: { template: ../../steps/when-start-instance.yaml }
+    - name: Then the instance completes with expected-output.json
+      use: { template: ../../steps/then-instance-completed.yaml }
+    - name: Then the inventory service was called once
+      use:
+        template: ../../steps/then-mock-called.yaml
+        with:
+          bindings:
+            - { name: method, value: POST }
+            - { name: url, value: /deploy-new/inventory }

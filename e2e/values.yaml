@@ -1,0 +1,21 @@
+# Overrides for chart release 1.2.0 (oci://ghcr.io/tonylibs/charts/dws --version 1.2.0).
+# Tier 1 = core engine only: controller + orchestrators + Knative step services.
+# Image tags are the chart's own 1.2.0 pins (controller 2.0.0, orchestrator 0.3.0,
+# call-http 0.2.0, run-shell 0.2.0); do not override them here.
+
+# ghcr.io/tonylibs images are private. up.sh creates this Secret from GHCR_USER/GHCR_TOKEN.
+# The chart renders it on the controller and orchestrator ServiceAccounts and on
+# <release>-task, the account the generated Knative step services run as.
+imagePullSecrets:
+  - name: ghcr-pull
+
+# Dapr control plane + Redis come from the chart (dapr.enabled defaults to true).
+# Set E2E_DAPR=external in up.sh to use a Dapr that is already on the cluster instead.
+
+# Not part of Tier 1.
+admin:
+  enabled: false
+postgresql:
+  enabled: false
+scheduleTime:
+  enabled: false
