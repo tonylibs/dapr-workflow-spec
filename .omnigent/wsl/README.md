@@ -174,8 +174,12 @@ reinstall, the old daemon is still running. Stop it with `kill <pid>`.
 ## Network and MCP servers (`claude-sdk` agents)
 
 The DWS orchestrator declares only `dws_gateway` as an external MCP tool source.
-Specialists have no direct MCP declarations; send them the results of gateway
-lookups when they need documentation. The keys, hosts and kubeconfig of every
+The eight component developers (`quarkus`, `java-spring`, `go`, `python`,
+`nodejs`, `dotnet`, `nestjs`, `frontend`) declare it too, with a `tools:`
+allowlist of the gateway's `opensandbox_*` and `context7_*` tools only, because
+[`AGENTS.md`](../../AGENTS.md#agent-code-execution) requires them to build and
+test components in OpenSandbox. The other specialists have no MCP declarations;
+send them the results of gateway lookups when they need them. The keys, hosts and kubeconfig of every
 gateway target (exa, context7, opensandbox, notion, github, kubernetes,
 sequential-thinking) live in the gateway (`../../.agentgateway`), so no sandbox
 egress rule or key passthrough is needed for them.

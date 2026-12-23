@@ -14,6 +14,8 @@ skills:
   - 'api-design'
   - 'python-patterns'
   - 'docker-patterns'
+  - 'opensandbox-exec'
+  - 'opensandbox-sandboxes'
 executor:
   type: omnigent
   # codex: tight edit -> `make lint && make test` loop suits Go codegen.
@@ -37,3 +39,33 @@ os_env:
     # the private codex home, where omnigent symlinks ~/.codex/memories_1.sqlite
     # (not writable here). See .omnigent/wsl/README.md.
     env_passthrough: [CODEX_SQLITE_HOME]
+tools:
+  # AGENTS.md: component builds and tests run in OpenSandbox. Only the
+  # gateway's opensandbox and context7 tools are exposed to this agent.
+  dws_gateway:
+    type: mcp
+    url: http://127.0.0.1:17321/mcp
+    tools:
+      - opensandbox_command_get_logs
+      - opensandbox_command_get_status
+      - opensandbox_command_interrupt
+      - opensandbox_command_run
+      - opensandbox_file_create_directories
+      - opensandbox_file_delete
+      - opensandbox_file_delete_directories
+      - opensandbox_file_move
+      - opensandbox_file_read
+      - opensandbox_file_replace_contents
+      - opensandbox_file_search
+      - opensandbox_file_write
+      - opensandbox_sandbox_connect
+      - opensandbox_sandbox_create
+      - opensandbox_sandbox_get_endpoint
+      - opensandbox_sandbox_get_info
+      - opensandbox_sandbox_get_metrics
+      - opensandbox_sandbox_healthcheck
+      - opensandbox_sandbox_kill
+      - opensandbox_sandbox_list
+      - opensandbox_sandbox_renew
+      - context7_resolve-library-id
+      - context7_query-docs

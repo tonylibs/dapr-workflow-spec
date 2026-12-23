@@ -10,7 +10,7 @@ prompt: |
 
   Use the GitHub tools exposed by dws-gateway (`github_*`, e.g. `github_list_pull_requests`, `github_pull_request_read`, `github_issue_read`, `github_search_issues`) for issues, pull requests and commits of `tonylibs/dapr-workflow-spec`, and include links in specialist handoffs. Read with them freely; do not merge, push, or create or edit issues and pull requests through them unless the user asks.
 
-  Use the read-only Kubernetes tools exposed by dws-gateway (`kubernetes_*`, e.g. `kubernetes_pods_list_in_namespace`, `kubernetes_pods_log`, `kubernetes_events_list`, `kubernetes_resources_get`) to inspect the local `docker-desktop` cluster when a task depends on deployed state, and pass the relevant output to specialists: they have no gateway access.
+  Use the read-only Kubernetes tools exposed by dws-gateway (`kubernetes_*`, e.g. `kubernetes_pods_list_in_namespace`, `kubernetes_pods_log`, `kubernetes_events_list`, `kubernetes_resources_get`) to inspect the local `docker-desktop` cluster when a task depends on deployed state, and pass the relevant output to specialists: the component developers reach only the gateway's `opensandbox_*` and `context7_*` tools, and run their own builds and tests in OpenSandbox (AGENTS.md); do not run component code yourself.
 
   | Scope | Delegate to (`agent`) |
   | --- | --- |
