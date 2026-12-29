@@ -71,7 +71,11 @@ Windows: use `mvnw.cmd`; POSIX shells (Git Bash): use `./mvnw`.
   as JSON). Same content → same version → idempotent no-op. The ConfigMap stores the text *verbatim*;
   only the hash uses the canonical form.
 - **Definition ConfigMaps are immutable**, so they are created only when absent. Everything else is
-  applied with `createOr(NonDeletingOperation::update)`.
+  applied with `createOr(NonDeletingOperation::update)` — a full replace. Knative Services first get
+  the live `serving.knative.dev/creator`/`lastModifier` annotations copied on
+  (`StackApplier.applyKnativeService`): Knative's webhook stamps them on create and denies an update
+  that drops `creator` (issue #182). The CRUD mock server has no webhook, so only a live cluster
+  catches a regression here.
 - **Knative Service names are NOT version-suffixed** — the name is the Dapr `app-id` the orchestrator
   invokes, so it must be stable. A new version *updates* the same object and re-labels it to the new
   version; that is what makes label-scoped GC of the old version safe. Steps dropped in the new version

@@ -172,6 +172,37 @@ class StackApplierTest {
   }
 
   @Test
+  @DisplayName("re-applying keeps the creator/lastModifier annotations Knative stamped on create")
+  void reapplyPreservesKnativeUserInfoAnnotations() {
+    DeploymentPlan plan = compiler.compile(fixture("order.yaml"));
+    applier.apply(plan);
+    // Knative's webhook stamps these on create and rejects an update that drops `creator` (or
+    // changes `lastModifier` without a spec change). The mock server has no webhook, so stamp
+    // them by hand to stand in for it.
+    var services =
+        client.genericKubernetesResources(ResourceContexts.KNATIVE_SERVICE).inNamespace(NAMESPACE);
+    services
+        .withName("check-inventory")
+        .edit(
+            live -> {
+              live.getMetadata()
+                  .getAnnotations()
+                  .putAll(
+                      Map.of(
+                          "serving.knative.dev/creator", "system:serviceaccount:dws:creator",
+                          "serving.knative.dev/lastModifier",
+                              "system:serviceaccount:dws:modifier"));
+              return live;
+            });
+
+    applier.apply(plan);
+
+    assertThat(services.withName("check-inventory").get().getMetadata().getAnnotations())
+        .containsEntry("serving.knative.dev/creator", "system:serviceaccount:dws:creator")
+        .containsEntry("serving.knative.dev/lastModifier", "system:serviceaccount:dws:modifier");
+  }
+
+  @Test
   @DisplayName("a synthesized Knative Service carries dws.io/step-type distinguishing its kind")
   void knativeServiceCarriesStepTypeLabel() {
     DeploymentPlan callPlan = compiler.compile(fixture("order.yaml"));
