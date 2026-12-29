@@ -76,16 +76,24 @@ pull-secret override.
 ### D6: Readiness
 
 - **When**: right after the functions are applied, before step services, the orchestrator and draining.
-  A failed version leaves the previous one running.
 - **What**: the Knative Service's `Ready` condition, only when `status.observedGeneration` equals
-  `metadata.generation`.
+  `metadata.generation`. The reason is taken from `ConfigurationsReady`: on a live cluster the message of
+  `Ready` was only `Configuration "x" does not have any ready Revision.`
 - **Fail early, but not on the first `False`**: Knative reports `False` for a pod that cannot be
   scheduled yet, or a sidecar that crashed once. `False` for longer than a 15 s grace period is a
   failure. That covers a second start attempt, since the kubelet's first back-off is 10 s.
 - **Bound**: one deadline for the version, 90 s by default (`dws.jq.ready-timeout`). `dws-jq` retries its
   secrets for up to 60 s before it exits, so a shorter bound would hide the real reason.
-- **Message**: each failed function's owner, site and Knative message, cut to a maximum length.
-- **HTTP status**: `422` when a function failed, `504` when the time ran out.
+- **Message**: each failed function's owner, site and Knative message. Both the length of a reason and
+  the number of functions listed are limited.
+- **Missing Secret grant**: `dws-jq` exits after 60 s, but Knative keeps the status `Unknown`, so the
+  deploy ends at the deadline. The message then names the Secrets the function reads and the account that
+  must be able to read them.
+- **HTTP status**: `422` when a function failed, `504` when the time ran out, `409` for D8.
+- **Undo on failure**: the deployer remembers each resource it is about to change. If the deploy fails, it
+  restores those that existed and deletes those that did not. Dapr points `<app-id>-dapr` at the newest
+  revision's pods, whether or not they are ready. In a live test, a bad new expression made the running
+  version's calls fail within 15 s, and restoring the old Service fixed them in about 8 s.
 - **Alternative rejected**: read pod logs. That needs a `pods/log` permission for text that Knative
   already copies into the status.
 
@@ -93,12 +101,29 @@ pull-secret override.
 
 They carry `dws.io/step-type: jq`, and `StackReader` leaves them out of a version's step list.
 
+### D8: One name, several deploys
+
+The Service name is the site's app ID, so two workflows, or two versions being deployed at once, can want
+the same Service.
+- Another workflow already owns it: fail before anything is applied, naming that workflow.
+- A newer deploy replaces it during the wait: fail as superseded, and do not undo what is no longer ours.
+
 ## Risks / Trade-offs
 
 - [A deploy blocks for up to 90 s, longer than some proxies wait] → The bound is a setting. The
   deploy-failed event is published even if the client has gone.
 - [A function's app ID is not version-scoped, so a new version updates the Service in place, as steps
-  do today] → Knative keeps routing to the last ready revision when the new one fails.
+  do today] → A failed deploy is undone (D6). While a deploy is running, the running version's calls to a
+  changed function can still fail or reach the new expression.
+- [An in-cluster client can call a function directly, past the access policy, and read what the
+  expression returns] → Not closed here; the Service is only made `cluster-local`. ADR 0016 forbids
+  planning `$secrets` sites until `dws-jq` checks Dapr's app API token.
+- [A version that fails after its functions are ready, on a step or the orchestrator, is not undone] → The
+  running version then calls the new functions, as it already does with steps updated in place. The next
+  good deploy overwrites them, or the workflow's deletion removes them.
+- [Two deploys of one workflow at the same time are not serialized] → Version labels stop a deploy from
+  undoing a different version, but the check and the write are not atomic, and two posts of the same
+  definition share a label. Posting again repairs the state.
 - [mTLS off denies every call] → Fail closed on purpose; the chart keeps Dapr's default, mTLS on.
 - [The crash reason is the end of the container's log] → `dws-jq` redacts secret values before it logs.
 - [The Kubernetes grant covers the account, not one function] → A function's sidecar still serves only

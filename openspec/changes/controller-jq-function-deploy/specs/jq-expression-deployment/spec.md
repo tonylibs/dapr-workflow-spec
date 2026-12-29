@@ -36,6 +36,7 @@ For each expression function the controller SHALL apply one Knative Service that
 - is named after, and has as its Dapr app ID, the site's app ID;
 - runs the configured `dws-jq` image as the configured `dws-jq` ServiceAccount;
 - carries the version's labels plus `dws.io/step-type: jq`;
+- is labelled `networking.knative.dev/visibility: cluster-local`;
 - has a readiness probe on `GET /healthz` and no liveness probe.
 
 Its env SHALL follow the `dws-jq` configuration contract:
@@ -49,8 +50,9 @@ Its env SHALL follow the `dws-jq` configuration contract:
 | `JQ_SITE` | the site's ID | always |
 | `DWS_LOG_FORMAT` | the controller's configured log format | always |
 
-`PORT`, `DAPR_HTTP_PORT` and `DAPR_API_TOKEN` SHALL NOT be rendered: Knative and the Dapr injector set
-them. A test SHALL compare the names and value shapes with `dws-jq/testdata/contract/`.
+The container SHALL receive every value verbatim, including `$(` and `$$`, which Kubernetes would
+otherwise expand. `PORT`, `DAPR_HTTP_PORT` and `DAPR_API_TOKEN` SHALL NOT be rendered: Knative and the
+Dapr injector set them. A test SHALL compare the names and value shapes with `dws-jq/testdata/contract/`.
 
 #### Scenario: Plain site
 - **GIVEN** a site with no variables and no secrets
@@ -67,7 +69,7 @@ them. A test SHALL compare the names and value shapes with `dws-jq/testdata/cont
 - **WHEN** a deployed version with expression functions is read through `GET /workflows/{name}`
 - **THEN** its step list does not contain the functions
 
-### Requirement: Only the caller can invoke a function
+### Requirement: Dapr invocation of a function is limited to its caller
 
 Each function SHALL have exactly one Dapr Configuration, referenced by `dapr.io/config`. Its access
 control SHALL deny by default and allow only `POST /run` from the caller's app ID, in the caller's
@@ -118,12 +120,14 @@ version, the controller SHALL wait until every function's latest revision is rea
 timeout SHALL bound the wait for the whole version, whatever the number of sites. A status that
 describes an older generation of the Knative Service SHALL be ignored.
 
-- A function that stays not-ready for longer than a short grace period SHALL fail the deploy without
-  waiting for the timeout.
+- A function that reports `Ready=False` for longer than a short grace period SHALL fail the deploy
+  without waiting for the timeout.
 - A function that is not ready when the timeout ends SHALL fail the deploy.
 - The failure SHALL use the existing deploy-failed path, and its message SHALL name, for each failed
   function, the owner, the site and the reason Knative reports. For a crashed `dws-jq`, that reason is
   the end of its log. The message length SHALL be bounded.
+- When a function that reads secrets is not ready at the timeout, the message SHALL also name those
+  Secrets and the ServiceAccount that must be able to read them.
 - A version without expression functions SHALL NOT wait.
 
 #### Scenario: Bad expression
@@ -148,6 +152,39 @@ describes an older generation of the Knative Service SHALL be ignored.
 - **GIVEN** an updated Knative Service whose status still describes the previous generation as ready
 - **WHEN** the controller checks it
 - **THEN** it does not count as ready
+
+### Requirement: A failed function deploy is undone
+
+When deploying the functions fails, the controller SHALL restore every function resource that existed
+before to its previous content, and delete every one that did not. It SHALL NOT change a resource that
+another deploy has replaced since. The original failure SHALL be the one reported.
+
+#### Scenario: The new version breaks a site the running version uses
+- **GIVEN** a running version with a site, and a new version whose expression for that site is invalid
+- **WHEN** the new version is deployed
+- **THEN** the deploy fails, and the site's Knative Service has the running version's content and labels
+
+#### Scenario: A new site fails
+- **GIVEN** a site that no deployed version has
+- **WHEN** its function fails to start
+- **THEN** its Knative Service and Configuration do not remain
+
+### Requirement: A function is not taken from another deploy
+
+A function whose name belongs to another workflow's Knative Service, or to one the controller does not
+manage, SHALL fail the deploy before any function resource is applied, with a message that names the site
+and the owner. When another version replaces a function during the wait, the deploy SHALL fail as
+superseded and SHALL leave that version's resources unchanged.
+
+#### Scenario: Another workflow owns the name
+- **GIVEN** workflow `a` has a function `check-jq-if`
+- **WHEN** workflow `b` is deployed with a site that has the same app ID
+- **THEN** the deploy fails with a message that names workflow `a`, and the Service is unchanged
+
+#### Scenario: Superseded during the wait
+- **GIVEN** a deploy that is waiting for a function
+- **WHEN** the Knative Service is updated by another version and becomes ready
+- **THEN** the waiting deploy fails, and neither drains nor changes the other version
 
 ### Requirement: Functions are removed with their version
 
