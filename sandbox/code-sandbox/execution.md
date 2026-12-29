@@ -1,6 +1,12 @@
 # DWS OpenSandbox execution
 
-Running code in a sandbox needs Git, Docker Desktop (Docker CLI context `desktop-linux`), `uv`, and the OpenSandbox MCP tools (the `dws-gateway` `opensandbox_*` tools). The execution profile contains no host bind mounts, Docker socket, Kubernetes credentials, or SSH bootstrap.
+Running code in a sandbox needs Git, Docker Desktop (Docker CLI context `desktop-linux`), `uv`, and the OpenSandbox MCP tools (the `dws-gateway` `opensandbox_*` tools). The execution profile adds no host bind mounts, Docker socket, Kubernetes credentials, or SSH bootstrap to a sandbox by default.
+
+The server configuration allows one host folder to be mounted on request: `allowed_host_paths` in
+[opensandbox.toml](opensandbox.toml) names `/home/tonix/projects/dapr-workflow-spec`, a checkout on
+one developer's machine. A sandbox that mounts it can change or delete the files in it, including
+uncommitted work. The server refuses every other host path. The steps below do not use a mount; they
+[upload a snapshot](#transfer-the-current-worktree).
 
 Sandboxes run as containers on the running Docker Desktop, the same daemon the [agent-sandbox](../agent-sandbox) server uses. The profile publishes sandbox ports on `127.0.0.1` only (`publish_host`), where the MCP client and the CLI reach them.
 
