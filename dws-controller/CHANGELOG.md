@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.1.1](https://github.com/tonylibs/dapr-workflow-spec/compare/dws-controller-v2.1.0...dws-controller-v2.1.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* **controller:** keep Knative user-info annotations when re-applying a step ([4aa7bb6](https://github.com/tonylibs/dapr-workflow-spec/commit/4aa7bb6c57e826b869455b7ac529bf31701e9de6))
+* **controller:** keep Knative user-info annotations when re-applying a step ([6b8a6e6](https://github.com/tonylibs/dapr-workflow-spec/commit/6b8a6e69c0817ab579af4741b3c445169f3c02a5)), closes [#182](https://github.com/tonylibs/dapr-workflow-spec/issues/182)
+
 ## [2.1.0](https://github.com/tonylibs/dapr-workflow-spec/compare/dws-controller-v2.0.0...dws-controller-v2.1.0) (2026-11-30)
 
 
