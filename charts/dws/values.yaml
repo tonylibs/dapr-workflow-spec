@@ -220,6 +220,14 @@ auth:
         # <release>-schedule-time-dapr-api-token otherwise). The scheduler container receives it
         # as DAPR_API_TOKEN for its jobs, state and service-invocation calls to that sidecar.
         existingSecret: ""
+    jq:
+      appApi:
+        # Existing Secret (key `token`) for the token that every dws-jq expression function
+        # requires on POST /run (Secret <release>-jq-app-api-token otherwise), so that only its own
+        # sidecar can call it. The controller gets the Secret's name, not the token. Without it
+        # (auth.enabled=false) the controller refuses jq expressions that read $secrets. Must
+        # differ from every other token Secret.
+        existingSecret: ""
 
 # Apache APISIX (auth roadmap §2b, docs/roadmaps/dws-auth.md): the optional Gateway API data
 # plane + ingress controller backing the shared console/admin front door (see apiGateway below).
