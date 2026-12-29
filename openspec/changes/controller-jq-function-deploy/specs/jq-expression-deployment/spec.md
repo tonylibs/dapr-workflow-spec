@@ -1,0 +1,187 @@
+## ADDED Requirements
+
+### Requirement: Expression functions are planned by one reusable step
+
+Owning component: `dws-controller`.
+
+The controller SHALL provide one pure, framework-free step that turns a list of expression sites into
+the expression functions of a workflow version. Its inputs are the sites, a caller for each site, and
+the secret names declared in `use.secrets`. A caller is a Dapr app ID and, optionally, a namespace. The
+caller SHALL be supplied by whoever invokes the step and SHALL NOT be derived from the site's owner
+path. The step SHALL NOT depend on the active compiler strategy.
+
+A site that reads a `$secrets` name not declared in `use.secrets` SHALL be a compile error that names
+the owner, the site and the secret. All such errors SHALL be collected and reported together.
+
+#### Scenario: Caller is an input
+- **GIVEN** a site owned by `guard.catch`
+- **WHEN** the step is given the caller `guard` for that site
+- **THEN** the function admits `guard`, not an app ID derived from `guard.catch`
+
+#### Scenario: Undeclared secret
+- **GIVEN** a site with ID `fulfillOrder.jq.from`, owner `fulfillOrder` and site `from` that reads
+  `$secrets["api-token"]`, and a definition whose `use.secrets` does not list `api-token`
+- **WHEN** the step runs
+- **THEN** it fails with a compile error containing
+  `expression site 'fulfillOrder.jq.from' (owner 'fulfillOrder', site 'from') reads $secrets name 'api-token', which is not declared in use.secrets`
+
+#### Scenario: Every undeclared secret is reported at once
+- **GIVEN** two sites that each read an undeclared secret
+- **WHEN** the step runs
+- **THEN** one compile error lists both
+
+### Requirement: Each function is one Dapr-enabled Knative Service
+
+For each expression function the controller SHALL apply one Knative Service that:
+- is named after, and has as its Dapr app ID, the site's app ID;
+- runs the configured `dws-jq` image as the configured `dws-jq` ServiceAccount;
+- carries the version's labels plus `dws.io/step-type: jq`;
+- has a readiness probe on `GET /healthz` and no liveness probe.
+
+Its env SHALL follow the `dws-jq` configuration contract:
+
+| Variable | Value | Present |
+|---|---|---|
+| `JQ_EXPRESSION` | the site's expression | always |
+| `JQ_VARIABLES` | the site's variables, as a JSON array in site order | when there is at least one |
+| `JQ_TIMEOUT` | `5s` | always |
+| `JQ_SECRET_STORE` | the version's secret store Component name | only when the site reads `$secrets` |
+| `JQ_SITE` | the site's ID | always |
+| `DWS_LOG_FORMAT` | the controller's configured log format | always |
+
+`PORT`, `DAPR_HTTP_PORT` and `DAPR_API_TOKEN` SHALL NOT be rendered: Knative and the Dapr injector set
+them. A test SHALL compare the names and value shapes with `dws-jq/testdata/contract/`.
+
+#### Scenario: Plain site
+- **GIVEN** a site with no variables and no secrets
+- **WHEN** it is rendered
+- **THEN** its env has neither `JQ_VARIABLES` nor `JQ_SECRET_STORE`
+
+#### Scenario: Rendered env matches the contract fixtures
+- **GIVEN** the sites described by the `dws-jq/testdata/contract/` fixtures
+- **WHEN** they are rendered
+- **THEN** every rendered `JQ_*` and `DWS_*` name appears in a fixture
+- **AND** `JQ_EXPRESSION`, `JQ_VARIABLES` and `JQ_SITE` equal the fixture's values
+
+#### Scenario: Functions are not workflow steps
+- **WHEN** a deployed version with expression functions is read through `GET /workflows/{name}`
+- **THEN** its step list does not contain the functions
+
+### Requirement: Only the caller can invoke a function
+
+Each function SHALL have exactly one Dapr Configuration, referenced by `dapr.io/config`. Its access
+control SHALL deny by default and allow only `POST /run` from the caller's app ID, in the caller's
+namespace, or in the version's namespace when the caller names none.
+
+#### Scenario: Access policy
+- **GIVEN** a site with caller `process-items`
+- **WHEN** its Configuration is rendered for namespace `flows`
+- **THEN** `accessControl.defaultAction` is `deny`
+- **AND** its only policy names `process-items` in `flows`, denies by default, and allows `POST` on
+  `/run`
+
+### Requirement: A function can read only the secrets its expression names
+
+When at least one site reads `$secrets`, the controller SHALL apply the version's secret store: a
+`secretstores.kubernetes` Component named `<definition resource>-secrets`, scoped to the app IDs of the
+sites that read secrets. When no site does, it SHALL NOT be created.
+
+Every function's Configuration SHALL deny the sidecar's built-in `kubernetes` store. A function that
+reads secrets SHALL also deny the version's store by default and allow exactly the names its expression
+uses. The controller SHALL NOT read Secret values and SHALL NOT gain permission to read, or to grant
+others permission to read, Secret objects.
+
+#### Scenario: Site with secrets
+- **GIVEN** a site that reads `$secrets["api-token"]`
+- **WHEN** its Configuration is rendered
+- **THEN** the version's store has `defaultAccess: deny` and `allowedSecrets: [api-token]`
+- **AND** the `kubernetes` store has `defaultAccess: deny` and no allowed secrets
+
+#### Scenario: Site without secrets
+- **WHEN** a site that reads no secret is rendered
+- **THEN** its Configuration denies the `kubernetes` store, and the site is not in the version store's
+  scopes
+
+### Requirement: Scale floor is one rule
+
+The Knative `min-scale` of every expression function SHALL come from one rule in the controller. The
+rule SHALL return `1` for every site until roadmap row 2.0d defines which sites are busy.
+
+#### Scenario: Interim floor
+- **WHEN** any site is rendered
+- **THEN** its revision template has `autoscaling.knative.dev/min-scale: "1"`
+
+### Requirement: A function that cannot start fails the version's deploy
+
+After applying the functions, and before applying step services, the orchestrator, or draining an older
+version, the controller SHALL wait until every function's latest revision is ready. One configurable
+timeout SHALL bound the wait for the whole version, whatever the number of sites. A status that
+describes an older generation of the Knative Service SHALL be ignored.
+
+- A function that stays not-ready for longer than a short grace period SHALL fail the deploy without
+  waiting for the timeout.
+- A function that is not ready when the timeout ends SHALL fail the deploy.
+- The failure SHALL use the existing deploy-failed path, and its message SHALL name, for each failed
+  function, the owner, the site and the reason Knative reports. For a crashed `dws-jq`, that reason is
+  the end of its log. The message length SHALL be bounded.
+- A version without expression functions SHALL NOT wait.
+
+#### Scenario: Bad expression
+- **GIVEN** a function whose Knative Service reports `Ready=False` with a message that contains the
+  `dws-jq` startup error
+- **WHEN** the version is deployed
+- **THEN** the deploy fails with a message that names the owner, the site and that error
+- **AND** a deployment-failed event with the same message is published
+- **AND** no orchestrator is created for the version, and the previous version is not drained
+
+#### Scenario: Transient failure
+- **GIVEN** a function that reports `Ready=False` and then `Ready=True` within the grace period
+- **WHEN** the version is deployed
+- **THEN** the deploy succeeds
+
+#### Scenario: Nothing is ever reported
+- **GIVEN** a function whose Knative Service never gets a `Ready` condition
+- **WHEN** the version is deployed
+- **THEN** the deploy fails when the timeout ends, naming the owner and the site
+
+#### Scenario: Stale status
+- **GIVEN** an updated Knative Service whose status still describes the previous generation as ready
+- **WHEN** the controller checks it
+- **THEN** it does not count as ready
+
+### Requirement: Functions are removed with their version
+
+Every resource created for expression functions SHALL carry the version's labels, so that collecting a
+drained version, or deleting a workflow, removes its Knative Services, Configurations and secret store.
+
+#### Scenario: Workflow deletion
+- **GIVEN** a deployed version with a plain site and a secret-reading site
+- **WHEN** the workflow is deleted
+- **THEN** no Knative Service, Dapr Configuration or Dapr Component of that workflow remains
+
+### Requirement: Existing workflows are unaffected
+
+Neither compiler SHALL plan expression functions in this change. For a plan without them, the plan
+JSON, the applied resources and their order SHALL be the same as before.
+
+#### Scenario: Plan JSON
+- **WHEN** a definition that compiled before is compiled and serialized
+- **THEN** the JSON has no expression-function field
+
+### Requirement: The chart provides the image and the identity
+
+Owning component: `charts/dws`.
+
+The chart SHALL configure the controller with the `dws-jq` image and with a dedicated ServiceAccount,
+`<fullname>-jq`, whose pull secrets are the image's override or the global list. The account SHALL have
+no permissions by default. When the operator lists names in `controller.jq.secretNames`, the chart SHALL
+grant the account `get` on exactly those Secrets, and nothing else.
+
+#### Scenario: Default install
+- **WHEN** the chart is rendered with default values
+- **THEN** the `<fullname>-jq` ServiceAccount exists and no Role or RoleBinding refers to it
+
+#### Scenario: Operator allows a Secret
+- **WHEN** the chart is rendered with `controller.jq.secretNames: [api-token]`
+- **THEN** a Role grants `get` on `secrets` with `resourceNames: [api-token]` and is bound only to
+  `<fullname>-jq`
