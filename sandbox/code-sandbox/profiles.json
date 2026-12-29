@@ -1,5 +1,5 @@
 {
-  "workspace": "/workspace/dws",
+  "workspace": "/workspace",
   "defaults": {
     "entrypoint": ["sleep", "infinity"],
     "timeout_seconds": 3600,
