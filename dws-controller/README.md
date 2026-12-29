@@ -35,6 +35,14 @@ deploy restores or removes what it applied.
 | `dws.images.jq` | `DWS_IMAGES_JQ` | `ghcr.io/tonylibs/dws-jq:latest` | Image of every function. |
 | `dws.jq.service-account` | `DWS_JQ_SERVICE_ACCOUNT` | `dws-jq` | Account functions run as. No RBAC by default; `$secrets` needs `get` on the named Secrets. |
 | `dws.jq.ready-timeout` | `DWS_JQ_READY_TIMEOUT` | `PT90S` | One deadline for all of a version's functions. |
+| `dws.jq.app-token-secret` | `DWS_JQ_APP_TOKEN_SECRET` | unset | Name of the Secret (key `token`) with the functions' Dapr app API token. |
+
+With `dws.jq.app-token-secret` set, every function gets `dapr.io/app-token-secret` and `APP_API_TOKEN`
+from that Secret and answers `401` to a call that did not come through its own sidecar. Unset, a version
+with a site that reads `$secrets` answers `422` before anything of its functions is applied, because any
+pod could otherwise call the function directly. The controller uses only the name; the kubelet and the
+Dapr injector resolve the Secret, which must exist in `dws.namespace`. The Helm chart sets it when
+`auth.enabled=true`.
 
 See [k8s/README.md](k8s/README.md) for deployment, RBAC and a worked `POST order.yaml` flow.
 

@@ -64,6 +64,7 @@
             "autoscaling.knative.dev/min-scale" : "1",
             "dapr.io/app-id" : "processitems-jq-while",
             "dapr.io/app-port" : "8080",
+            "dapr.io/app-token-secret" : "dws-jq-app-api-token",
             "dapr.io/config" : "processitems-jq-while-vabc1234-cfg",
             "dapr.io/enabled" : "true",
             "dapr.io/metrics-port" : "9095"
@@ -98,6 +99,15 @@
                 {
                   "name" : "DWS_LOG_FORMAT",
                   "value" : "text"
+                },
+                {
+                  "name" : "APP_API_TOKEN",
+                  "valueFrom" : {
+                    "secretKeyRef" : {
+                      "key" : "token",
+                      "name" : "dws-jq-app-api-token"
+                    }
+                  }
                 }
               ],
               "image" : "ghcr.io/tonylibs/dws-jq:test",
@@ -113,13 +123,13 @@
                 }
               },
               "resources" : {
-                "limits" : {
-                  "memory" : "128Mi",
-                  "cpu" : "250m"
-                },
                 "requests" : {
-                  "memory" : "32Mi",
-                  "cpu" : "50m"
+                  "cpu" : "50m",
+                  "memory" : "32Mi"
+                },
+                "limits" : {
+                  "cpu" : "250m",
+                  "memory" : "128Mi"
                 }
               }
             }

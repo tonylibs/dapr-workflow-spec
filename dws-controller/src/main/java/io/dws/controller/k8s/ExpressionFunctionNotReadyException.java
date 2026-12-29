@@ -10,7 +10,7 @@ public class ExpressionFunctionNotReadyException extends RuntimeException {
     this.timedOut = timedOut;
   }
 
-  /** At least one function reported that it cannot start. */
+  /** At least one function cannot start, or must not be started as configured. */
   public static ExpressionFunctionNotReadyException failed(String message) {
     return new ExpressionFunctionNotReadyException(message, false);
   }

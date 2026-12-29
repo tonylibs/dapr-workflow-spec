@@ -65,7 +65,7 @@ class ExpressionFunctionContractTest {
   }
 
   private static boolean contractName(String name) {
-    return name.startsWith("JQ_") || name.startsWith("DWS_");
+    return name.startsWith("JQ_") || name.startsWith("DWS_") || name.equals("APP_API_TOKEN");
   }
 
   @Test
@@ -98,6 +98,10 @@ class ExpressionFunctionContractTest {
       if (fixture.containsKey("JQ_SITE")) {
         assertThat(rendered).containsEntry("JQ_SITE", fixture.get("JQ_SITE"));
       }
+      assertThat(rendered)
+          .containsEntry(
+              "APP_API_TOKEN",
+              "secretKeyRef:" + ExpressionFunctionFixtures.APP_TOKEN_SECRET + "/token");
       assertThat(rendered.get("JQ_TIMEOUT")).matches("\\d+(ms|s|m)");
       assertThat(rendered).doesNotContainKeys("PORT", "DAPR_HTTP_PORT", "DAPR_API_TOKEN");
     }

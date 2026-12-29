@@ -21,6 +21,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -115,8 +116,29 @@ class ExpressionFunctionSynthesizerTest {
         ExpressionFunctionFixtures.env(synthesizer.services(scenario("plain"), "flows").getFirst());
 
     assertThat(env)
-        .containsOnlyKeys("JQ_EXPRESSION", "JQ_TIMEOUT", "JQ_SITE", "DWS_LOG_FORMAT")
+        .containsOnlyKeys(
+            "JQ_EXPRESSION", "JQ_TIMEOUT", "JQ_SITE", "DWS_LOG_FORMAT", "APP_API_TOKEN")
         .containsEntry("JQ_TIMEOUT", "5s");
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"", "  "})
+  @DisplayName("without an app token Secret neither the annotation nor the variable is rendered")
+  void noAppTokenConfigured(String configured) {
+    ExpressionFunctionSynthesizer withoutToken =
+        new ExpressionFunctionSynthesizer(
+            ExpressionFunctionFixtures.config(Optional.of(configured)));
+
+    GenericKubernetesResource service =
+        withoutToken.services(scenario("plain"), "flows").getFirst();
+
+    assertThat(ExpressionFunctionFixtures.env(service)).doesNotContainKey("APP_API_TOKEN");
+    assertThat(
+            Serialization.jsonMapper()
+                .<JsonNode>valueToTree(service)
+                .at("/spec/template/metadata/annotations")
+                .has("dapr.io/app-token-secret"))
+        .isFalse();
   }
 
   @Test

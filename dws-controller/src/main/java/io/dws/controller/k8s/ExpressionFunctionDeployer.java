@@ -1,5 +1,6 @@
 package io.dws.controller.k8s;
 
+import io.dws.controller.compile.jq.ExpressionSite;
 import io.dws.controller.config.DwsConfig;
 import io.dws.controller.model.DeploymentPlan;
 import io.dws.controller.model.ExpressionFunction;
@@ -39,13 +40,15 @@ public class ExpressionFunctionDeployer {
   /**
    * Returns once every function is ready; does nothing for a plan without functions.
    *
-   * @throws ExpressionFunctionNotReadyException when a function fails or the time runs out
+   * @throws ExpressionFunctionNotReadyException when a function fails, the time runs out, or a
+   *     function would serve secrets without an app API token
    * @throws ExpressionFunctionConflictException when a Service belongs to someone else
    */
   public void deploy(DeploymentPlan plan) {
     if (plan.expressionFunctions().isEmpty()) {
       return;
     }
+    requireAppTokenForSecrets(plan);
     String namespace = config.namespace();
     requireFreeServiceNames(plan, namespace);
     RevertibleApply applies = new RevertibleApply(client, namespace, plan.versionId());
@@ -60,12 +63,38 @@ public class ExpressionFunctionDeployer {
           ResourceContexts.DAPR_COMPONENT,
           synthesizer.secretStore(plan, namespace).stream().toList());
       applyAll(applies, ResourceContexts.KNATIVE_SERVICE, synthesizer.services(plan, namespace));
-      new FunctionReadinessGate(clock, config.jq().readyTimeout(), config.jq().serviceAccount())
+      new FunctionReadinessGate(
+              clock,
+              config.jq().readyTimeout(),
+              config.jq().serviceAccount(),
+              synthesizer.appTokenSecret())
           .await(
               plan.versionId(), plan.expressionFunctions(), appId -> readService(namespace, appId));
     } catch (RuntimeException e) {
       applies.undo(e);
       throw e;
+    }
+  }
+
+  /**
+   * The access policy is enforced in the sidecar, so without a token any pod could call a function
+   * directly and read what it computes from {@code $secrets}.
+   */
+  private void requireAppTokenForSecrets(DeploymentPlan plan) {
+    if (synthesizer.appTokenSecret().isPresent()) {
+      return;
+    }
+    List<String> readers =
+        plan.expressionFunctions().stream()
+            .map(ExpressionFunction::site)
+            .filter(site -> !site.secrets().isEmpty())
+            .map(ExpressionSite::subject)
+            .toList();
+    if (!readers.isEmpty()) {
+      throw ExpressionFunctionNotReadyException.failed(
+          "Expression functions that read $secrets need an app API token; set"
+              + " DWS_JQ_APP_TOKEN_SECRET to the name of a Secret that holds it: "
+              + FunctionMessages.list(readers));
     }
   }
 

@@ -10,6 +10,8 @@ import imports.dev.knative.serving.ServiceSpecTemplateMetadata;
 import imports.dev.knative.serving.ServiceSpecTemplateSpec;
 import imports.dev.knative.serving.ServiceSpecTemplateSpecContainers;
 import imports.dev.knative.serving.ServiceSpecTemplateSpecContainersEnv;
+import imports.dev.knative.serving.ServiceSpecTemplateSpecContainersEnvValueFrom;
+import imports.dev.knative.serving.ServiceSpecTemplateSpecContainersEnvValueFromSecretKeyRef;
 import imports.dev.knative.serving.ServiceSpecTemplateSpecContainersPorts;
 import imports.io.dapr.Component;
 import imports.io.dapr.ComponentProps;
@@ -28,6 +30,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import org.cdk8s.ApiObjectMetadata;
 import org.cdk8s.Chart;
 import org.cdk8s.Testing;
@@ -49,12 +52,23 @@ public class ExpressionFunctionSynthesizer {
   /** Kubelet expands {@code $(VAR)} and reduces {@code $$} in env values. */
   private static final Pattern EXPANDABLE_DOLLAR = Pattern.compile("\\$(?=[$(])");
 
+  /** Env names and Secret key fixed by Dapr's app API token authentication. */
+  private static final String APP_TOKEN_ENV = "APP_API_TOKEN";
+
+  private static final String APP_TOKEN_KEY = "token";
+  private static final String APP_TOKEN_SECRET = "dapr.io/app-token-secret";
+
   private static final ObjectMapper JSON = new ObjectMapper();
 
   private final DwsConfig config;
 
   public ExpressionFunctionSynthesizer(DwsConfig config) {
     this.config = config;
+  }
+
+  /** The Secret with the functions' app API token; empty when none is configured. */
+  Optional<String> appTokenSecret() {
+    return config.jq().appTokenSecret().map(String::strip).filter(name -> !name.isEmpty());
   }
 
   /** One Configuration per function: who may invoke it and which secrets it may read. */
@@ -163,9 +177,9 @@ public class ExpressionFunctionSynthesizer {
   }
 
   /**
-   * The Service's own labels add cluster-local visibility. That only stops external exposure: the
-   * access policy lives in the sidecar, so an in-cluster client calling the pod or the Knative
-   * route directly is not checked.
+   * The Service's own labels add cluster-local visibility. That only stops external exposure, and
+   * the access policy lives in the sidecar: an in-cluster client calling the pod or the Knative
+   * route directly is stopped by the app API token alone.
    */
   private static Map<String, String> serviceLabels(Map<String, String> labels) {
     Map<String, String> service = new LinkedHashMap<>(labels);
@@ -173,7 +187,7 @@ public class ExpressionFunctionSynthesizer {
     return service;
   }
 
-  private static Map<String, String> annotations(DeploymentPlan plan, ExpressionSite site) {
+  private Map<String, String> annotations(DeploymentPlan plan, ExpressionSite site) {
     Map<String, String> annotations = new LinkedHashMap<>();
     annotations.put("autoscaling.knative.dev/min-scale", String.valueOf(minScale(site)));
     annotations.put("dapr.io/enabled", "true");
@@ -182,6 +196,8 @@ public class ExpressionFunctionSynthesizer {
     annotations.put("dapr.io/metrics-port", StackSynthesizer.STEP_DAPR_METRICS_PORT);
     annotations.put(
         StackSynthesizer.DAPR_CONFIG, Names.daprConfiguration(site.appId(), plan.versionId()));
+    // Gives the token to the sidecar only; the container has its own reference in env().
+    appTokenSecret().ifPresent(secret -> annotations.put(APP_TOKEN_SECRET, secret));
     return annotations;
   }
 
@@ -211,14 +227,33 @@ public class ExpressionFunctionSynthesizer {
     }
     env.put("JQ_SITE", site.id());
     env.put(StructuredLogging.FORMAT_ENV, config.log().format());
-    return env.entrySet().stream()
+    Stream<ServiceSpecTemplateSpecContainersEnv> literals =
+        env.entrySet().stream()
+            .map(
+                entry ->
+                    ServiceSpecTemplateSpecContainersEnv.builder()
+                        .name(entry.getKey())
+                        .value(literal(entry.getValue()))
+                        .build());
+    return Stream.concat(literals, appToken().stream()).toList();
+  }
+
+  /** The token as a reference the kubelet resolves; its value never passes through here. */
+  private Optional<ServiceSpecTemplateSpecContainersEnv> appToken() {
+    return appTokenSecret()
         .map(
-            entry ->
+            secret ->
                 ServiceSpecTemplateSpecContainersEnv.builder()
-                    .name(entry.getKey())
-                    .value(literal(entry.getValue()))
-                    .build())
-        .toList();
+                    .name(APP_TOKEN_ENV)
+                    .valueFrom(
+                        ServiceSpecTemplateSpecContainersEnvValueFrom.builder()
+                            .secretKeyRef(
+                                ServiceSpecTemplateSpecContainersEnvValueFromSecretKeyRef.builder()
+                                    .name(secret)
+                                    .key(APP_TOKEN_KEY)
+                                    .build())
+                            .build())
+                    .build());
   }
 
   /** Escapes a value so the container receives it verbatim. */
