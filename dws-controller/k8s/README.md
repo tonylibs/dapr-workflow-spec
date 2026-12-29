@@ -4,7 +4,7 @@
 
 | File | Purpose |
 |------|---------|
-| `controller-rbac.yaml` | Controller and workload identities: controller RBAC, the read-only `dws-orchestrator` account, and the no-grant `dws-task` and `dws-task-override` accounts |
+| `controller-rbac.yaml` | Controller and workload identities: controller RBAC, the read-only `dws-orchestrator` account, and the no-grant `dws-task`, `dws-task-override` and `dws-jq` (expression functions) accounts |
 | `controller-deployment.yaml` | The controller's own Deployment and Service |
 | `dapr-crds.yaml` | Pinned Dapr CRD bundle (input to `cdk8s import`, not applied by the controller) |
 | `serving-crds.yaml` | Pinned Knative Serving CRD bundle (same) |

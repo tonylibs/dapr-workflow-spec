@@ -1,0 +1,128 @@
+[
+  {
+    "apiVersion" : "dapr.io/v1alpha1",
+    "kind" : "Configuration",
+    "metadata" : {
+      "labels" : {
+        "dws.io/managed-by" : "dws-controller",
+        "dws.io/version" : "vabc1234",
+        "dws.io/workflow" : "order"
+      },
+      "name" : "checkstock-jq-if-vabc1234-cfg",
+      "namespace" : "flows"
+    },
+    "spec" : {
+      "accessControl" : {
+        "defaultAction" : "deny",
+        "policies" : [
+          {
+            "appId" : "check-stock",
+            "defaultAction" : "deny",
+            "namespace" : "flows",
+            "operations" : [
+              {
+                "action" : "allow",
+                "httpVerb" : [
+                  "POST"
+                ],
+                "name" : "/run"
+              }
+            ],
+            "trustDomain" : "public"
+          }
+        ],
+        "trustDomain" : "public"
+      },
+      "secrets" : {
+        "scopes" : [
+          {
+            "defaultAccess" : "deny",
+            "storeName" : "kubernetes"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "apiVersion" : "serving.knative.dev/v1",
+    "kind" : "Service",
+    "metadata" : {
+      "labels" : {
+        "dws.io/managed-by" : "dws-controller",
+        "dws.io/step-type" : "jq",
+        "dws.io/version" : "vabc1234",
+        "dws.io/workflow" : "order",
+        "networking.knative.dev/visibility" : "cluster-local"
+      },
+      "name" : "checkstock-jq-if",
+      "namespace" : "flows"
+    },
+    "spec" : {
+      "template" : {
+        "metadata" : {
+          "annotations" : {
+            "autoscaling.knative.dev/min-scale" : "1",
+            "dapr.io/app-id" : "checkstock-jq-if",
+            "dapr.io/app-port" : "8080",
+            "dapr.io/config" : "checkstock-jq-if-vabc1234-cfg",
+            "dapr.io/enabled" : "true",
+            "dapr.io/metrics-port" : "9095"
+          },
+          "labels" : {
+            "dws.io/managed-by" : "dws-controller",
+            "dws.io/step-type" : "jq",
+            "dws.io/version" : "vabc1234",
+            "dws.io/workflow" : "order"
+          }
+        },
+        "spec" : {
+          "containers" : [
+            {
+              "env" : [
+                {
+                  "name" : "JQ_EXPRESSION",
+                  "value" : ".x"
+                },
+                {
+                  "name" : "JQ_TIMEOUT",
+                  "value" : "5s"
+                },
+                {
+                  "name" : "JQ_SITE",
+                  "value" : "checkStock.jq.if"
+                },
+                {
+                  "name" : "DWS_LOG_FORMAT",
+                  "value" : "text"
+                }
+              ],
+              "image" : "ghcr.io/tonylibs/dws-jq:test",
+              "ports" : [
+                {
+                  "containerPort" : 8080
+                }
+              ],
+              "readinessProbe" : {
+                "httpGet" : {
+                  "port" : 8080,
+                  "path" : "/healthz"
+                }
+              },
+              "resources" : {
+                "limits" : {
+                  "memory" : "128Mi",
+                  "cpu" : "250m"
+                },
+                "requests" : {
+                  "memory" : "32Mi",
+                  "cpu" : "50m"
+                }
+              }
+            }
+          ],
+          "serviceAccountName" : "dws-jq"
+        }
+      }
+    }
+  }
+]

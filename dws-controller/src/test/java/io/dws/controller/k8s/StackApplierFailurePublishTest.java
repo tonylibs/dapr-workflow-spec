@@ -53,7 +53,13 @@ class StackApplierFailurePublishTest {
     when(client.configMaps()).thenThrow(new RuntimeException("boom"));
 
     StackApplier applier =
-        new StackApplier(client, synthesizer, events, config, mock(ObservabilityFlags.class));
+        new StackApplier(
+            client,
+            synthesizer,
+            events,
+            config,
+            mock(ObservabilityFlags.class),
+            mock(ExpressionFunctionDeployer.class));
 
     assertThatThrownBy(() -> applier.apply(plan()))
         .isInstanceOf(RuntimeException.class)

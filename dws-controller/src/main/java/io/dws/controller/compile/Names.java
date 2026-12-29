@@ -39,6 +39,15 @@ public class Names {
   }
 
   /**
+   * Name of the version's secret store Component (ADR 0010 Decision 3). A version has exactly one;
+   * other hosts needing it join its scopes. No truncation: the definition resource name is bounded
+   * by the 63-character workflow label, far below a resource name's 253.
+   */
+  public static String secretStore(String definitionResource) {
+    return definitionResource + "-secrets";
+  }
+
+  /**
    * Name of a scheduled version's trigger ConfigMap ({@code dws-trigger-W-vN}), read by {@code
    * dws-schedule-time}. Version-scoped like the definition ConfigMap, so the stack's label-scoped
    * GC removes it with the version.

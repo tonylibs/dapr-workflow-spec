@@ -31,7 +31,8 @@ class ImagePullSecretPolicyTest {
           "DWS_IMAGES_RUN_SHELL", "run-shell:1",
           "DWS_IMAGES_RUN_SCRIPT_JS", "run-script-js:1",
           "DWS_IMAGES_RUN_SCRIPT_PYTHON", "run-script-python:1",
-          "DWS_IMAGES_ORCHESTRATOR", "orchestrator:1");
+          "DWS_IMAGES_ORCHESTRATOR", "orchestrator:1",
+          "DWS_IMAGES_JQ", "jq:1");
 
   @Test
   @DisplayName("no configured override leaves every kind on the default account")

@@ -8,11 +8,13 @@ on:
     paths:
       - 'dws-controller/**'
       - 'conformance/expressions/**'
+      - 'dws-jq/testdata/contract/**'
       - '.github/workflows/dws-controller.yml'
   pull_request:
     paths:
       - 'dws-controller/**'
       - 'conformance/expressions/**'
+      - 'dws-jq/testdata/contract/**'
       - '.github/workflows/dws-controller.yml'
   workflow_dispatch:
 

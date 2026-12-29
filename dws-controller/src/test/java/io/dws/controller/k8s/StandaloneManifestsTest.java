@@ -1,6 +1,7 @@
 package io.dws.controller.k8s;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.MappingIterator;
@@ -85,6 +86,19 @@ class StandaloneManifestsTest {
       }
     }
     assertThat(value).isEqualTo(ORCHESTRATOR_ACCOUNT);
+  }
+
+  @Test
+  @DisplayName("expression functions get their own service account with no grant")
+  void expressionFunctionServiceAccountHasNoGrant() throws IOException {
+    document("controller-rbac.yaml", "ServiceAccount", "dws-jq");
+
+    assertThatThrownBy(() -> document("controller-rbac.yaml", "RoleBinding", "dws-jq"))
+        .isInstanceOf(AssertionError.class);
+    JsonNode deployment = document("controller-deployment.yaml", "Deployment", "dws-controller");
+    assertThat(deployment.at("/spec/template/spec/containers/0/env"))
+        .extracting(env -> env.path("name").asText() + "=" + env.path("value").asText())
+        .contains("DWS_JQ_SERVICE_ACCOUNT=dws-jq", "DWS_IMAGES_JQ=ghcr.io/tonylibs/dws-jq:latest");
   }
 
   private static JsonNode document(String file, String kind, String name) throws IOException {
