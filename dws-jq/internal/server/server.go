@@ -38,6 +38,9 @@ type Options struct {
 	Site string
 	// Timeout bounds one evaluation (JQ_TIMEOUT).
 	Timeout time.Duration
+	// AppToken is APP_API_TOKEN. When it is set, POST /run accepts only
+	// requests that carry it; when it is empty, nothing is checked.
+	AppToken string
 }
 
 // readiness is what MarkReady publishes. It is never modified once stored.
@@ -53,6 +56,7 @@ type Server struct {
 	opts     Options
 	log      *slog.Logger
 	declared map[string]struct{}
+	appToken appToken
 	ready    atomic.Pointer[readiness]
 }
 
@@ -77,7 +81,7 @@ func New(ev Evaluator, opts Options, log *slog.Logger) *Server {
 	for _, name := range ev.Variables() {
 		declared[name] = struct{}{}
 	}
-	return &Server{ev: ev, opts: opts, log: log, declared: declared}
+	return &Server{ev: ev, opts: opts, log: log, declared: declared, appToken: newAppToken(opts.AppToken)}
 }
 
 // Handler routes GET /healthz and POST /run.
@@ -105,6 +109,13 @@ func (s *Server) healthz(w http.ResponseWriter, _ *http.Request) {
 
 func (s *Server) run(w http.ResponseWriter, r *http.Request) {
 	ctx := logging.WithTraceparent(r.Context(), r.Header.Get("traceparent"))
+	// First, so that a client other than the sidecar learns nothing and its body
+	// is never read.
+	if !s.appToken.admits(r) {
+		s.log.WarnContext(ctx, "refused a call that did not come through the Dapr sidecar", "site", s.opts.Site)
+		respond(w, http.StatusUnauthorized, map[string]any{"error": "unauthorized"})
+		return
+	}
 	state := s.ready.Load()
 	if state == nil {
 		respond(w, http.StatusServiceUnavailable, map[string]any{"error": "not ready"})

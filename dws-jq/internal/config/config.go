@@ -42,6 +42,10 @@ type Config struct {
 	Port         string
 	DaprHTTPPort string
 	DaprAPIToken string
+	// AppAPIToken is the token daprd sends with every call into this app
+	// (APP_API_TOKEN), empty when unset or blank. Whether it is needed depends
+	// on the expression, so Load does not check it.
+	AppAPIToken string
 	// LogFormat is DWS_LOG_FORMAT, raw.
 	LogFormat string
 }
@@ -88,10 +92,14 @@ func load(lookup func(string) string) (Config, error) {
 		Port:         getenv("PORT", defaultPort),
 		DaprHTTPPort: getenv("DAPR_HTTP_PORT", defaultDaprHTTPPort),
 		DaprAPIToken: lookup("DAPR_API_TOKEN"),
+		AppAPIToken:  lookup("APP_API_TOKEN"),
 		LogFormat:    lookup("DWS_LOG_FORMAT"),
 	}
 	rawVariables := lookup("JQ_VARIABLES")
 	rawTimeout := lookup("JQ_TIMEOUT")
+	if strings.TrimSpace(cfg.AppAPIToken) == "" {
+		cfg.AppAPIToken = ""
+	}
 
 	if strings.TrimSpace(cfg.Expression) == "" {
 		return Config{}, &FieldError{Name: "JQ_EXPRESSION", Reason: "is required"}

@@ -83,6 +83,29 @@ func TestLoad_variables(t *testing.T) {
 	}
 }
 
+// TestLoad_appAPIToken: a blank value counts as unset, so it can never be
+// mistaken for a configured token.
+func TestLoad_appAPIToken(t *testing.T) {
+	tests := []struct {
+		name, raw, want string
+	}{
+		{name: "unset", raw: "", want: ""},
+		{name: "blank", raw: " \t\n", want: ""},
+		{name: "kept as configured", raw: "a b", want: "a b"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := load(envOf(map[string]string{"JQ_EXPRESSION": ".", "APP_API_TOKEN": tt.raw}))
+			if err != nil {
+				t.Fatalf("load() error = %v", err)
+			}
+			if got.AppAPIToken != tt.want {
+				t.Errorf("AppAPIToken = %q, want %q", got.AppAPIToken, tt.want)
+			}
+		})
+	}
+}
+
 func TestLoad_rejects(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -168,6 +191,7 @@ var contractCases = map[string]Config{
 		Port:         "8080",
 		DaprHTTPPort: "3501",
 		DaprAPIToken: "test-token",
+		AppAPIToken:  "test-app-token",
 	},
 }
 

@@ -89,7 +89,7 @@ func environ(settings map[string]string) []string {
 		name, _, _ := strings.Cut(kv, "=")
 		upper := strings.ToUpper(name)
 		if strings.HasPrefix(upper, "JQ_") || strings.HasPrefix(upper, "DAPR_") ||
-			upper == "PORT" || upper == "DWS_LOG_FORMAT" {
+			upper == "APP_API_TOKEN" || upper == "PORT" || upper == "DWS_LOG_FORMAT" {
 			continue
 		}
 		env = append(env, kv)
@@ -139,6 +139,8 @@ func TestMain_startupFailure(t *testing.T) {
 		name       string
 		expression string
 		variables  string
+		store      string
+		appToken   string
 		reason     string
 	}{
 		{name: "missing expression", reason: "JQ_EXPRESSION"},
@@ -146,6 +148,8 @@ func TestMain_startupFailure(t *testing.T) {
 		{name: "blocked builtin", expression: "${ { home: env.HOME } }", reason: `"env"`},
 		{name: "undeclared variable", expression: "$item < 3", reason: "$item"},
 		{name: "secret store unset", expression: "$secrets.a", reason: "JQ_SECRET_STORE"},
+		{name: "app token unset", expression: "$secrets.a", store: "kubernetes", reason: "APP_API_TOKEN"},
+		{name: "app token blank", expression: "$secrets.a", store: "kubernetes", appToken: "  ", reason: "APP_API_TOKEN"},
 		{name: "dynamic secret access", expression: "$secrets[.k]", reason: "static"},
 		{name: "duplicate variable", expression: " ${ .count } ", variables: `["item","item"]`, reason: "JQ_VARIABLES"},
 	}
@@ -153,10 +157,12 @@ func TestMain_startupFailure(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			port := freePort(t)
 			settings := map[string]string{
-				"JQ_EXPRESSION":  tt.expression,
-				"JQ_SITE":        site,
-				"DAPR_API_TOKEN": token,
-				"PORT":           port,
+				"JQ_EXPRESSION":   tt.expression,
+				"JQ_SITE":         site,
+				"JQ_SECRET_STORE": tt.store,
+				"DAPR_API_TOKEN":  token,
+				"APP_API_TOKEN":   tt.appToken,
+				"PORT":            port,
 			}
 			if tt.variables != "" {
 				settings["JQ_VARIABLES"] = tt.variables
@@ -273,6 +279,7 @@ func (s *serving) stop() []byte {
 
 func TestMain_servesWithSecrets(t *testing.T) {
 	const value = `s3"cret`
+	const appToken = "app-token-not-for-logs"
 	var reads atomic.Int32
 	sidecar := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		reads.Add(1)
@@ -294,23 +301,26 @@ func TestMain_servesWithSecrets(t *testing.T) {
 		"JQ_SITE":         "site-1",
 		"DAPR_HTTP_PORT":  sidecarURL.Port(),
 		"DAPR_API_TOKEN":  "tok",
+		"APP_API_TOKEN":   appToken,
 	})
-	resp, err := http.Post(s.baseURL+"/run", "application/json", strings.NewReader(`{}`))
-	if err != nil {
-		t.Fatalf("POST /run: %v", err)
-	}
-	body, _ := io.ReadAll(resp.Body)
-	resp.Body.Close()
+	directStatus, directBody := post(t, s.baseURL+"/run", "")
+	status, body := post(t, s.baseURL+"/run", appToken)
 	stdout := s.stop()
 
-	if resp.StatusCode != http.StatusUnprocessableEntity || !strings.Contains(string(body), "***") {
-		t.Errorf("POST /run = %d %s, want 422 with a redacted detail", resp.StatusCode, body)
+	if directStatus != http.StatusUnauthorized {
+		t.Errorf("POST /run without the app token = %d %s, want 401", directStatus, directBody)
+	}
+	if status != http.StatusUnprocessableEntity || !strings.Contains(body, "***") {
+		t.Errorf("POST /run = %d %s, want 422 with a redacted detail", status, body)
+	}
+	if strings.Contains(directBody+body+string(stdout), appToken) {
+		t.Error("a response or stdout contains APP_API_TOKEN")
 	}
 	if n := reads.Load(); n != 1 {
 		t.Errorf("sidecar read %d times, want 1", n)
 	}
 	for _, form := range []string{value, `s3\"cret`} {
-		if strings.Contains(string(body), form) || strings.Contains(string(stdout), form) {
+		if strings.Contains(body, form) || strings.Contains(string(stdout), form) {
 			t.Errorf("secret form %q leaked; body %s; stdout:\n%s", form, body, stdout)
 		}
 	}
@@ -323,6 +333,29 @@ func TestMain_servesWithSecrets(t *testing.T) {
 	if !ready {
 		t.Errorf("no INFO ready record with the site; stdout:\n%s", stdout)
 	}
+}
+
+// post sends an empty /run body, with token as the header daprd adds unless
+// it is empty, and returns the status and body.
+func post(t *testing.T, target, token string) (int, string) {
+	t.Helper()
+	req, err := http.NewRequest(http.MethodPost, target, strings.NewReader(`{}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if token != "" {
+		req.Header.Set("dapr-api-token", token)
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatalf("POST %s: %v", target, err)
+	}
+	defer resp.Body.Close()
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatalf("read the response of POST %s: %v", target, err)
+	}
+	return resp.StatusCode, string(body)
 }
 
 func TestMain_warnsOnUnusedSecretStore(t *testing.T) {
@@ -350,6 +383,7 @@ func inProcessSecrets(t *testing.T, handler http.Handler) {
 	}
 	t.Setenv("JQ_EXPRESSION", "$secrets.a")
 	t.Setenv("JQ_SECRET_STORE", "kubernetes")
+	t.Setenv("APP_API_TOKEN", "app-token")
 	t.Setenv("DAPR_HTTP_PORT", sidecarURL.Port())
 	t.Setenv("PORT", freePort(t))
 	t.Setenv("DWS_LOG_FORMAT", "json")
