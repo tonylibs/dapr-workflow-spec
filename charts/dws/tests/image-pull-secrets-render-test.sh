@@ -156,7 +156,7 @@ configured_args=(
 # All enabled first-party ServiceAccounts and Deployments receive both references. The default
 # release namespace is the effective workload namespace when namespaceOverride is empty.
 render configured dws --namespace release-space "${configured_args[@]}"
-for account in dws-controller dws-schedule-time dws-orchestrator dws-task dws-dapr-ready; do
+for account in dws-controller dws-schedule-time dws-orchestrator dws-task dws-jq dws-dapr-ready; do
   account_doc="$(require_doc configured ServiceAccount "$account")"
   assert_namespace "$account_doc" release-space
   assert_service_account_secrets "$account_doc"
@@ -213,7 +213,7 @@ assert_no_step_rbac custom myrel-dws-task-override
 render omitted dws
 render empty dws --set-json 'imagePullSecrets=[]'
 for scenario in omitted empty; do
-  for account in dws-controller dws-schedule-time dws-orchestrator dws-task dws-task-override dws-dapr-ready; do
+  for account in dws-controller dws-schedule-time dws-orchestrator dws-task dws-task-override dws-jq dws-dapr-ready; do
     assert_no_pull_secrets "$(require_doc "$scenario" ServiceAccount "$account")"
   done
   for deployment in dws-controller dws-schedule-time dws-admin dws-console; do

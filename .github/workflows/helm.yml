@@ -83,6 +83,9 @@ jobs:
       - name: Verify dws-schedule-time rendering (RBAC, Dapr annotations, env, schema)
         run: bash ${{ env.CHART_DIR }}/tests/schedule-time-render-test.sh ${{ env.CHART_DIR }}
 
+      - name: Verify dws-jq identity rendering (ServiceAccount, Secret allow-list, image)
+        run: bash ${{ env.CHART_DIR }}/tests/jq-functions-render-test.sh ${{ env.CHART_DIR }}
+
       - name: Template (default values)
         run: helm template dws ${{ env.CHART_DIR }} > /tmp/render-default.yaml
 
@@ -106,7 +109,9 @@ jobs:
             --set controller.images.run.scriptJs.repository=ghcr.io/${{ github.repository_owner }}/dws-run-script-js \
             --set controller.images.run.scriptJs.tag=ci \
             --set controller.images.run.scriptPython.repository=ghcr.io/${{ github.repository_owner }}/dws-run-script-python \
-            --set controller.images.run.scriptPython.tag=ci > /dev/null
+            --set controller.images.run.scriptPython.tag=ci \
+            --set controller.images.jq.repository=ghcr.io/${{ github.repository_owner }}/dws-jq \
+            --set controller.images.jq.tag=ci > /dev/null
 
       - name: Create kind cluster
         uses: helm/kind-action@v1

@@ -23,6 +23,7 @@ VALUES_ANCHORS = {
     "dws-call-asyncapi": ["ghcr.io/tonylibs/dws-call-asyncapi"],
     "dws-call-a2a": ["ghcr.io/tonylibs/dws-call-a2a"],
     "dws-schedule-time": ["ghcr.io/tonylibs/dws-schedule-time"],
+    "dws-jq": ["ghcr.io/tonylibs/dws-jq"],
     "dws-run": [
         "ghcr.io/tonylibs/dws-run-shell",
         "ghcr.io/tonylibs/dws-run-script-js",
