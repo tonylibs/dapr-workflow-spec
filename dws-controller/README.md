@@ -22,6 +22,20 @@ cluster state selected by the `dws.io/*` labels.
 Configure the prebuilt images and target namespace in `src/main/resources/application.yaml`
 (`dws.images.call-http`, `.call-openapi`, `.run`, `.orchestrator`, `dws.namespace`).
 
+### Expression functions (`dws-jq`)
+
+A plan can carry expression functions, one `dws-jq` Knative Service per jq expression site (ADR
+0014 and 0016). No compiler plans any yet. The deploy waits for them before it applies steps and the
+orchestrator: a function that cannot start answers `422`, running out of time answers `504`, and a
+Service owned by another workflow or replaced by another deploy answers `409`. A failed function
+deploy restores or removes what it applied.
+
+| Setting | Env | Default | Meaning |
+|---------|-----|---------|---------|
+| `dws.images.jq` | `DWS_IMAGES_JQ` | `ghcr.io/tonylibs/dws-jq:latest` | Image of every function. |
+| `dws.jq.service-account` | `DWS_JQ_SERVICE_ACCOUNT` | `dws-jq` | Account functions run as. No RBAC by default; `$secrets` needs `get` on the named Secrets. |
+| `dws.jq.ready-timeout` | `DWS_JQ_READY_TIMEOUT` | `PT90S` | One deadline for all of a version's functions. |
+
 See [k8s/README.md](k8s/README.md) for deployment, RBAC and a worked `POST order.yaml` flow.
 
 ## Observability

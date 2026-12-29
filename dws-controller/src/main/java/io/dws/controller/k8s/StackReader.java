@@ -93,10 +93,17 @@ public class StackReader {
             .withLabels(Labels.version(workflow, versionId))
             .list()
             .getItems()) {
-      names.add(service.getMetadata().getName());
+      if (!isExpressionFunction(service)) {
+        names.add(service.getMetadata().getName());
+      }
     }
     names.sort(Comparator.naturalOrder());
     return names;
+  }
+
+  private static boolean isExpressionFunction(GenericKubernetesResource service) {
+    Map<String, String> labels = service.getMetadata().getLabels();
+    return labels != null && Labels.STEP_TYPE_JQ.equals(labels.get(Labels.STEP_TYPE));
   }
 
   private WorkflowVersionStatus toVersionStatus(String workflow, Deployment deployment) {

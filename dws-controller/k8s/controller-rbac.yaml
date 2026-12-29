@@ -28,6 +28,32 @@ metadata:
   labels:
     app: dws-task-override
 ---
+# Identity for expression functions (dws-jq, DWS_JQ_SERVICE_ACCOUNT). It has no Role by default.
+# An expression that reads $secrets needs `get` on exactly those Secrets, granted by you: the
+# controller neither reads Secrets nor grants access to them. For example:
+#
+# apiVersion: rbac.authorization.k8s.io/v1
+# kind: Role
+# metadata: {name: dws-jq, namespace: default}
+# rules:
+#   - apiGroups: [""]
+#     resources: ["secrets"]
+#     resourceNames: ["api-token"]
+#     verbs: ["get"]
+# ---
+# apiVersion: rbac.authorization.k8s.io/v1
+# kind: RoleBinding
+# metadata: {name: dws-jq, namespace: default}
+# subjects: [{kind: ServiceAccount, name: dws-jq, namespace: default}]
+# roleRef: {kind: Role, name: dws-jq, apiGroup: rbac.authorization.k8s.io}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: dws-jq
+  namespace: default
+  labels:
+    app: dws-jq
+---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:

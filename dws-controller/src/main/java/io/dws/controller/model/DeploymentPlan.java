@@ -1,5 +1,6 @@
 package io.dws.controller.model;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import java.util.List;
 
 /**
@@ -23,6 +24,8 @@ import java.util.List;
  * @param trigger the version's normalized time trigger ({@code schedule}), or {@code null} when the
  *     definition has none. Rendered as the version's trigger ConfigMap for {@code
  *     dws-schedule-time}. Only the v1 compiler sets it; v2 rejects {@code schedule}.
+ * @param expressionFunctions the version's {@code dws-jq} functions; left out of the JSON when
+ *     empty. No compiler sets it yet (roadmap rows 5.3a, OWS 6b and v2 Phase 4 will).
  */
 public record DeploymentPlan(
     String workflow,
@@ -36,7 +39,8 @@ public record DeploymentPlan(
     List<OAuthEndpoint> oauthEndpoints,
     List<BindingComponent> bindingComponents,
     List<CompiledNode> flowStepGraph,
-    TriggerSpec trigger) {
+    TriggerSpec trigger,
+    @JsonInclude(JsonInclude.Include.NON_EMPTY) List<ExpressionFunction> expressionFunctions) {
 
   public DeploymentPlan {
     steps = List.copyOf(steps);
@@ -44,6 +48,55 @@ public record DeploymentPlan(
     oauthEndpoints = List.copyOf(oauthEndpoints);
     bindingComponents = List.copyOf(bindingComponents);
     flowStepGraph = List.copyOf(flowStepGraph);
+    expressionFunctions = List.copyOf(expressionFunctions);
+  }
+
+  /** A copy of this plan that also deploys {@code functions}. */
+  public DeploymentPlan withExpressionFunctions(List<ExpressionFunction> functions) {
+    return new DeploymentPlan(
+        workflow,
+        versionId,
+        version,
+        definitionResource,
+        specText,
+        steps,
+        bindings,
+        orchestrator,
+        oauthEndpoints,
+        bindingComponents,
+        flowStepGraph,
+        trigger,
+        functions);
+  }
+
+  /** Compatibility constructor for plans without expression functions. */
+  public DeploymentPlan(
+      String workflow,
+      String versionId,
+      String version,
+      String definitionResource,
+      String specText,
+      List<StepService> steps,
+      List<TopicBinding> bindings,
+      OrchestratorSpec orchestrator,
+      List<OAuthEndpoint> oauthEndpoints,
+      List<BindingComponent> bindingComponents,
+      List<CompiledNode> flowStepGraph,
+      TriggerSpec trigger) {
+    this(
+        workflow,
+        versionId,
+        version,
+        definitionResource,
+        specText,
+        steps,
+        bindings,
+        orchestrator,
+        oauthEndpoints,
+        bindingComponents,
+        flowStepGraph,
+        trigger,
+        List.of());
   }
 
   /**

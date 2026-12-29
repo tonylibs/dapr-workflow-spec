@@ -45,6 +45,7 @@ public class StackApplier {
   private final EventPublisher events;
   private final DwsConfig config;
   private final ObservabilityFlags observability;
+  private final ExpressionFunctionDeployer expressionFunctions;
   private final String namespace;
   private final ImagePullSecretPolicy pullSecrets;
 
@@ -57,12 +58,14 @@ public class StackApplier {
       StackSynthesizer synthesizer,
       EventPublisher events,
       DwsConfig config,
-      ObservabilityFlags observability) {
+      ObservabilityFlags observability,
+      ExpressionFunctionDeployer expressionFunctions) {
     this.client = client;
     this.synthesizer = synthesizer;
     this.events = events;
     this.config = config;
     this.observability = observability;
+    this.expressionFunctions = expressionFunctions;
     this.namespace = config.namespace();
     this.pullSecrets = ImagePullSecretPolicy.from(config.images().pullSecrets());
   }
@@ -109,6 +112,9 @@ public class StackApplier {
           synthesizer.daprConfigurations(plan, namespace, settings)) {
         applyDynamic(ResourceContexts.DAPR_CONFIGURATION, configuration);
       }
+      // Returns once they are ready, so a function that cannot start fails the version before its
+      // steps and orchestrator exist and before the previous version is drained.
+      expressionFunctions.deploy(plan);
       for (GenericKubernetesResource binding : synthesizer.bindingComponents(plan, namespace)) {
         applyDynamic(ResourceContexts.DAPR_COMPONENT, binding);
       }
@@ -266,11 +272,7 @@ public class StackApplier {
   }
 
   private void applyDynamic(ResourceDefinitionContext context, GenericKubernetesResource resource) {
-    client
-        .genericKubernetesResources(context)
-        .inNamespace(namespace)
-        .resource(resource)
-        .createOr(NonDeletingOperation::update);
+    DynamicResources.apply(client, namespace, context, resource);
   }
 
   /**

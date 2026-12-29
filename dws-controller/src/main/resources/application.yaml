@@ -15,6 +15,12 @@ dws:
     # ServiceAccount for steps whose image has a pull-secret override (dws.images.pull-secrets.*).
     # It must carry no imagePullSecrets and needs no RBAC. Env: DWS_TASK_OVERRIDE_SERVICE_ACCOUNT.
     override-service-account: ${DWS_TASK_OVERRIDE_SERVICE_ACCOUNT:dws-task-override}
+  jq:
+    # ServiceAccount expression functions (dws-jq) run as. It gets no RBAC by default; grant `get`
+    # on named Secrets for $secrets. Env: DWS_JQ_SERVICE_ACCOUNT.
+    service-account: ${DWS_JQ_SERVICE_ACCOUNT:dws-jq}
+    # One deadline for all of a version's functions to become ready. Env: DWS_JQ_READY_TIMEOUT.
+    ready-timeout: ${DWS_JQ_READY_TIMEOUT:PT90S}
   log:
     # json | text. Env: DWS_LOG_FORMAT. The controller's own logs follow the environment variable;
     # an instrumented orchestrator Deployment is stamped with DWS_LOG_FORMAT=json only when this is json.
@@ -30,6 +36,8 @@ dws:
     run-script-js: ghcr.io/tonylibs/dws-run-script-js:latest
     run-script-python: ghcr.io/tonylibs/dws-run-script-python:latest
     orchestrator: ghcr.io/tonylibs/dws-orchestrator:latest
+    # Expression function image, one for every jq site. Env: DWS_IMAGES_JQ.
+    jq: ghcr.io/tonylibs/dws-jq:latest
     # Optional per-step-image pull-secret overrides, unset by default. Each is a JSON array of
     # Secret names that REPLACES the global list for that image: the step runs as
     # dws.task.override-service-account with exactly these Secrets ('[]' = none). Malformed JSON or
