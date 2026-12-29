@@ -73,7 +73,7 @@ Windows: use `mvnw.cmd`; POSIX shells (Git Bash): use `./mvnw`.
 - **Definition ConfigMaps are immutable**, so they are created only when absent. Everything else is
   applied with `createOr(NonDeletingOperation::update)` — a full replace. Knative Services first get
   the live `serving.knative.dev/creator`/`lastModifier` annotations copied on
-  (`StackApplier.applyKnativeService`): Knative's webhook stamps them on create and denies an update
+  (`DynamicResources.apply`): Knative's webhook stamps them on create and denies an update
   that drops `creator` (issue #182). The CRUD mock server has no webhook, so only a live cluster
   catches a regression here.
 - **Knative Service names are NOT version-suffixed** — the name is the Dapr `app-id` the orchestrator

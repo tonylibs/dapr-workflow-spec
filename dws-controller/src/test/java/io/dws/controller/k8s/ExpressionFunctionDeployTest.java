@@ -356,6 +356,47 @@ class ExpressionFunctionDeployTest {
     assertNotDrained(previous);
   }
 
+  /** The mock server has no webhook, so the test stamps what Knative would. */
+  private void stampKnativeUserInfo(String name) {
+    client
+        .genericKubernetesResources(ResourceContexts.KNATIVE_SERVICE)
+        .inNamespace(NAMESPACE)
+        .withName(name)
+        .edit(
+            live -> {
+              live.getMetadata()
+                  .setAnnotations(
+                      Map.of(
+                          "serving.knative.dev/creator", "creator",
+                          "serving.knative.dev/lastModifier", "modifier"));
+              return live;
+            });
+  }
+
+  @Test
+  @DisplayName("a new version and a restore both keep the annotations Knative stamped")
+  void updatesKeepKnativeUserInfoAnnotations() {
+    Map<String, String> stamped =
+        Map.of(
+            "serving.knative.dev/creator", "creator",
+            "serving.knative.dev/lastModifier", "modifier");
+    knativeReports("True", "");
+    applier.apply(order("/api/charge", changed(".x")));
+    stampKnativeUserInfo("checkstock-jq-if");
+
+    applier.apply(order("/api/charge-v2", changed(".y")));
+
+    assertThat(service("checkstock-jq-if").getMetadata().getAnnotations())
+        .containsAllEntriesOf(stamped);
+
+    knativeReports("False", STARTUP_ERROR);
+    assertThatThrownBy(() -> applier.apply(order("/api/charge-v3", changed(".["))))
+        .isInstanceOf(ExpressionFunctionNotReadyException.class);
+
+    assertThat(service("checkstock-jq-if").getMetadata().getAnnotations())
+        .containsAllEntriesOf(stamped);
+  }
+
   @Test
   @DisplayName("a bad site also restores the good sites deployed with it")
   void restoresTheGoodSiteToo() {
