@@ -15,8 +15,10 @@ import io.fabric8.kubernetes.client.dsl.NonDeletingOperation;
 import io.fabric8.kubernetes.client.dsl.base.ResourceDefinitionContext;
 import jakarta.enterprise.context.ApplicationScoped;
 import java.time.Instant;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -30,6 +32,13 @@ public class StackApplier {
 
   /** Dapr app-id annotation on the orchestrator pod template; equals the workflow name. */
   private static final String DAPR_APP_ID = "dapr.io/app-id";
+
+  /**
+   * Set by Knative Serving's webhook, never by the controller; an update must keep them (see {@link
+   * #applyKnativeService}).
+   */
+  private static final List<String> KNATIVE_USER_INFO_ANNOTATIONS =
+      List.of("serving.knative.dev/creator", "serving.knative.dev/lastModifier");
 
   private final KubernetesClient client;
   private final StackSynthesizer synthesizer;
@@ -110,7 +119,7 @@ public class StackApplier {
               config.task().serviceAccount(),
               config.task().overrideServiceAccount(),
               pullSecrets)) {
-        applyDynamic(ResourceContexts.KNATIVE_SERVICE, service);
+        applyKnativeService(service);
       }
       for (GenericKubernetesResource policy : synthesizer.workflowAccessPolicies(plan, namespace)) {
         applyDynamic(ResourceContexts.WORKFLOW_ACCESS_POLICY, policy);
@@ -262,6 +271,36 @@ public class StackApplier {
         .inNamespace(namespace)
         .resource(resource)
         .createOr(NonDeletingOperation::update);
+  }
+
+  /**
+   * Applies a step's Knative Service like {@link #applyDynamic}, first carrying over the user-info
+   * annotations Knative's webhook stamped on the live object. The update is a full replace, and the
+   * webhook rejects one that drops or changes {@code creator} (and {@code lastModifier} when the
+   * spec is unchanged), so re-posting a definition or rolling a version over a kept step would
+   * otherwise fail.
+   */
+  private void applyKnativeService(GenericKubernetesResource service) {
+    Optional.ofNullable(
+            client
+                .genericKubernetesResources(ResourceContexts.KNATIVE_SERVICE)
+                .inNamespace(namespace)
+                .withName(service.getMetadata().getName())
+                .get())
+        .map(live -> live.getMetadata().getAnnotations())
+        .ifPresent(live -> carryKnativeUserInfo(live, service));
+    applyDynamic(ResourceContexts.KNATIVE_SERVICE, service);
+  }
+
+  private static void carryKnativeUserInfo(
+      Map<String, String> live, GenericKubernetesResource service) {
+    Map<String, String> annotations =
+        new LinkedHashMap<>(
+            Optional.ofNullable(service.getMetadata().getAnnotations()).orElseGet(Map::of));
+    for (String key : KNATIVE_USER_INFO_ANNOTATIONS) {
+      Optional.ofNullable(live.get(key)).ifPresent(value -> annotations.put(key, value));
+    }
+    service.getMetadata().setAnnotations(annotations);
   }
 
   private List<Deployment> orchestrators(Map<String, String> selector) {
