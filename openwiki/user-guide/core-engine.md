@@ -69,7 +69,7 @@ curl -s -H 'Content-Type: application/yaml' --data-binary @order.yaml localhost:
 | Response | Meaning |
 |---|---|
 | `201` | New version deployed |
-| `200` | Same content already deployed — no-op (`"created": false`) |
+| `200` | Same content resolves to the existing version (`"created": false`); the controller still reconciles its deployed stack |
 | `400` | Invalid definition; body lists every error |
 
 | Endpoint | Does |
