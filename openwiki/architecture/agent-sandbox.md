@@ -1,73 +1,145 @@
 ---
 type: Development Environment
-title: Agent sandbox
-description: CI-validated DWS development image with cluster-hosted OpenSandbox session templates and a secured local Docker-backed alternative.
-tags: [dws, development, kubernetes, docker, ssh, agent-sandbox, ci]
+title: Agent sandbox and isolated code execution
+description: DWS separates long-lived OpenSandbox development sessions from the mandatory, gateway-mediated sandbox profile used to build, test, or run a dws-* component.
+tags: [dws, development, opensandbox, mcp, docker, kubernetes, ci]
 ---
 
-# Agent sandbox
+# Agent sandbox and isolated code execution
 
-`agent-sandbox/` provides a shared image and two OpenSandbox deployment options for long-lived Claude, Codex, or other agent development sessions: a Kubernetes `Sandbox` resource on an existing control plane, or a local Docker-backed OpenSandbox server. It is a contributor environment, not part of the DWS workflow runtime: the controller and orchestrator deployment lifecycle remains documented in [deployed workflow lifecycle](deployed-workflow.md). Unlike `scripts/start-kind-cluster.sh`, which supports ephemeral local `CLAUDE_CODE_REMOTE` test runs, the Kubernetes option expects persistent build caches; the Docker option creates local containers and does not create `Sandbox` CRDs.
+DWS has **two separate OpenSandbox uses**. They share a name and some tooling, but not a
+lifecycle or exposure model:
 
-## Image and cluster session template
+| Need | Use | What it provides |
+|---|---|---|
+| A long-lived remote development workspace | `sandbox/agent-sandbox/` | A Kubernetes `Sandbox` template, or an optional local Docker-backed SSH environment with persistent caches. |
+| Build, test, install dependencies, or run a DWS component | `sandbox/code-sandbox/` through the DWS gateway | The required isolated execution profile for every `dws-*` component. |
 
-The shared image is built from `agent-sandbox/Dockerfile`. It assembles the same toolchain families used by the independently built DWS components: JDK 25 for the controller and orchestrator, Go 1.26 for `dws-call-http` and `dws-run`, and Node 24 with pnpm 11.10.0 for `dws-call-openapi`. It also includes `git`, `gh`, `jq`, `make`, the C toolchain needed by Go race tests, and the Claude Code, Codex, OpenSpec, OpenWiki, and ClawTeam CLIs. A Dockerfile smoke test checks those tool versions during image build.
+This is contributor infrastructure, not the DWS workflow runtime. It therefore remains separate
+from the [deployed workflow lifecycle](deployed-workflow.md), where the controller creates the
+resources that execute user workflows.
 
-`agent-sandbox/sandbox.yaml` is intentionally a skeleton for a single session. It mounts the repository at `/workspace` and connects Maven, Go module, and pnpm-store cache volumes. `agent-sandbox/cache-pvcs.yaml` defines the corresponding PVC templates (5 GiB Maven, 5 GiB Go, and 2 GiB pnpm), but leaves the storage class as a cluster-specific placeholder.
+## Required component-execution route
+
+**Today.** `AGENTS.md` requires all code execution in a `dws-*` directory to go through the
+`opensandbox-exec` skill and the DWS OpenSandbox MCP server. This includes builds, tests, linters,
+dependency installs, scripts, and running an application. Repository inspection, documentation,
+edits, trusted sandbox setup, and workspace transfer stay on the host. If the profile is
+unavailable, leave component execution pending rather than running it on the host.
+
+The supported profile is documented in `sandbox/code-sandbox/execution.md`. `compose.yaml` runs:
+
+- `opensandbox-server` on loopback port 8090, with Docker as its runtime;
+- `opensandbox-mcp` on the host network, because it must reach each sandbox's loopback-advertised
+  execution endpoint; and
+- `agentgateway`, which exposes the consolidated DWS MCP endpoint on loopback port 17321 and
+  proxies the OpenSandbox MCP service alongside other configured targets.
 
 ```mermaid
-flowchart TD
-  Image["agent-sandbox Docker image"] --> Session["Sandbox session pod"]
-  Repo["Repository workspace"] --> Session
-  Maven["Maven cache PVC"] --> Session
-  GoCache["Go module cache PVC"] --> Session
-  Pnpm["pnpm store PVC"] --> Session
-  Session --> Gates["DWS component build and test gates"]
-  CI["Agent sandbox CI workflow"] --> Image
-  CI --> Gates
+sequenceDiagram
+  participant Agent
+  participant Gateway as DWS MCP gateway
+  participant MCP as OpenSandbox MCP service
+  participant Server as OpenSandbox server
+  participant Sandbox as Component sandbox
+
+  Agent->>Gateway: opensandbox command
+  Gateway->>MCP: proxy request
+  MCP->>Server: lifecycle request on loopback
+  Server->>Sandbox: create or execute
+  Sandbox-->>MCP: command result
+  MCP-->>Gateway: tool result
+  Gateway-->>Agent: tool result
 ```
 
-This diagram shows the sandbox image, session mounts, and CI validation sharing the same component toolchains.
+This flow shows the gateway-mediated route required for component code execution; the agent
+should use the OpenSandbox skills to create, transfer a workspace to, execute in, and clean up a
+sandbox.
 
-## Local Docker runtime and SSH access
+The code-execution server has no default host workspace mount, Docker socket, Kubernetes
+credentials, or SSH bootstrap. The normal transfer is an uploaded worktree snapshot, not a mount.
+Its profile map selects a suitable image for Java, Go, Node, Python, or .NET components. Operate
+only on sandboxes created for the task: the Docker runtime can list OpenSandbox containers from
+other profiles as well.
 
-`agent-sandbox/opensandbox/docker.toml` configures the OpenSandbox lifecycle server to create Docker containers through a local Docker Desktop or Docker Engine daemon. It is an alternative to the Kubernetes template, not a bridge to it: the server listens on `127.0.0.1:8080`, uses bridge networking, persists server state in SQLite, and accepts no host bind mounts by default. Its Docker policy drops selected dangerous Linux capabilities, prevents privilege escalation, and limits each container to 4096 processes.
+### Watch out
 
-Normal local use requires `OPENSANDBOX_SERVER_API_KEY`. `OPENSANDBOX_INSECURE_SERVER=YES` is only for a strictly local experiment without that key; a public bind address or public exposure is outside this profile's safe operating boundary.
+- The server profile allows a single developer-specific host path, but the documented component
+  workflow uploads a snapshot instead. A mounted worktree would permit changes to local,
+  including uncommitted, files.
+- A snapshot must be uploaded again after host-side edits before rerunning a check.
+- Do not use the long-lived SSH sandbox as an exception to the component-execution policy.
+- The code-execution server publishes lifecycle and sandbox ports on loopback. Do not expose those
+  endpoints casually.
 
-The same image exposes port 22 and starts `sshd-start` by default. Before starting SSH, that script clones the DWS repository into an empty `/workspace`; it reuses an existing checkout only when its `origin` matches the configured repository URL, and otherwise refuses to overwrite the workspace. `DWS_REPOSITORY_URL` and `DWS_REPOSITORY_DIR` override those defaults. It then generates fresh host keys for every container and starts SSH with password and keyboard-interactive authentication disabled; a caller must provide an authorized public key at `/root/.ssh/authorized_keys` and map port 22 through the Docker/OpenSandbox deployment. Keep that mapping on localhost or a protected VPN/mesh network: key injection and port mapping remain runtime-specific.
+## Long-lived agent sessions
+
+**Today.** `sandbox/agent-sandbox/` supplies a common development image and two ways to run it:
+
+- A **cluster-hosted** `agents.x-k8s.io/v1beta1` `Sandbox` skeleton. It mounts PVC-backed Maven,
+  Go-module, and pnpm-store caches at `/workspace`; its registry image, namespace, RBAC, runtime
+  class, storage class, CRD version, and workspace-hydration design are deliberately deployment
+  decisions, not defaults.
+- A **local Docker-backed** OpenSandbox profile for remote development. It creates Docker
+  containers rather than Kubernetes `Sandbox` resources, uses bridge networking, persists server
+  state in SQLite, and listens on `127.0.0.1:8080`.
+
+The shared image includes the DWS build toolchains and agent CLIs. Its SSH entrypoint can clone the
+DWS repository into an empty `/workspace`, refuses to replace an unrelated checkout, generates
+fresh host keys on each container start, and accepts key-only SSH. Its `start-opensandbox.ps1`
+launcher injects a read-only host kubeconfig. Host Docker access is an explicit opt-in; it is
+root-equivalent control of the Docker daemon and bypasses the profile's usual containment.
 
 ```mermaid
 flowchart TD
   Image["Shared agent image"] --> Cluster["Kubernetes Sandbox session"]
-  Image --> Docker["Local Docker sandbox"]
-  Docker --> SSH["Key-only SSH access"]
-  Docker --> Guardrails["Loopback server and Docker restrictions"]
-  Cluster --> Caches["Persistent build caches"]
+  Image --> Local["Docker remote-development sandbox"]
+  Cluster --> Caches["Persistent build-cache PVCs"]
+  Local --> SSH["Key-only SSH workspace"]
+  Local -. separate profile .-> Exec["Code-execution OpenSandbox server"]
+  Exec --> Gateway["DWS MCP gateway"]
 ```
 
-This diagram shows the shared image serving separate cluster-hosted and local Docker session paths; SSH is available only from the Docker-backed path described here.
+This diagram distinguishes the optional long-lived session paths from the gateway-backed profile
+that executes DWS component code.
 
-## CI validation and publishing
+### Watch out
 
-The [agent-sandbox CI workflow](../../.github/workflows/agent-sandbox.yml) runs on pull requests and pushes to `main` when sandbox files change, and can also be dispatched manually. It builds the image before running the repository's real component gates inside that image:
+- Check the installed Sandbox CRD version before applying `sandbox.yaml`: the manifest is a
+  template and carries an explicit version TODO.
+- Do not present a placeholder storage class, image reference, service account, or workspace
+  hydration method as an install default.
+- Keep the local lifecycle server and SSH port on a protected local or private network. Normal use
+  requires `OPENSANDBOX_SERVER_API_KEY`; the insecure mode is for a strictly local experiment.
+- Treat the Docker socket mount as privileged access. Use it only for agents trusted with the host.
 
-- `dws-controller` and `dws-orchestrator`: `./mvnw -B -ntp verify`
-- `dws-call-http` and `dws-run`: `make vet && make test`
-- `dws-call-openapi`: `pnpm install --frozen-lockfile && pnpm lint && pnpm test && pnpm build`
+## CI contract
 
-The workflow validates image builds for pull requests but publishes to `ghcr.io/<repository owner>/dws-agent-sandbox` only for `main` pushes. Thus it depends on the component verification conventions summarized in the [quickstart](../quickstart.md), while proving that the sandbox can execute them rather than merely exposing the executables.
+The [agent-sandbox workflow](../../.github/workflows/agent-sandbox.yml) runs when
+`sandbox/agent-sandbox/` changes. It builds the image and fails on its Dockerfile smoke test; only
+`main` pushes publish `ghcr.io/<owner>/dws-agent-sandbox`. It does **not** run DWS component gates
+on every sandbox change.
 
-## Cluster prerequisites and boundaries
+The separately dispatchable
+[agent-sandbox-components workflow](../../.github/workflows/agent-sandbox-components.yml) builds
+that image from the selected ref, mounts the CI checkout, and runs gates for `dws-controller`,
+`dws-orchestrator`, `dws-step`, `dws-call-http`, `dws-run`, and `dws-call-openapi`. It does not
+publish an image. The component-specific verification commands remain summarized in the
+[quickstart](../quickstart.md).
 
-Before applying the template, confirm the installed `sandboxes.agents.x-k8s.io` CRD version. The checked-in manifest currently uses `agents.x-k8s.io/v1beta1`, while the repository notes that agent-sandbox v0.4.x serves only `v1alpha1` and has no conversion webhook. Also resolve the image registry/tag, namespace and service-account RBAC, storage class, an available gVisor or Kata runtime class if required, and the way the empty workspace is populated. The Docker image's `sshd-start` can clone a repository into its workspace, but the Kubernetes template still needs an explicit hydration design such as a git-clone init container or a persistent repository volume.
+## Under the hood and change guide
 
-The image deliberately does not include `kubectl`, the Dapr CLI, or in-session image-building tools. Add them only when a live-cluster workflow requires them. Source: `agent-sandbox/README.md`, `agent-sandbox/sandbox.yaml`, and `agent-sandbox/cache-pvcs.yaml`.
+- Change the long-lived image, session template, Docker SSH profile, or its CI under
+  `sandbox/agent-sandbox/`; keep the image smoke check aligned with what the image claims to
+  provide.
+- Change the mandatory execution route as a coordinated update to `AGENTS.md`,
+  `sandbox/code-sandbox/`, `compose.yaml`, and `.agentgateway/`. The gateway's fixed subnet and
+  the OpenSandbox target address must agree.
+- Preserve the execution boundary: the gateway has no workspace mount or Docker socket, while the
+  OpenSandbox lifecycle service alone owns the socket.
+- Validate changes using the appropriate isolated component profile and that component's own gate;
+  see [quickstart](../quickstart.md) for the canonical gate list.
 
-## Change and verification guide
-
-- Change the assembled toolchain or SSH daemon in `agent-sandbox/Dockerfile` only when its supported runtime, package-manager version, or remote-development boundary changes; keep the smoke test aligned.
-- Change cache paths only as a coordinated edit across the Dockerfile, `sandbox.yaml`, and `cache-pvcs.yaml`.
-- Change the CI contract in `.github/workflows/agent-sandbox.yml` when a component's CI gate changes, then validate the workflow by building the image and running its affected gate in that image.
-- Treat CRD version, storage class, runtime class, RBAC, registry, and workspace hydration as deployment-specific configuration; do not represent template TODOs as defaults.
-- Change `opensandbox/docker.toml` or `sshd-start.sh` with a security review: preserve loopback/authentication requirements, capability restrictions, fresh host keys, and key-only SSH unless the exposure model is deliberately redesigned.
+Sources: `AGENTS.md`, `sandbox/code-sandbox/execution.md`, `sandbox/code-sandbox/profiles.json`,
+`compose.yaml`, `.agentgateway/README.md`, `sandbox/agent-sandbox/README.md`, and the two sandbox
+GitHub Actions workflows.
