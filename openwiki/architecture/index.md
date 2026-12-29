@@ -1,6 +1,6 @@
 # Files
 
-- [Agent sandbox](agent-sandbox.md) - CI-validated DWS development image with cluster-hosted OpenSandbox session templates and a secured local Docker-backed alternative.
+- [Agent sandbox and isolated code execution](agent-sandbox.md) - DWS separates long-lived OpenSandbox development sessions from the mandatory, gateway-mediated sandbox profile used to build, test, or run a dws-* component.
 - [Console OIDC login](console-auth.md) - How dws-console performs additive browser OIDC Authorization Code plus PKCE login against a configured provider, including Helm Dex defaults and the deferred bundled-provider acceptance gap.
 - [Deployed workflow lifecycle](deployed-workflow.md) - How DWS compiles a workflow definition into Kubernetes resources and runs it through a pinned, generic Dapr Workflow interpreter.
 - [DWS jq expression service](dws-jq.md) - Contract and operational limits for dws-jq, the Go service that evaluates one deployment-fixed jq expression with startup validation, scoped secret reads, and a documented gojq dialect.
