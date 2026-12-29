@@ -9,7 +9,7 @@ type = "docker"
 execd_image = "opensandbox/execd:release-1.2.1"
 
 [storage]
-allowed_host_paths = []
+allowed_host_paths = ["/home/tonix/projects/dapr-workflow-spec"]
 
 [store]
 type = "sqlite"
