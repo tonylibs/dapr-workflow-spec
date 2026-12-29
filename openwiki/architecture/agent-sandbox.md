@@ -35,20 +35,19 @@ The supported profile is documented in `sandbox/code-sandbox/execution.md`. `com
 - `agentgateway`, which exposes the consolidated DWS MCP endpoint on loopback port 17321 and
   proxies the OpenSandbox MCP service alongside other configured targets.
 
-<!-- openwiki: mermaid parse failed and this diagram was converted to a text fence so it does not break rendering. Fix the diagram source and restore the mermaid fence. Parser error: Parse error on line 11: ...loopback Server->>Box: create or execu Expecting '+', '-', '()', 'ACTOR', got 'box' -->
-```text
+```mermaid
 sequenceDiagram
   participant Agent
   participant Gateway as DWS MCP gateway
   participant MCP as OpenSandbox MCP service
   participant Server as OpenSandbox server
-  participant Box as Component sandbox
+  participant Sandbox as Component sandbox
 
   Agent->>Gateway: opensandbox command
   Gateway->>MCP: proxy request
   MCP->>Server: lifecycle request on loopback
-  Server->>Box: create or execute
-  Box-->>MCP: command result
+  Server->>Sandbox: create or execute
+  Sandbox-->>MCP: command result
   MCP-->>Gateway: tool result
   Gateway-->>Agent: tool result
 ```
