@@ -92,6 +92,12 @@ spec:
               value: {{ include "dws.task.serviceAccountName" . | quote }}
             - name: DWS_TASK_OVERRIDE_SERVICE_ACCOUNT
               value: {{ include "dws.task.overrideServiceAccountName" . | quote }}
+            - name: DWS_JQ_SERVICE_ACCOUNT
+              value: {{ include "dws.jq.serviceAccountName" . | quote }}
+            {{- if dig "v1Enabled" false (.Values.controller.jq | default dict) }}
+            - name: DWS_JQ_V1_ENABLED
+              value: "true"
+            {{- end }}
             {{- with (include "dws.controller.pullSecretOverrideEnv" .) }}
             {{- . | nindent 12 }}
             {{- end }}
@@ -113,6 +119,19 @@ spec:
               value: "{{ .Values.controller.images.run.scriptPython.repository }}:{{ .Values.controller.images.run.scriptPython.tag }}"
             - name: DWS_IMAGES_ORCHESTRATOR
               value: "{{ .Values.controller.images.orchestrator.repository }}:{{ .Values.controller.images.orchestrator.tag }}"
+            {{- /*
+              Guarded so a `--reuse-values` upgrade from a release that predates the key still
+              renders, also when it only sets imagePullSecrets; the controller has its own default
+              image.
+            */}}
+            {{- with .Values.controller.images.jq }}
+            {{- if and .repository .tag }}
+            - name: DWS_IMAGES_JQ
+              value: "{{ .repository }}:{{ .tag }}"
+            {{- else if or .repository .tag }}
+            {{- fail "controller.images.jq needs both repository and tag" }}
+            {{- end }}
+            {{- end }}
             {{- if .Values.auth.enabled }}
             {{- /*
               Once the controller's sidecar requires dapr-api-token, the controller's own calls to
@@ -121,6 +140,12 @@ spec:
             */}}
             - name: DAPR_API_TOKEN
               {{- include "dws.apiTokens.secretKeyRef" (dict "root" . "component" "controller" "kind" "daprApi") | nindent 14 }}
+            {{- /*
+              Name of the Secret with the dws-jq functions' app token. The name only: the kubelet and
+              the Dapr injector read the Secret for the function pods, never the controller.
+            */}}
+            - name: DWS_JQ_APP_TOKEN_SECRET
+              value: {{ include "dws.apiTokens.secretName" (dict "root" . "component" "jq" "kind" "appApi") | quote }}
             {{- end }}
             {{- with (include "dws.observability.logFormatEnv" .) }}
             {{- . | nindent 12 }}

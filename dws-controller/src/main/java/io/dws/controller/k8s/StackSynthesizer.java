@@ -19,11 +19,6 @@ import imports.io.dapr.ComponentProps;
 import imports.io.dapr.ComponentSpec;
 import imports.io.dapr.ComponentSpecMetadata;
 import imports.io.dapr.ComponentSpecMetadataSecretKeyRef;
-import imports.io.dapr.Configuration;
-import imports.io.dapr.ConfigurationProps;
-import imports.io.dapr.ConfigurationSpec;
-import imports.io.dapr.ConfigurationSpecHttpPipeline;
-import imports.io.dapr.ConfigurationSpecHttpPipelineHandlers;
 import imports.io.dapr.HttpEndpoint;
 import imports.io.dapr.HttpEndpointProps;
 import imports.io.dapr.HttpEndpointSpec;
@@ -52,7 +47,6 @@ import io.fabric8.kubernetes.api.model.EnvVarBuilder;
 import io.fabric8.kubernetes.api.model.GenericKubernetesResource;
 import io.fabric8.kubernetes.api.model.apps.Deployment;
 import io.fabric8.kubernetes.api.model.apps.DeploymentBuilder;
-import io.fabric8.kubernetes.client.utils.Serialization;
 import jakarta.enterprise.context.ApplicationScoped;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -60,6 +54,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import lombok.extern.slf4j.Slf4j;
 import org.cdk8s.ApiObjectMetadata;
 import org.cdk8s.Chart;
@@ -80,14 +75,14 @@ public class StackSynthesizer {
   public static final String TRIGGER_KEY = "trigger.json";
 
   private static final ObjectMapper TRIGGER_JSON = new ObjectMapper();
-  private static final String DAPR_CONFIG = "dapr.io/config";
+  static final String DAPR_CONFIG = "dapr.io/config";
   private static final String INJECT_JAVA = "instrumentation.opentelemetry.io/inject-java";
   private static final String INJECT_CONTAINER_NAMES =
       "instrumentation.opentelemetry.io/container-names";
   private static final String OTEL_SERVICE_NAME = "OTEL_SERVICE_NAME";
   private static final String OTEL_RESOURCE_ATTRIBUTES = "OTEL_RESOURCE_ATTRIBUTES";
-  private static final String CONTAINER_PORT_VALUE = "8080";
-  private static final int CONTAINER_PORT = 8080;
+  static final String CONTAINER_PORT_VALUE = "8080";
+  static final int CONTAINER_PORT = 8080;
   private static final String OAUTH_MIDDLEWARE_TYPE = SidecarConfiguration.OAUTH_MIDDLEWARE_TYPE;
 
   /**
@@ -187,7 +182,7 @@ public class StackSynthesizer {
                                 .build()))
                     .build())
             .build());
-    return toDynamicResource(chart);
+    return DynamicResources.fromChart(chart);
   }
 
   /** One Dapr-enabled Knative Service per deployable step, running as the configured identity. */
@@ -232,7 +227,7 @@ public class StackSynthesizer {
               .scopes(List.copyOf(endpoint.appIds()))
               .spec(HttpEndpointSpec.builder().baseUrl(endpoint.baseUrl()).build())
               .build());
-      resources.add(toDynamicResource(chart));
+      resources.add(DynamicResources.fromChart(chart));
     }
     return resources;
   }
@@ -256,7 +251,7 @@ public class StackSynthesizer {
                       .metadata(oauthMetadata(endpoint))
                       .build())
               .build());
-      resources.add(toDynamicResource(chart));
+      resources.add(DynamicResources.fromChart(chart));
     }
     return resources;
   }
@@ -274,10 +269,14 @@ public class StackSynthesizer {
     List<GenericKubernetesResource> resources = new ArrayList<>();
     for (StepService step : plan.steps()) {
       stepConfiguration(plan, step)
-          .ifPresent(configuration -> resources.add(configuration(plan, configuration, namespace)));
+          .ifPresent(
+              configuration ->
+                  resources.add(DaprConfigurationRenderer.render(plan, configuration, namespace)));
     }
     orchestratorConfiguration(plan, settings)
-        .ifPresent(configuration -> resources.add(configuration(plan, configuration, namespace)));
+        .ifPresent(
+            configuration ->
+                resources.add(DaprConfigurationRenderer.render(plan, configuration, namespace)));
     return resources;
   }
 
@@ -296,53 +295,6 @@ public class StackSynthesizer {
         plan.workflow(),
         orchestrator.appId(),
         settings.enabled() ? settings.tracing() : Map.of());
-  }
-
-  private GenericKubernetesResource configuration(
-      DeploymentPlan plan, SidecarConfiguration configuration, String namespace) {
-    Chart chart = Testing.chart();
-    ConfigurationSpec.Builder spec = ConfigurationSpec.builder();
-    if (!configuration.httpPipeline().isEmpty()) {
-      spec.httpPipeline(
-          ConfigurationSpecHttpPipeline.builder()
-              .handlers(
-                  configuration.httpPipeline().stream()
-                      .map(
-                          handler ->
-                              ConfigurationSpecHttpPipelineHandlers.builder()
-                                  .name(handler.name())
-                                  .type(handler.type())
-                                  .build())
-                      .toList())
-              .build());
-    }
-    new Configuration(
-        chart,
-        configuration.name(),
-        ConfigurationProps.builder()
-            .metadata(
-                ApiObjectMetadata.builder()
-                    .name(configuration.name())
-                    .namespace(namespace)
-                    .labels(Labels.forPlan(plan))
-                    .build())
-            .spec(spec.build())
-            .build());
-    GenericKubernetesResource resource = toDynamicResource(chart);
-    if (!configuration.tracing().isEmpty()) {
-      // The tracing block is the chart's own dws-tracing spec.tracing, copied as read rather than
-      // rebuilt from typed fields, so the chart stays its single definition.
-      Map<String, Object> rendered = new LinkedHashMap<>(specOf(resource));
-      rendered.put("tracing", configuration.tracing());
-      resource.setAdditionalProperty("spec", rendered);
-    }
-    return resource;
-  }
-
-  @SuppressWarnings("unchecked")
-  private static Map<String, Object> specOf(GenericKubernetesResource resource) {
-    Object spec = resource.getAdditionalProperties().get("spec");
-    return spec == null ? Map.of() : (Map<String, Object>) spec;
   }
 
   /**
@@ -372,7 +324,7 @@ public class StackSynthesizer {
                       .metadata(bindingMetadata(binding))
                       .build())
               .build());
-      resources.add(toDynamicResource(chart));
+      resources.add(DynamicResources.fromChart(chart));
     }
     return resources;
   }
@@ -473,10 +425,14 @@ public class StackSynthesizer {
     return policies;
   }
 
+  static String accessPolicyName(String step) {
+    return step + "-wap";
+  }
+
   private GenericKubernetesResource workflowAccessPolicy(
       DeploymentPlan plan, StepService step, String namespace) {
     Chart chart = Testing.chart();
-    String name = step.name() + "-wap";
+    String name = accessPolicyName(step.name());
     new WorkflowAccessPolicy(
         chart,
         name,
@@ -506,7 +462,7 @@ public class StackSynthesizer {
                                 .build()))
                     .build())
             .build());
-    return toDynamicResource(chart);
+    return DynamicResources.fromChart(chart);
   }
 
   private GenericKubernetesResource knativeService(
@@ -561,7 +517,7 @@ public class StackSynthesizer {
                             .build())
                     .build())
             .build());
-    return toDynamicResource(chart);
+    return DynamicResources.fromChart(chart);
   }
 
   private static Map<String, String> stepAnnotations(DeploymentPlan plan, StepService step) {
@@ -684,6 +640,7 @@ public class StackSynthesizer {
         .withName(orchestrator.name())
         .withNamespace(namespace)
         .withLabels(labels)
+        .addToAnnotations(Labels.SERVICES, String.join(",", serviceNames(plan)))
         .endMetadata()
         .withNewSpec()
         .withReplicas(orchestrator.replicas())
@@ -709,6 +666,14 @@ public class StackSynthesizer {
         .endTemplate()
         .endSpec()
         .build();
+  }
+
+  /** Every Knative Service the version invokes: its steps and its expression functions. */
+  private static List<String> serviceNames(DeploymentPlan plan) {
+    return Stream.concat(
+            plan.steps().stream().map(StepService::name),
+            plan.expressionFunctions().stream().map(function -> function.site().appId()))
+        .toList();
   }
 
   /** The orchestrator pod annotations as rendered before observability existed. */
@@ -812,10 +777,5 @@ public class StackSynthesizer {
         .withNewSecretKeyRef(secret.key(), secret.name(), null)
         .endValueFrom()
         .build();
-  }
-
-  private static GenericKubernetesResource toDynamicResource(Chart chart) {
-    Object manifest = Testing.synth(chart).get(0);
-    return Serialization.jsonMapper().convertValue(manifest, GenericKubernetesResource.class);
   }
 }

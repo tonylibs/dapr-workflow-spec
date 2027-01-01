@@ -105,4 +105,25 @@ public class ClusterSnapshotTests
     {
         ClusterMapping.ToDeployment(new V1Deployment { Metadata = new V1ObjectMeta { Name = "d" } }).Should().BeNull();
     }
+
+    [Fact]
+    public void SkipsTheDeploymentOfAKnativeRevision()
+    {
+        // Knative copies the labels of a step's revision, so also the version's, onto the Deployment it creates.
+        V1Deployment deployment = new()
+        {
+            Metadata = new V1ObjectMeta
+            {
+                Name = "charge-00001-deployment",
+                Labels = new Dictionary<string, string>
+                {
+                    ["dws.io/workflow"] = "order-sync",
+                    ["dws.io/version"] = "v1",
+                    ["serving.knative.dev/revision"] = "charge-00001",
+                },
+            },
+        };
+
+        ClusterMapping.ToDeployment(deployment).Should().BeNull();
+    }
 }

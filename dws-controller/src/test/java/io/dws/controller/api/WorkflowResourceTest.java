@@ -81,6 +81,23 @@ class WorkflowResourceTest {
   }
 
   @Test
+  @DisplayName("POST with a step name of another workflow returns 409 and names that workflow")
+  void stepNameOfAnotherWorkflowIsConflict() {
+    deployOrder();
+
+    given()
+        .contentType(YAML)
+        .body(fixture("order.yaml").replace("name: order", "name: billing"))
+        .when()
+        .post("/workflows")
+        .then()
+        .statusCode(409)
+        .body("message", containsString("Service 'check-inventory' belongs to workflow 'order'"));
+
+    given().when().get("/workflows/billing").then().statusCode(404);
+  }
+
+  @Test
   @DisplayName("POST ?dryRun=true returns the computed plan without touching the cluster")
   void dryRunAppliesNothing() {
     given()

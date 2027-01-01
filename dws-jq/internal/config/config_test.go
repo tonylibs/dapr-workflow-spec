@@ -19,8 +19,11 @@ import (
 var contractDir = filepath.Join("..", "..", "testdata", "contract")
 
 // envOf returns a lookup over env, so a test never sees the developer's shell.
-func envOf(env map[string]string) func(string) string {
-	return func(key string) string { return env[key] }
+func envOf(env map[string]string) func(string) (string, bool) {
+	return func(key string) (string, bool) {
+		v, ok := env[key]
+		return v, ok
+	}
 }
 
 func TestLoad_defaults(t *testing.T) {
@@ -46,6 +49,10 @@ func TestLoad_defaults(t *testing.T) {
 func TestLoad_readsProcessEnvironment(t *testing.T) {
 	for _, name := range Names() {
 		t.Setenv(name, "")
+	}
+	// Setenv above restores it after the test; an empty token would be rejected.
+	if err := os.Unsetenv("APP_API_TOKEN"); err != nil {
+		t.Fatal(err)
 	}
 	t.Setenv("JQ_EXPRESSION", ".a")
 	t.Setenv("PORT", "9000")
@@ -78,6 +85,47 @@ func TestLoad_variables(t *testing.T) {
 			}
 			if !reflect.DeepEqual(got.Variables, tt.want) {
 				t.Errorf("got %#v, want %#v", got.Variables, tt.want)
+			}
+		})
+	}
+}
+
+func TestLoad_keepsTheAppAPITokenAsConfigured(t *testing.T) {
+	got, err := load(envOf(map[string]string{"JQ_EXPRESSION": ".", "APP_API_TOKEN": "a b"}))
+	if err != nil {
+		t.Fatalf("load() error = %v", err)
+	}
+	if got.AppAPIToken != "a b" {
+		t.Errorf("AppAPIToken = %q, want %q", got.AppAPIToken, "a b")
+	}
+}
+
+// TestLoad_rejectsAnUnusableAppAPIToken: a malformed Secret must not turn the
+// check off, or leave a function that answers 401 to its own sidecar.
+func TestLoad_rejectsAnUnusableAppAPIToken(t *testing.T) {
+	const value = "s3cret-token"
+	tests := []struct {
+		name, raw string
+	}{
+		{name: "empty", raw: ""},
+		{name: "blank", raw: " \t\n"},
+		{name: "leading space", raw: " " + value},
+		{name: "trailing space", raw: value + " "},
+		{name: "trailing newline", raw: value + "\n"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := load(envOf(map[string]string{"JQ_EXPRESSION": ".", "APP_API_TOKEN": tt.raw}))
+
+			var fe *FieldError
+			if !errors.As(err, &fe) {
+				t.Fatalf("load() = %#v, %v, want *FieldError", got, err)
+			}
+			if fe.Name != "APP_API_TOKEN" || fe.Reason == "" {
+				t.Errorf("FieldError = %+v, want APP_API_TOKEN with a reason", fe)
+			}
+			if strings.Contains(err.Error(), value) {
+				t.Error("the error contains the token")
 			}
 		})
 	}
@@ -168,6 +216,7 @@ var contractCases = map[string]Config{
 		Port:         "8080",
 		DaprHTTPPort: "3501",
 		DaprAPIToken: "test-token",
+		AppAPIToken:  "test-app-token",
 	},
 }
 
@@ -208,9 +257,10 @@ func TestConfigContract(t *testing.T) {
 			for k := range env {
 				keys[k] = true
 			}
-			_, _ = load(func(key string) string {
+			lookup := envOf(env)
+			_, _ = load(func(key string) (string, bool) {
 				read[key] = true
-				return env[key]
+				return lookup(key)
 			})
 		}
 		if got, want := sortedKeys(read), sortedKeys(keys); !reflect.DeepEqual(got, want) {
@@ -222,7 +272,7 @@ func TestConfigContract(t *testing.T) {
 		names := append([]string(nil), Names()...)
 		sort.Strings(names)
 		read := map[string]bool{}
-		_, _ = load(func(key string) string { read[key] = true; return "" })
+		_, _ = load(func(key string) (string, bool) { read[key] = true; return "", false })
 		if want := sortedKeys(read); !reflect.DeepEqual(names, want) {
 			t.Errorf("Names() = %v, load reads %v", names, want)
 		}
@@ -230,7 +280,7 @@ func TestConfigContract(t *testing.T) {
 }
 
 // TestLoadIsTheOnlyEnvironmentRead keeps every read behind load's lookup: an
-// os.Getenv anywhere else in the package would escape the recorder that
+// os.LookupEnv anywhere else in the package would escape the recorder that
 // TestConfigContract relies on.
 func TestLoadIsTheOnlyEnvironmentRead(t *testing.T) {
 	files, err := filepath.Glob("*.go")
@@ -261,8 +311,8 @@ func TestLoadIsTheOnlyEnvironmentRead(t *testing.T) {
 			return true
 		})
 	}
-	if len(reads) != 1 || !strings.HasSuffix(reads[0], " os.Getenv") {
-		t.Errorf("environment reads = %v, want exactly one os.Getenv (in Load)", reads)
+	if len(reads) != 1 || !strings.HasSuffix(reads[0], " os.LookupEnv") {
+		t.Errorf("environment reads = %v, want exactly one os.LookupEnv (in Load)", reads)
 	}
 }
 

@@ -15,7 +15,6 @@ import io.fabric8.kubernetes.client.dsl.NonDeletingOperation;
 import io.fabric8.kubernetes.client.dsl.base.ResourceDefinitionContext;
 import jakarta.enterprise.context.ApplicationScoped;
 import java.time.Instant;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -33,18 +32,13 @@ public class StackApplier {
   /** Dapr app-id annotation on the orchestrator pod template; equals the workflow name. */
   private static final String DAPR_APP_ID = "dapr.io/app-id";
 
-  /**
-   * Set by Knative Serving's webhook, never by the controller; an update must keep them (see {@link
-   * #applyKnativeService}).
-   */
-  private static final List<String> KNATIVE_USER_INFO_ANNOTATIONS =
-      List.of("serving.knative.dev/creator", "serving.knative.dev/lastModifier");
-
   private final KubernetesClient client;
   private final StackSynthesizer synthesizer;
   private final EventPublisher events;
   private final DwsConfig config;
   private final ObservabilityFlags observability;
+  private final ExpressionFunctionDeployer expressionFunctions;
+  private final UndeployedVersionCollector undeployedVersions;
   private final String namespace;
   private final ImagePullSecretPolicy pullSecrets;
 
@@ -57,12 +51,16 @@ public class StackApplier {
       StackSynthesizer synthesizer,
       EventPublisher events,
       DwsConfig config,
-      ObservabilityFlags observability) {
+      ObservabilityFlags observability,
+      ExpressionFunctionDeployer expressionFunctions,
+      UndeployedVersionCollector undeployedVersions) {
     this.client = client;
     this.synthesizer = synthesizer;
     this.events = events;
     this.config = config;
     this.observability = observability;
+    this.expressionFunctions = expressionFunctions;
+    this.undeployedVersions = undeployedVersions;
     this.namespace = config.namespace();
     this.pullSecrets = ImagePullSecretPolicy.from(config.images().pullSecrets());
   }
@@ -72,7 +70,17 @@ public class StackApplier {
    * re-posting identical content resolves to the same version and changes nothing.
    */
   public ApplyResult apply(DeploymentPlan plan) {
+    return undeployedVersions.whileDeploying(plan.workflow(), () -> deploy(plan));
+  }
+
+  private ApplyResult deploy(DeploymentPlan plan) {
     try {
+      requireStepNamesFree(plan);
+      // First, and waits until they are ready: a function that cannot start fails the version
+      // before anything else of it exists and before the previous version is drained. They need
+      // nothing that is applied below.
+      expressionFunctions.deploy(plan);
+
       boolean alreadyDeployed =
           client.configMaps().inNamespace(namespace).withName(plan.definitionResource()).get()
               != null;
@@ -119,7 +127,11 @@ public class StackApplier {
               config.task().serviceAccount(),
               config.task().overrideServiceAccount(),
               pullSecrets)) {
-        applyKnativeService(service);
+        DynamicResources.applyService(
+            client,
+            namespace,
+            service,
+            live -> live.ifPresent(found -> requireStepNameFree(found, plan.workflow())));
       }
       for (GenericKubernetesResource policy : synthesizer.workflowAccessPolicies(plan, namespace)) {
         applyDynamic(ResourceContexts.WORKFLOW_ACCESS_POLICY, policy);
@@ -159,6 +171,36 @@ public class StackApplier {
     }
   }
 
+  /** Refuses, before anything is written, a step whose Service belongs to someone else. */
+  private void requireStepNamesFree(DeploymentPlan plan) {
+    failIfTaken(
+        plan.steps().stream()
+            .map(StepService::name)
+            .flatMap(
+                name ->
+                    DynamicResources.read(client, namespace, ResourceContexts.KNATIVE_SERVICE, name)
+                        .stream())
+            .flatMap(service -> stepConflict(service, plan.workflow()).stream())
+            .toList());
+  }
+
+  /** The same check at the write, for a Service deployed since. */
+  private static void requireStepNameFree(GenericKubernetesResource live, String workflow) {
+    failIfTaken(stepConflict(live, workflow).stream().toList());
+  }
+
+  private static Optional<String> stepConflict(GenericKubernetesResource service, String workflow) {
+    return ServiceOwners.refuseStep(service, workflow)
+        .map(reason -> "Service '" + service.getMetadata().getName() + "' " + reason);
+  }
+
+  private static void failIfTaken(List<String> taken) {
+    if (!taken.isEmpty()) {
+      throw new ServiceConflictException(
+          "Step services cannot be deployed: " + FunctionMessages.list(taken));
+    }
+  }
+
   /** Immutable ConfigMaps are never updated (nor may the controller's Role update them). */
   private void createIfAbsent(ConfigMap configMap) {
     if (client.configMaps().inNamespace(namespace).withName(configMap.getMetadata().getName()).get()
@@ -185,7 +227,8 @@ public class StackApplier {
 
   /**
    * Periodic reconcile so drained versions are collected without waiting for the next POST. Drain
-   * handling itself belongs to the orchestrator; the controller only observes the result.
+   * handling itself belongs to the orchestrator; the controller only observes the result. Versions
+   * whose deploy failed halfway follow, as the drained ones may have been the last to use them.
    */
   public void reconcile() {
     for (Deployment deployment : orchestrators(Labels.managed())) {
@@ -195,6 +238,7 @@ public class StackApplier {
         collectIfDrained(workflow, deployment, versionId);
       }
     }
+    undeployedVersions.collect();
   }
 
   private void collectIfDrained(String workflow, Deployment deployment, String versionId) {
@@ -252,65 +296,15 @@ public class StackApplier {
   }
 
   private void deleteByLabels(Map<String, String> selector) {
-    client.configMaps().inNamespace(namespace).withLabels(selector).delete();
-    client.apps().deployments().inNamespace(namespace).withLabels(selector).delete();
-    deleteDynamic(ResourceContexts.KNATIVE_SERVICE, selector);
-    deleteDynamic(ResourceContexts.WORKFLOW_ACCESS_POLICY, selector);
-    deleteDynamic(ResourceContexts.DAPR_COMPONENT, selector);
-    deleteDynamic(ResourceContexts.DAPR_HTTP_ENDPOINT, selector);
-    deleteDynamic(ResourceContexts.DAPR_CONFIGURATION, selector);
-  }
-
-  private void deleteDynamic(ResourceDefinitionContext context, Map<String, String> selector) {
-    client.genericKubernetesResources(context).inNamespace(namespace).withLabels(selector).delete();
+    ManagedResources.delete(client, namespace, selector);
   }
 
   private void applyDynamic(ResourceDefinitionContext context, GenericKubernetesResource resource) {
-    client
-        .genericKubernetesResources(context)
-        .inNamespace(namespace)
-        .resource(resource)
-        .createOr(NonDeletingOperation::update);
-  }
-
-  /**
-   * Applies a step's Knative Service like {@link #applyDynamic}, first carrying over the user-info
-   * annotations Knative's webhook stamped on the live object. The update is a full replace, and the
-   * webhook rejects one that drops or changes {@code creator} (and {@code lastModifier} when the
-   * spec is unchanged), so re-posting a definition or rolling a version over a kept step would
-   * otherwise fail.
-   */
-  private void applyKnativeService(GenericKubernetesResource service) {
-    Optional.ofNullable(
-            client
-                .genericKubernetesResources(ResourceContexts.KNATIVE_SERVICE)
-                .inNamespace(namespace)
-                .withName(service.getMetadata().getName())
-                .get())
-        .map(live -> live.getMetadata().getAnnotations())
-        .ifPresent(live -> carryKnativeUserInfo(live, service));
-    applyDynamic(ResourceContexts.KNATIVE_SERVICE, service);
-  }
-
-  private static void carryKnativeUserInfo(
-      Map<String, String> live, GenericKubernetesResource service) {
-    Map<String, String> annotations =
-        new LinkedHashMap<>(
-            Optional.ofNullable(service.getMetadata().getAnnotations()).orElseGet(Map::of));
-    for (String key : KNATIVE_USER_INFO_ANNOTATIONS) {
-      Optional.ofNullable(live.get(key)).ifPresent(value -> annotations.put(key, value));
-    }
-    service.getMetadata().setAnnotations(annotations);
+    DynamicResources.apply(client, namespace, context, resource);
   }
 
   private List<Deployment> orchestrators(Map<String, String> selector) {
-    return client
-        .apps()
-        .deployments()
-        .inNamespace(namespace)
-        .withLabels(selector)
-        .list()
-        .getItems();
+    return ManagedResources.orchestrators(client, namespace, selector);
   }
 
   static String versionOf(Deployment deployment) {

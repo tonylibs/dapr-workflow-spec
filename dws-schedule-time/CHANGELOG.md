@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.1](https://github.com/tonylibs/dapr-workflow-spec/compare/dws-schedule-time-v0.2.0...dws-schedule-time-v0.2.1) (2027-01-01)
+
+
+### Bug Fixes
+
+* **controller:** do not take Knative revision Deployments for orchestrators ([10c87e4](https://github.com/tonylibs/dapr-workflow-spec/commit/10c87e4097d07c3fedc88fa4ce3fd1c7f6deb7de))
+* **schedule-time:** ignore Deployments of Knative step revisions ([469a0cd](https://github.com/tonylibs/dapr-workflow-spec/commit/469a0cda8ecd414f1ccb4f9f4273e30bcf10888e))
+
 ## [0.2.0](https://github.com/tonylibs/dapr-workflow-spec/compare/dws-schedule-time-v0.1.0...dws-schedule-time-v0.2.0) (2026-11-23)
 
 

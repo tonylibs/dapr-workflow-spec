@@ -22,6 +22,64 @@ cluster state selected by the `dws.io/*` labels.
 Configure the prebuilt images and target namespace in `src/main/resources/application.yaml`
 (`dws.images.call-http`, `.call-openapi`, `.run`, `.orchestrator`, `dws.namespace`).
 
+### One workflow owns a step name
+
+A step's Knative Service and Dapr app ID come from its task name alone: `checkInventory` becomes
+`check-inventory`. So one workflow per namespace can own a step name. A deploy answers `409`, before it
+writes anything, when a Service with the name of one of its steps belongs to another workflow or is not
+managed by the controller:
+
+```
+Step services cannot be deployed: Service 'check-inventory' belongs to workflow 'order'
+```
+
+Rename the task, or delete the workflow the message names. A workflow that renames or drops a task frees
+the old name once its previous version has drained and been collected. A deploy that failed halfway keeps its
+step names until the controller collects what it left behind: about seven minutes later
+(`dws.jq.ready-timeout` plus five minutes), or later while another version of that workflow still uses one of
+those steps. `?dryRun=true` and `GET /workflows/{name}/plan` do not check this.
+
+**Upgrading:** earlier versions let the second workflow replace the first one's Service without an error.
+The upgrade does not repair such a workflow: the one that did not deploy last still has no step of its own,
+and gets `409` the next time it is posted. See [ADR 0017](../docs/adr/0017-one-workflow-owns-a-step-app-id.md).
+
+### Expression functions (`dws-jq`)
+
+A plan can carry expression functions, one `dws-jq` Knative Service per jq expression site (ADR
+0014 and 0016). The v1 compiler plans them only when `dws.jq.v1-enabled` is on; `GET
+/workflows/{name}/plan` and `?dryRun=true` then list them under `expressionFunctions`. The deploy
+applies them and waits for them before anything else: a function that cannot start answers `422`,
+running out of time answers `504`, and a Service owned by another workflow or replaced by another
+deploy answers `409`. So does a function named like a deployed step, or a step named like a deployed
+function (this one also with the switch off). A failed function deploy restores or removes what it
+applied.
+
+| Setting | Env | Default | Meaning |
+|---------|-----|---------|---------|
+| `dws.images.jq` | `DWS_IMAGES_JQ` | `ghcr.io/tonylibs/dws-jq:latest` | Image of every function. |
+| `dws.jq.v1-enabled` | `DWS_JQ_V1_ENABLED` | `false` | Plan and deploy one function per expression of a v1 workflow. |
+| `dws.jq.service-account` | `DWS_JQ_SERVICE_ACCOUNT` | `dws-jq` | Account functions run as. No RBAC by default; `$secrets` needs `get` on the named Secrets. |
+| `dws.jq.ready-timeout` | `DWS_JQ_READY_TIMEOUT` | `PT90S` | One deadline for all of a version's functions. |
+| `dws.jq.app-token-secret` | `DWS_JQ_APP_TOKEN_SECRET` | unset | Name of the Secret (key `token`) with the functions' Dapr app API token. |
+
+With `dws.jq.app-token-secret` set, every function gets `dapr.io/app-token-secret` and `APP_API_TOKEN`
+from that Secret and answers `401` to a call that did not come through its own sidecar. That needs a
+`dws-jq` image later than 0.1.0; 0.1.0 ignores the token and answers direct calls. Unset, a version
+with a site that reads `$secrets` answers `422` before anything is applied, because any
+pod could otherwise call the function directly. The controller uses only the name; the kubelet and the
+Dapr injector resolve the Secret, which must exist in `dws.namespace`. The Helm chart sets it when
+`auth.enabled=true`.
+
+Leave `dws.jq.v1-enabled` off unless you are trying the functions out. The orchestrator still evaluates
+jq itself, so each function is an always-on pod that nothing calls. With it on:
+
+- a definition `dws-jq` cannot serve is rejected, including any expression that reads `$secrets`. This
+  also applies to `GET /workflows/{name}/plan` of a workflow deployed before;
+- a function that cannot start, or whose image cannot be pulled, fails the workflow's deploy.
+
+A change reaches a workflow when it is posted again. Switching it off does not remove functions that
+are already deployed; they go with their version.
+
 See [k8s/README.md](k8s/README.md) for deployment, RBAC and a worked `POST order.yaml` flow.
 
 ## Observability

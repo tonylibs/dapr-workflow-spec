@@ -113,6 +113,17 @@ DWS_TASK_OVERRIDE_SERVICE_ACCOUNT.
 {{- end }}
 
 {{/*
+Dedicated ServiceAccount for dws-jq expression functions (ADR 0016). The controller is handed
+this name through DWS_JQ_SERVICE_ACCOUNT. Its only grant is the optional get on the Secrets named
+in controller.jq.secretNames, so it is never shared with steps. Not truncated to 63 characters like
+the names above: that would cut the suffix off a long fullname and make it the steps' and the
+controller's account. ServiceAccount, Role and RoleBinding names may have 253.
+*/}}
+{{- define "dws.jq.serviceAccountName" -}}
+{{- printf "%s-jq" (include "dws.fullname" .) }}
+{{- end }}
+
+{{/*
 DWS_IMAGES_PULL_SECRETS_<KIND> env entries for the controller container, one per generated step
 image whose imagePullSecrets is an array (including []). Each value is a JSON array of Secret names
 (an empty env value would read as unset in SmallRye Config, so [] must stay distinguishable).
@@ -890,22 +901,23 @@ Dapr machine-auth tokens (auth roadmap Phase 10, openspec change auth-phase-10-a
 Everything below is only used when auth.enabled=true; callers gate on that, nothing here
 re-checks it.
 
-One token per (component, kind), four Secrets in total:
+One token per (component, kind), five Secrets in total:
   <release>-admin-dapr-api-token          admin sidecar's `dapr-api-token` (also sent by APISIX)
   <release>-admin-app-api-token           token Dapr attaches when the admin sidecar calls the admin app
   <release>-controller-dapr-api-token     controller sidecar's `dapr-api-token`
   <release>-schedule-time-dapr-api-token  dws-schedule-time sidecar's `dapr-api-token`
+  <release>-jq-app-api-token              token Dapr attaches when a dws-jq function's sidecar calls the function
 Each holds the token under key `token` -- Dapr's contract for dapr.io/api-token-secret and
 dapr.io/app-token-secret, not ours to rename. The controller's app API token (kind appApi) is
 reserved for a follow-up change and is deliberately not rendered.
 
-Helpers take a dict `{root: $, component: "admin"|"controller"|"schedule-time", kind: "daprApi"|"appApi"}`.
+Helpers take a dict `{root: $, component: "admin"|"controller"|"schedule-time"|"jq", kind: "daprApi"|"appApi"}`.
 `component` is the Secret-name segment; its values key under auth.apiTokens is the same except
 `schedule-time`, whose key is the camelCase `scheduleTime` (dws.apiTokens.valuesKey).
 
 Names derive from .Release.Name, NOT dws.fullname, and are NOT truncated: the bundled APISIX
 subchart renders its extraEnvVars through `tpl` in its own context, where .Release.Name is the
-parent release name but dws.fullname does not exist. One rule for all three names (and for the
+parent release name but dws.fullname does not exist. One rule for all names (and for the
 APISIX default in values.yaml) keeps them from drifting.
 */}}
 {{- define "dws.apiTokens.generatedSecretName" -}}

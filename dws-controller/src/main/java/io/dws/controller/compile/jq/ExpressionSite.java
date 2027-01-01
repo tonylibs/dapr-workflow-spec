@@ -44,4 +44,13 @@ public record ExpressionSite(
     variables = List.copyOf(variables);
     secrets = Collections.unmodifiableSortedSet(new TreeSet<>(secrets));
   }
+
+  /** How this site is named in error messages. */
+  public String subject() {
+    return subject(id, owner, site);
+  }
+
+  static String subject(String id, String owner, String site) {
+    return "expression site '" + id + "' (owner '" + owner + "', site '" + site + "')";
+  }
 }

@@ -1,18 +1,18 @@
 {
   "dws-admin": "0.4.0",
   "dws-console": "0.3.2",
-  "dws-controller": "2.1.1",
+  "dws-controller": "2.3.0",
   "dws-orchestrator": "0.3.0",
   "dws-step": "0.2.0",
   "dws-call-http": "0.2.0",
   "dws-call-grpc": "0.2.0",
-  "dws-jq": "0.1.0",
+  "dws-jq": "0.2.0",
   "dws-call-openapi": "1.1.0",
   "dws-call-asyncapi": "1.1.0",
   "dws-run": "0.2.0",
   "dws-call-a2a": "0.2.0",
   "dws-flow": "1.0.0",
-  "dws-schedule-time": "0.2.0",
+  "dws-schedule-time": "0.2.1",
   "dws-mid-basic": "0.1.0",
   "dws-mid-bearer": "0.1.0"
 }

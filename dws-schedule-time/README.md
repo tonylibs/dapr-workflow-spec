@@ -27,7 +27,8 @@ no sidecar and no cluster; watch and reconcile failures are logged and retried i
 - ConfigMaps labeled `dws.io/trigger=time` with key `trigger.json`:
   `{"workflow","version","appId","kind":"every|cron|after","schedule"}` where `schedule` is a canonical
   ISO-8601 duration (at least 1 s) for `every`/`after`, or a 5-field cron.
-- Deployments labeled `dws.io/managed-by=dws-controller` (all of them are orchestrators). A workflow's
+- Deployments labeled `dws.io/managed-by=dws-controller` without the label
+  `serving.knative.dev/revision` (Knative copies our labels onto its own Deployments). A workflow's
   active trigger is the one of its version whose Deployment is not draining. **Draining is the
   ANNOTATION `dws.io/drain: "true"`** (what `StackApplier.markForDrain` writes), not a label, even
   though the spec text says "labeled".

@@ -65,10 +65,10 @@ Windows: use `mvnw.cmd`; POSIX shells (Git Bash): use `./mvnw`.
 |---------|------|
 | `api` | JAX-RS resource (`/workflows`) + exception mappers |
 | `compile` | **Pure** compile pass — no Kubernetes calls. Holds the strategy family (`WorkflowCompiler` + both concretes, selected by `CompilerProducer`) and what both share: `SpecParser` (parse), `SpecDigest` (content-addressed version), `Names` (naming rules), `AppIds` (shared DNS-1123 app-ID derivation), `CompilationException`. |
-| `compile.jq` | Pure compile-time expression-site finder (`ExpressionSiteFinder`, `ExpressionSite`, `ClaimedAppIds`, plus package-private walker, per-field detection rules, template rewriter, jq lexer, `$secrets` scanner and variable collector). Shared by v1, v2 and OWS 6b; not called from `compile()` yet (2m.1; wired in 2m.2). |
+| `compile.jq` | Pure compile-time expression-site finder (`ExpressionSiteFinder`, `ExpressionSite`, `ClaimedAppIds`, plus package-private walker, per-field detection rules, template rewriter, jq lexer, `$secrets` scanner and variable collector). Shared by v1, v2 and OWS 6b; `ExpressionFunctions.plan` turns its sites into `ExpressionFunction`s. `V1ExpressionFunctions` calls both from v1's `compile()` when `dws.jq.v1-enabled` is on (off by default); v2 and OWS 6b do not yet. |
 | `compile.v1` | v1-only machinery: `OpenApiDocumentFetcher` and its HTTP implementation. |
 | `compile.v2` | v2-only machinery: `NodeClassifier` (recursive descent), `RawTaskList`/`RawTaskItem` (the raw-JSON half of the lockstep walk), `NodeNaming`, `SingleNodeDefinition`, `FlowScope`, `ChildIndex`, `AppIdRegistry`. Only `NodeClassifier`, `SingleNodeDefinition` and `AppIdRegistry` are public — the rest are sealed inside the package. |
-| `k8s` | Apply pass. `StackSynthesizer` renders the plan (cdk8s for Knative/Dapr, fabric8 models for ConfigMap/Deployment); `StackApplier` mutates + rolls out + GCs; `StackReader` answers all GETs from the cluster. |
+| `k8s` | Apply pass. `ExpressionFunctionSynthesizer`/`ExpressionFunctionDeployer` render, apply and wait for a plan's `dws-jq` functions (ADR 0016). `StackSynthesizer` renders the plan (cdk8s for Knative/Dapr, fabric8 models for ConfigMap/Deployment); `StackApplier` mutates + rolls out + GCs; `StackReader` answers all GETs from the cluster. |
 | `model` | Records: `DeploymentPlan`, `StepService`, `OrchestratorSpec`, status projections. |
 | `config` | `DwsConfig` `@ConfigMapping` over `dws.*` in `application.yaml`. |
 | `logging` | `DWS_LOG_FORMAT=json` support: `JsonLogFormatter` + `LogScrubber` implement `docs/log-format.md`; `StructuredLogging.install` (called from `ControllerMain` before `Quarkus.run`) disables Quarkus' console handler and puts the JSON handler on the root logger, so boot records are JSON too. Unset/unknown = Quarkus' own output, untouched. Never pass a secret to a log call. |
@@ -81,13 +81,17 @@ Windows: use `mvnw.cmd`; POSIX shells (Git Bash): use `./mvnw`.
 - **Definition ConfigMaps are immutable**, so they are created only when absent. Everything else is
   applied with `createOr(NonDeletingOperation::update)` — a full replace. Knative Services first get
   the live `serving.knative.dev/creator`/`lastModifier` annotations copied on
-  (`StackApplier.applyKnativeService`): Knative's webhook stamps them on create and denies an update
+  (`DynamicResources.apply`): Knative's webhook stamps them on create and denies an update
   that drops `creator` (issue #182). The CRUD mock server has no webhook, so only a live cluster
   catches a regression here.
 - **Knative Service names are NOT version-suffixed** — the name is the Dapr `app-id` the orchestrator
   invokes, so it must be stable. A new version *updates* the same object and re-labels it to the new
   version; that is what makes label-scoped GC of the old version safe. Steps dropped in the new version
   keep the old label and get collected.
+- **A step's Service belongs to one workflow** (ADR 0017): the name holds no workflow either, so a step
+  whose Service is another workflow's, or not managed by the controller, is a `409` before the first
+  write (`StackApplier.requireStepNamesFree`) and again at the write. `ServiceOwners` decides from the
+  live labels. `<step>-wap` policies rely on this check; they have none of their own.
 - **Task mapping**: `call http`/`call openapi`/`run` → a `StepService`; `emit`/`listen` → a topic binding
   only; `switch`/`set`/`wait`/`for`/`try`/`raise` deploy nothing *themselves*. A `try` task's nested
   `try`/`catch.do` lists **are** walked, so `call`/`run`/`emit`/`listen` inside them compile exactly
@@ -101,9 +105,40 @@ Windows: use `mvnw.cmd`; POSIX shells (Git Bash): use `./mvnw`.
   for `dws-schedule-time`. Its shape, the label and the drain annotation are a cross-package
   contract pinned by `SchedulerContractTest` against `../dws-schedule-time/test/fixtures/`. The v2
   strategy rejects `schedule`.
+- **Expression functions** (`DeploymentPlan.expressionFunctions`, the only source the apply pass
+  reads; filled by v1 with `dws.jq.v1-enabled`, else empty): deployed and waited for *before* every other write of the version, the definition
+  ConfigMap included, so a rejected version leaves nothing behind. They are labelled `dws.io/step-type:
+  jq` and are not steps (`StackReader` skips them).
+  - A failed `deploy` is **undone** (`RevertibleApply`): Dapr's `<app-id>-dapr` points at the newest
+    revision's pods, not at Knative's routed one, so leaving a broken Service would break the active
+    version. Only resources still labelled with the failing version are restored or deleted. A
+    failure *after* `deploy` returns (steps, orchestrator) does not undo them.
+  - A Service name is not version- or workflow-scoped: another owner, a step/function clash
+    (`ServiceOwners`), or another version taking it over mid-wait, is a `409`. Write Knative Services
+    only through `DynamicResources.applyService`, which ties the write to the state that was checked.
+  - v1 refuses every `$secrets` site, token or not, until the chart pins a `dws-jq` release that checks
+    the app token (ADR 0016). Its caller is always the orchestrator.
+  - The access policy covers **Dapr invocation only**, and `cluster-local` only stops external
+    exposure. What stops an in-cluster client calling the pod or Knative route directly is the app API
+    token (`dws.jq.app-token-secret`): it is stamped on every function when set, and a `$secrets` site
+    without it is a `422` before anything is applied. `dws-jq` 0.1.0 ignores the token. Never relax that
+    check.
+  - Env names are a contract with `dws-jq`, pinned by `ExpressionFunctionContractTest` against
+    `../dws-jq/testdata/contract/`; values are `$`-escaped because the kubelet expands `$(VAR)`. The
+    controller never reads or grants access to Secrets.
 - **Rollout**: the controller only annotates the superseded orchestrator `dws.io/drain=true`. Draining is
   the orchestrator's concern; the controller collects that version once its Deployment reports
   `status.replicas == 0` (a null status means "not reported yet", never "drained").
+- **Undeployed versions**: a deploy that fails before its orchestrator Deployment exists leaves labelled
+  resources. `UndeployedVersionCollector` removes them in the reconcile pass, unless the workflow is being
+  deployed (per-workflow lock; for other processes, the age of the last write) or a remaining Deployment
+  names one of the version's Services in `dws.io/services`. A failed deploy may have relabelled a Service
+  that an older version still invokes, so a `dws.io/version` label alone never proves that it is unused.
+  A new kind of managed resource goes into `ManagedResources`, which all deletion uses. Knative copies the
+  `dws.io/*` labels onto the Deployment of each step revision: a labelled Deployment is an orchestrator only
+  without `serving.knative.dev/revision`. Select orchestrators with `ManagedResources.orchestrators`, never by
+  `dws.io/*` labels alone. The CRUD mock server creates no such Deployment: seed one with
+  `RevisionDeployments` in a test.
 
 ### Framework
 

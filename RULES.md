@@ -64,6 +64,12 @@ Types in use: `feat`, `fix`, `refactor`, `docs`, `chore`, `perf`, `ci`, `test`.
   environment (Dapr .NET SDK 1.18.10; without it every trigger start gets 401, live run 9.5); no
   app token, since its only inbound caller is its own sidecar delivering job callbacks. The chart
   fails the render if two sidecars would share one token Secret.
+  The `dws-jq` functions share one app token (`<release>-jq-app-api-token`, override
+  `auth.apiTokens.jq.appApi`). The chart passes only its Secret's **name** to the controller as
+  `DWS_JQ_APP_TOKEN_SECRET` (`dws.jq.app-token-secret`), and the controller renders the annotation and
+  the `secretKeyRef`. `ExpressionFunctionContractTest` and `api-tokens-render-test.sh` pin that name from
+  either side. Renamed on one side, the controller sees no token and refuses `$secrets` sites,
+  while other functions run unprotected. The Secret may not be shared with another component.
 - **Structured log format** ([`docs/log-format.md`](docs/log-format.md)): `dws-controller`,
   `dws-admin`, `dws-orchestrator`, `dws-flow`, `dws-step`, `dws-schedule-time` and `dws-jq` each read `DWS_LOG_FORMAT` (`json`,
   trimmed and case-insensitive; anything else means today's text) and, in JSON mode, write one
@@ -96,7 +102,9 @@ Types in use: `feat`, `fix`, `refactor`, `docs`, `chore`, `perf`, `ci`, `test`.
   `trigger.json` = `{workflow, version, appId, kind, schedule}` (`kind` `every`/`cron`/`after`;
   `schedule` a canonical ISO-8601 duration or a single-spaced 5-field cron). The superseded
   orchestrator Deployment carries the **annotation** (not a label) `dws.io/drain: "true"`; the
-  scheduler treats the non-draining version's trigger as active. `SchedulerContractTest` in
+  scheduler treats the non-draining version's trigger as active. Knative copies our labels onto the
+  Deployment of each step revision, so both sides skip Deployments that carry
+  `serving.knative.dev/revision`; those never get the annotation. `SchedulerContractTest` in
   `dws-controller` compares `dws-schedule-time/test/fixtures/trigger-*.json` with what it renders,
   the scheduler's `TriggerConfigTests` parse those fixtures, and `ActiveTriggersTests` pins the
   annotation. Neither side fails to compile when the other changes: a drifted key makes the
@@ -105,10 +113,11 @@ Types in use: `feat`, `fix`, `refactor`, `docs`, `chore`, `perf`, `ci`, `test`.
   update the parser in the same change. The chart's read-only scheduler Role (configmaps and
   apps/deployments, `get`/`list`/`watch`) is part of the same contract.
 - **`dws-jq` configuration contract** (`dws-controller` 2m.2 → `dws-jq`; ADR 0014, OpenSpec
-  `dws-jq-function`). One generic image serves every expression site; the controller will render one
+  `dws-jq-function`). One generic image serves every expression site; the controller renders one
   Knative Service per site with env `JQ_EXPRESSION`, `JQ_VARIABLES` (JSON array of names without
-  `$`), `JQ_TIMEOUT`, `JQ_SECRET_STORE`, `JQ_SITE`, plus the usual `PORT`, `DAPR_HTTP_PORT`,
-  `DAPR_API_TOKEN` and `DWS_LOG_FORMAT`. The fixtures `dws-jq/testdata/contract/env-*.json` are the
+  `$`), `JQ_TIMEOUT`, `JQ_SECRET_STORE`, `JQ_SITE`, `DWS_LOG_FORMAT` and `APP_API_TOKEN` (a
+  `secretKeyRef` to key `token` of the Secret that `dapr.io/app-token-secret` names, Dapr's own names);
+  Knative and the Dapr injector set `PORT`, `DAPR_HTTP_PORT` and `DAPR_API_TOKEN`. The fixtures `dws-jq/testdata/contract/env-*.json` are the
   contract: `TestConfigContract` loads each through a recording lookup and asserts the set of names
   the loader actually asks for equals the union of fixture keys (fixture values differ from the
   defaults, so a dropped read also changes the loaded `Config`), so a name added or dropped on the
@@ -117,12 +126,15 @@ Types in use: `feat`, `fix`, `refactor`, `docs`, `chore`, `perf`, `ci`, `test`.
   now produces the site list (`expression`, `variables`, `id`, `appId`, `secrets`) and duplicates
   `dws-jq`'s variable-name rule (`^[A-Za-z_][A-Za-z0-9_]*$`, excluding `secrets`, `ENV`, `__loc__`)
   and reserved `bulk` secret-name rule at compile time — keep both sides in sync when changing
-  either rule. The controller deploy side (2m.2) must still compare its rendering with the same
-  `dws-jq/testdata/contract/` fixtures, as `SchedulerContractTest` does for the scheduler; until it
-  does, nothing pins the rendered env names. A drifted name is not a compile error: `dws-jq` fails
-  startup (a missing `JQ_EXPRESSION`, a
+  either rule. A contract test in `dws-controller` compares what the deploy side renders
+  (`ExpressionFunctionSynthesizer`, 2m.2, ADR 0016) with the same `dws-jq/testdata/contract/`
+  fixtures, as `SchedulerContractTest` does for the scheduler. Without it a drifted name would not show
+  up at build time: `dws-jq` fails startup (a missing `JQ_EXPRESSION`, a
   `$secrets` expression without `JQ_SECRET_STORE`) or silently ignores the knob (a misspelt
-  `JQ_TIMEOUT` leaves the 5 s default). The `POST /run` shape is part of the contract for the callers
+  `JQ_TIMEOUT` leaves the 5 s default). With `APP_API_TOKEN` set, `POST /run` answers `401` to a call
+  without it in `dapr-api-token`; unset, it checks nothing, and an expression that reads `$secrets`
+  does not start. Set but blank, or with whitespace around it, no expression starts. The controller refuses such a site before deploying it. `dws-jq` 0.1.0 predates the
+  check: no compiler may plan a `$secrets` site until the chart pins a later release (ADR 0016). The `POST /run` shape is part of the contract for the callers
   3b/3c/3f/3g/6b will add: body exactly `{"input": any, "variables": {declared name: any}}` (any other
   key, or an undeclared variable, is `400`; both fields are optional, and `"input": null` or
   `"variables": null` is the same as leaving the field out); `200 {"result","truthy"}`; `422 {"fault":{"type":

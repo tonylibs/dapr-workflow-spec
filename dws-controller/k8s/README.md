@@ -4,7 +4,7 @@
 
 | File | Purpose |
 |------|---------|
-| `controller-rbac.yaml` | Controller and workload identities: controller RBAC, the read-only `dws-orchestrator` account, and the no-grant `dws-task` and `dws-task-override` accounts |
+| `controller-rbac.yaml` | Controller and workload identities: controller RBAC, the read-only `dws-orchestrator` account, and the no-grant `dws-task`, `dws-task-override` and `dws-jq` (expression functions) accounts |
 | `controller-deployment.yaml` | The controller's own Deployment and Service |
 | `dapr-crds.yaml` | Pinned Dapr CRD bundle (input to `cdk8s import`, not applied by the controller) |
 | `serving-crds.yaml` | Pinned Knative Serving CRD bundle (same) |
@@ -125,7 +125,7 @@ Editing the definition and re-posting yields a new content hash, so a new stack 
 alongside the old one. Once the new version is up, the previous orchestrator is annotated:
 
 ```shell
-kubectl get deployment -l dws.io/workflow=order \
+kubectl get deployment -l 'dws.io/workflow=order,!serving.knative.dev/revision' \
         -o custom-columns=NAME:.metadata.name,DRAIN:.metadata.annotations.dws\\.io/drain
 ```
 

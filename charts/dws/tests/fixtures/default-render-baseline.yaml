@@ -196,6 +196,21 @@ metadata:
     helm.sh/chart: redis-28.0.6
 
 ---
+# Source: dws/templates/controller/jq-serviceaccount.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: dws-jq
+  namespace: default
+  labels:
+    helm.sh/chart: dws-1.2.0
+    app.kubernetes.io/name: dws
+    app.kubernetes.io/instance: dws
+    app.kubernetes.io/version: "1.18.0"
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/component: step
+
+---
 # Source: dws/templates/controller/orchestrator-rbac.yaml
 apiVersion: v1
 kind: ServiceAccount
@@ -203,7 +218,7 @@ metadata:
   name: dws-orchestrator
   namespace: default
   labels:
-    helm.sh/chart: dws-1.1.1
+    helm.sh/chart: dws-1.2.0
     app.kubernetes.io/name: dws
     app.kubernetes.io/instance: dws
     app.kubernetes.io/version: "1.18.0"
@@ -218,7 +233,7 @@ metadata:
   name: dws-controller
   namespace: default
   labels:
-    helm.sh/chart: dws-1.1.1
+    helm.sh/chart: dws-1.2.0
     app.kubernetes.io/name: dws
     app.kubernetes.io/instance: dws
     app.kubernetes.io/version: "1.18.0"
@@ -233,7 +248,7 @@ metadata:
   name: dws-task-override
   namespace: default
   labels:
-    helm.sh/chart: dws-1.1.1
+    helm.sh/chart: dws-1.2.0
     app.kubernetes.io/name: dws
     app.kubernetes.io/instance: dws
     app.kubernetes.io/version: "1.18.0"
@@ -248,7 +263,7 @@ metadata:
   name: dws-task
   namespace: default
   labels:
-    helm.sh/chart: dws-1.1.1
+    helm.sh/chart: dws-1.2.0
     app.kubernetes.io/name: dws
     app.kubernetes.io/instance: dws
     app.kubernetes.io/version: "1.18.0"
@@ -263,7 +278,7 @@ metadata:
   name: dws-schedule-time
   namespace: default
   labels:
-    helm.sh/chart: dws-1.1.1
+    helm.sh/chart: dws-1.2.0
     app.kubernetes.io/name: dws
     app.kubernetes.io/instance: dws
     app.kubernetes.io/version: "1.18.0"
@@ -329,7 +344,7 @@ metadata:
   name: dws-postgres
   namespace: default
   labels:
-    helm.sh/chart: dws-1.1.1
+    helm.sh/chart: dws-1.2.0
     app.kubernetes.io/name: dws
     app.kubernetes.io/instance: dws
     app.kubernetes.io/version: "1.18.0"
@@ -871,7 +886,7 @@ metadata:
   name: dws-orchestrator
   namespace: default
   labels:
-    helm.sh/chart: dws-1.1.1
+    helm.sh/chart: dws-1.2.0
     app.kubernetes.io/name: dws
     app.kubernetes.io/instance: dws
     app.kubernetes.io/version: "1.18.0"
@@ -891,7 +906,7 @@ metadata:
   name: dws-controller
   namespace: default
   labels:
-    helm.sh/chart: dws-1.1.1
+    helm.sh/chart: dws-1.2.0
     app.kubernetes.io/name: dws
     app.kubernetes.io/instance: dws
     app.kubernetes.io/version: "1.18.0"
@@ -938,7 +953,7 @@ metadata:
   name: dws-schedule-time
   namespace: default
   labels:
-    helm.sh/chart: dws-1.1.1
+    helm.sh/chart: dws-1.2.0
     app.kubernetes.io/name: dws
     app.kubernetes.io/instance: dws
     app.kubernetes.io/version: "1.18.0"
@@ -1052,7 +1067,7 @@ metadata:
   name: dws-orchestrator
   namespace: default
   labels:
-    helm.sh/chart: dws-1.1.1
+    helm.sh/chart: dws-1.2.0
     app.kubernetes.io/name: dws
     app.kubernetes.io/instance: dws
     app.kubernetes.io/version: "1.18.0"
@@ -1075,7 +1090,7 @@ metadata:
   name: dws-controller
   namespace: default
   labels:
-    helm.sh/chart: dws-1.1.1
+    helm.sh/chart: dws-1.2.0
     app.kubernetes.io/name: dws
     app.kubernetes.io/instance: dws
     app.kubernetes.io/version: "1.18.0"
@@ -1098,7 +1113,7 @@ metadata:
   name: dws-schedule-time
   namespace: default
   labels:
-    helm.sh/chart: dws-1.1.1
+    helm.sh/chart: dws-1.2.0
     app.kubernetes.io/name: dws
     app.kubernetes.io/instance: dws
     app.kubernetes.io/version: "1.18.0"
@@ -1464,7 +1479,7 @@ metadata:
   name: dws-admin
   namespace: default
   labels:
-    helm.sh/chart: dws-1.1.1
+    helm.sh/chart: dws-1.2.0
     app.kubernetes.io/name: dws
     app.kubernetes.io/instance: dws
     app.kubernetes.io/version: "1.18.0"
@@ -1488,7 +1503,7 @@ metadata:
   name: dws-controller
   namespace: default
   labels:
-    helm.sh/chart: dws-1.1.1
+    helm.sh/chart: dws-1.2.0
     app.kubernetes.io/name: dws
     app.kubernetes.io/instance: dws
     app.kubernetes.io/version: "1.18.0"
@@ -1881,7 +1896,7 @@ metadata:
   name: dws-admin
   namespace: default
   labels:
-    helm.sh/chart: dws-1.1.1
+    helm.sh/chart: dws-1.2.0
     app.kubernetes.io/name: dws
     app.kubernetes.io/instance: dws
     app.kubernetes.io/version: "1.18.0"
@@ -1897,7 +1912,7 @@ spec:
   template:
     metadata:
       labels:
-        helm.sh/chart: dws-1.1.1
+        helm.sh/chart: dws-1.2.0
         app.kubernetes.io/name: dws
         app.kubernetes.io/instance: dws
         app.kubernetes.io/version: "1.18.0"
@@ -1946,7 +1961,7 @@ spec:
               done
       containers:
         - name: admin
-          image: "ghcr.io/tonylibs/dws-admin:0.2.1"
+          image: "ghcr.io/tonylibs/dws-admin:0.4.0"
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
@@ -1988,7 +2003,7 @@ metadata:
   name: dws-controller
   namespace: default
   labels:
-    helm.sh/chart: dws-1.1.1
+    helm.sh/chart: dws-1.2.0
     app.kubernetes.io/name: dws
     app.kubernetes.io/instance: dws
     app.kubernetes.io/version: "1.18.0"
@@ -2004,7 +2019,7 @@ spec:
   template:
     metadata:
       labels:
-        helm.sh/chart: dws-1.1.1
+        helm.sh/chart: dws-1.2.0
         app.kubernetes.io/name: dws
         app.kubernetes.io/instance: dws
         app.kubernetes.io/version: "1.18.0"
@@ -2039,7 +2054,7 @@ spec:
               done
       containers:
         - name: controller
-          image: "ghcr.io/tonylibs/dws-controller:1.0.0"
+          image: "ghcr.io/tonylibs/dws-controller:2.0.0"
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
@@ -2055,6 +2070,8 @@ spec:
               value: "dws-task"
             - name: DWS_TASK_OVERRIDE_SERVICE_ACCOUNT
               value: "dws-task-override"
+            - name: DWS_JQ_SERVICE_ACCOUNT
+              value: "dws-jq"
             - name: DWS_IMAGES_CALL_HTTP
               value: "ghcr.io/tonylibs/dws-call-http:0.2.0"
             - name: DWS_IMAGES_CALL_OPENAPI
@@ -2072,7 +2089,9 @@ spec:
             - name: DWS_IMAGES_RUN_SCRIPT_PYTHON
               value: "ghcr.io/tonylibs/dws-run-script-python:0.2.0"
             - name: DWS_IMAGES_ORCHESTRATOR
-              value: "ghcr.io/tonylibs/dws-orchestrator:0.1.0"
+              value: "ghcr.io/tonylibs/dws-orchestrator:0.3.0"
+            - name: DWS_IMAGES_JQ
+              value: "ghcr.io/tonylibs/dws-jq:0.1.0"
           livenessProbe:
             httpGet:
               path: /q/health/live
@@ -2098,7 +2117,7 @@ metadata:
   name: dws-schedule-time
   namespace: default
   labels:
-    helm.sh/chart: dws-1.1.1
+    helm.sh/chart: dws-1.2.0
     app.kubernetes.io/name: dws
     app.kubernetes.io/instance: dws
     app.kubernetes.io/version: "1.18.0"
@@ -2114,7 +2133,7 @@ spec:
   template:
     metadata:
       labels:
-        helm.sh/chart: dws-1.1.1
+        helm.sh/chart: dws-1.2.0
         app.kubernetes.io/name: dws
         app.kubernetes.io/instance: dws
         app.kubernetes.io/version: "1.18.0"
@@ -2146,7 +2165,7 @@ spec:
               done
       containers:
         - name: schedule-time
-          image: "ghcr.io/tonylibs/dws-schedule-time:0.1.0"
+          image: "ghcr.io/tonylibs/dws-schedule-time:0.2.0"
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
@@ -2908,7 +2927,7 @@ metadata:
   name: dws-actor-statestore
   namespace: default
   labels:
-    helm.sh/chart: dws-1.1.1
+    helm.sh/chart: dws-1.2.0
     app.kubernetes.io/name: dws
     app.kubernetes.io/instance: dws
     app.kubernetes.io/version: "1.18.0"
@@ -2944,7 +2963,7 @@ metadata:
   name: dws-controller-config
   namespace: default
   labels:
-    helm.sh/chart: dws-1.1.1
+    helm.sh/chart: dws-1.2.0
     app.kubernetes.io/name: dws
     app.kubernetes.io/instance: dws
     app.kubernetes.io/version: "1.18.0"
@@ -2985,7 +3004,7 @@ metadata:
   name: dws-definitions
   namespace: default
   labels:
-    helm.sh/chart: dws-1.1.1
+    helm.sh/chart: dws-1.2.0
     app.kubernetes.io/name: dws
     app.kubernetes.io/instance: dws
     app.kubernetes.io/version: "1.18.0"
@@ -3025,7 +3044,7 @@ metadata:
   name: pubsub
   namespace: default
   labels:
-    helm.sh/chart: dws-1.1.1
+    helm.sh/chart: dws-1.2.0
     app.kubernetes.io/name: dws
     app.kubernetes.io/instance: dws
     app.kubernetes.io/version: "1.18.0"
@@ -3080,7 +3099,7 @@ metadata:
   name: dws-dapr-ready
   namespace: default
   labels:
-    helm.sh/chart: dws-1.1.1
+    helm.sh/chart: dws-1.2.0
     app.kubernetes.io/name: dws
     app.kubernetes.io/instance: dws
     app.kubernetes.io/version: "1.18.0"
@@ -3099,7 +3118,7 @@ metadata:
   name: dws-dapr-ready
   namespace: default
   labels:
-    helm.sh/chart: dws-1.1.1
+    helm.sh/chart: dws-1.2.0
     app.kubernetes.io/name: dws
     app.kubernetes.io/instance: dws
     app.kubernetes.io/version: "1.18.0"
@@ -3128,7 +3147,7 @@ metadata:
   name: dws-dapr-ready
   namespace: default
   labels:
-    helm.sh/chart: dws-1.1.1
+    helm.sh/chart: dws-1.2.0
     app.kubernetes.io/name: dws
     app.kubernetes.io/instance: dws
     app.kubernetes.io/version: "1.18.0"
@@ -3155,7 +3174,7 @@ metadata:
   name: "dws-admin-db-connection-test"
   namespace: default
   labels:
-    helm.sh/chart: dws-1.1.1
+    helm.sh/chart: dws-1.2.0
     app.kubernetes.io/name: dws
     app.kubernetes.io/instance: dws
     app.kubernetes.io/version: "1.18.0"
@@ -3192,7 +3211,7 @@ metadata:
   name: dws-dapr-ready
   namespace: default
   labels:
-    helm.sh/chart: dws-1.1.1
+    helm.sh/chart: dws-1.2.0
     app.kubernetes.io/name: dws
     app.kubernetes.io/instance: dws
     app.kubernetes.io/version: "1.18.0"
@@ -3207,7 +3226,7 @@ spec:
   template:
     metadata:
       labels:
-        helm.sh/chart: dws-1.1.1
+        helm.sh/chart: dws-1.2.0
         app.kubernetes.io/name: dws
         app.kubernetes.io/instance: dws
         app.kubernetes.io/version: "1.18.0"

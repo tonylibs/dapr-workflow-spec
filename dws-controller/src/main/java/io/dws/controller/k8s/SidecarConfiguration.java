@@ -14,17 +14,23 @@ import java.util.Optional;
  * lives here and is rendered into a single resource: nothing is dropped because another feature got
  * to the slot first.
  *
- * <p>Today it carries the HTTP pipeline handlers (OAuth2 client-credentials middleware) and the
- * {@code tracing} block. Further sidecar settings, such as Wasm auth handlers or a {@code
- * secrets.scopes} allowlist, are further fields of this record rendered into the same {@code spec};
- * they need no new resource, name or annotation.
+ * <p>Today it carries the HTTP pipeline handlers (OAuth2 client-credentials middleware), the {@code
+ * tracing} block and, for expression functions, an access policy and secret scopes. Further sidecar
+ * settings, such as Wasm auth handlers, are further fields of this record rendered into the same
+ * {@code spec}; they need no new resource, name or annotation.
  *
  * @param name deterministic resource name, see {@link Names#daprConfiguration}
  * @param httpPipeline handlers in the order Dapr runs them; see {@link #forWorkload}
  * @param tracing the {@code spec.tracing} block, empty when the workload is not traced
+ * @param accessPolicy the only caller the sidecar admits, empty to leave access open
+ * @param secretScopes the secret stores the sidecar restricts, empty to restrict none
  */
 record SidecarConfiguration(
-    String name, List<HttpPipelineHandler> httpPipeline, Map<String, Object> tracing) {
+    String name,
+    List<HttpPipelineHandler> httpPipeline,
+    Map<String, Object> tracing,
+    Optional<AccessPolicy> accessPolicy,
+    List<SecretScope> secretScopes) {
 
   /** Dapr component type of the OAuth2 client-credentials middleware. */
   static final String OAUTH_MIDDLEWARE_TYPE = "middleware.http.oauth2clientcredentials";
@@ -35,9 +41,23 @@ record SidecarConfiguration(
    */
   record HttpPipelineHandler(String name, String type) {}
 
+  /**
+   * Rendered as a deny-by-default {@code spec.accessControl} admitting only {@code POST /run} from
+   * one app in one namespace.
+   */
+  record AccessPolicy(String callerAppId, String callerNamespace) {}
+
+  /** A deny-by-default {@code spec.secrets.scopes} entry; no allowed names means no access. */
+  record SecretScope(String storeName, List<String> allowedSecrets) {
+    SecretScope {
+      allowedSecrets = List.copyOf(allowedSecrets);
+    }
+  }
+
   SidecarConfiguration {
     httpPipeline = List.copyOf(httpPipeline);
     tracing = Map.copyOf(tracing);
+    secretScopes = List.copyOf(secretScopes);
   }
 
   /**
@@ -64,6 +84,10 @@ record SidecarConfiguration(
     }
     return Optional.of(
         new SidecarConfiguration(
-            Names.daprConfiguration(workload, plan.versionId()), handlers, tracing));
+            Names.daprConfiguration(workload, plan.versionId()),
+            handlers,
+            tracing,
+            Optional.empty(),
+            List.of()));
   }
 }
