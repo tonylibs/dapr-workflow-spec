@@ -1,6 +1,7 @@
 package io.dws.controller.k8s;
 
 import io.fabric8.kubernetes.api.model.HasMetadata;
+import io.fabric8.kubernetes.api.model.apps.Deployment;
 import io.fabric8.kubernetes.client.KubernetesClient;
 import io.fabric8.kubernetes.client.dsl.base.ResourceDefinitionContext;
 import java.util.ArrayList;
@@ -27,8 +28,8 @@ class ManagedResources {
   private static final String KNATIVE_REVISION = "serving.knative.dev/revision";
 
   /**
-   * What deploys wrote, without the Deployments of Knative revisions: the remaining ones are
-   * orchestrators. Reads them last, so that a version is not missed because it was just finished.
+   * What deploys wrote. Reads the orchestrator Deployments last, so that a version is not missed
+   * because it was just finished.
    */
   static List<HasMetadata> list(
       KubernetesClient client, String namespace, Map<String, String> selector) {
@@ -44,16 +45,23 @@ class ManagedResources {
     }
     resources.addAll(
         client.configMaps().inNamespace(namespace).withLabels(selector).list().getItems());
-    resources.addAll(
-        client
-            .apps()
-            .deployments()
-            .inNamespace(namespace)
-            .withLabels(selector)
-            .withoutLabel(KNATIVE_REVISION)
-            .list()
-            .getItems());
+    resources.addAll(orchestrators(client, namespace, selector));
     return resources;
+  }
+
+  /**
+   * The orchestrator Deployments, one per version, without the Deployments of Knative revisions.
+   */
+  static List<Deployment> orchestrators(
+      KubernetesClient client, String namespace, Map<String, String> selector) {
+    return client
+        .apps()
+        .deployments()
+        .inNamespace(namespace)
+        .withLabels(selector)
+        .withoutLabel(KNATIVE_REVISION)
+        .list()
+        .getItems();
   }
 
   static void delete(KubernetesClient client, String namespace, Map<String, String> selector) {

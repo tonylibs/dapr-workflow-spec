@@ -304,13 +304,7 @@ public class StackApplier {
   }
 
   private List<Deployment> orchestrators(Map<String, String> selector) {
-    return client
-        .apps()
-        .deployments()
-        .inNamespace(namespace)
-        .withLabels(selector)
-        .list()
-        .getItems();
+    return ManagedResources.orchestrators(client, namespace, selector);
   }
 
   static String versionOf(Deployment deployment) {

@@ -265,10 +265,10 @@ class UndeployedVersionCollectionTest {
   void ignoresTheDeploymentsOfRevisions() {
     DeploymentPlan active = workflow("order", "1", "a");
     applier.apply(active);
-    createRevisionDeployment(active, "a");
+    RevisionDeployments.create(client, NAMESPACE, active, "a-00001");
     DeploymentPlan failed = workflow("order", "2", "b");
     failToApply(failed);
-    createRevisionDeployment(failed, "b");
+    RevisionDeployments.create(client, NAMESPACE, failed, "b-00001");
 
     applier.reconcile();
 
@@ -304,24 +304,6 @@ class UndeployedVersionCollectionTest {
     } catch (Exception e) {
       throw new AssertionError("the overlapping action failed", e);
     }
-  }
-
-  /** As Knative does: it copies the labels of the revision, so also the version's. */
-  private void createRevisionDeployment(DeploymentPlan plan, String step) {
-    client
-        .apps()
-        .deployments()
-        .inNamespace(NAMESPACE)
-        .resource(
-            new DeploymentBuilder()
-                .withNewMetadata()
-                .withName(step + "-00001-deployment")
-                .withNamespace(NAMESPACE)
-                .withLabels(Labels.forPlan(plan))
-                .addToLabels("serving.knative.dev/revision", step + "-00001")
-                .endMetadata()
-                .build())
-        .create();
   }
 
   private void drained(DeploymentPlan plan) {

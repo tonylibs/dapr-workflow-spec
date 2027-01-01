@@ -96,7 +96,9 @@ Types in use: `feat`, `fix`, `refactor`, `docs`, `chore`, `perf`, `ci`, `test`.
   `trigger.json` = `{workflow, version, appId, kind, schedule}` (`kind` `every`/`cron`/`after`;
   `schedule` a canonical ISO-8601 duration or a single-spaced 5-field cron). The superseded
   orchestrator Deployment carries the **annotation** (not a label) `dws.io/drain: "true"`; the
-  scheduler treats the non-draining version's trigger as active. `SchedulerContractTest` in
+  scheduler treats the non-draining version's trigger as active. Knative copies our labels onto the
+  Deployment of each step revision, so both sides skip Deployments that carry
+  `serving.knative.dev/revision`; those never get the annotation. `SchedulerContractTest` in
   `dws-controller` compares `dws-schedule-time/test/fixtures/trigger-*.json` with what it renders,
   the scheduler's `TriggerConfigTests` parse those fixtures, and `ActiveTriggersTests` pins the
   annotation. Neither side fails to compile when the other changes: a drifted key makes the
