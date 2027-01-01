@@ -115,7 +115,7 @@ ENV GOMODCACHE="${GOPATH}/pkg/mod"
 ENV PATH="/usr/local/go/bin:${GOPATH}/bin:${PATH}"
 
 # --- Node 24 + pnpm (dws-call-openapi; also needed at build time by dws-controller, whose
-#     Maven build shells out to Node/npx for cdk8s import -- see dws-controller/CLAUDE.md) ---
+#     Maven build shells out to Node/npx for cdk8s import -- see dws-controller/AGENTS.md) ---
 # Copy the node image's whole /usr/local rather than hand-picking files: node/npm/npx/corepack
 # are a mix of real files and symlinks with relative requires into sibling lib/ directories,
 # so partial copies break corepack's own module resolution.

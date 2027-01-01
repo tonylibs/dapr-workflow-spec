@@ -4,8 +4,8 @@ This file is the entry point for AI coding agents working in this repository. It
 architecture, package map, commands, and verification gates. The root `CLAUDE.md` and `GEMINI.md`
 both point here.
 
-Each package also has its own `CLAUDE.md` with that stack's idioms only — read the package one
-before writing code there.
+Each package also has its own `AGENTS.md` with that stack's idioms only — read the package one
+before writing code there. The `CLAUDE.md` next to it only points to it.
 
 ## Agent code execution
 
@@ -14,6 +14,14 @@ code for a DWS component in a `dws-*` directory: building, testing, linting, ins
 component's dependencies, or running its scripts or application. Run those commands through
 the DWS `opensandbox` MCP server on backend port 8090. This requirement also applies to delegated agents
 and to the component commands below.
+
+[`profiles.json`](sandbox/code-sandbox/profiles.json) maps every `dws-*` package to its image and
+preflight command. [`execution.md`](sandbox/code-sandbox/execution.md) covers creating the sandbox and
+uploading the worktree.
+
+Docker image builds are the exception, because sandboxes have no Docker daemon: run `make docker`,
+`docker build`, and package targets that call them (such as the default `make wasm` in
+`dws-mid-basic`) on the host.
 
 Do not use OpenSandbox for repository workflow or management tools that do not execute
 component code. Run those tools normally on the host. Use the host for repository inspection,
@@ -87,7 +95,7 @@ cd dws-controller
 ./mvnw verify                                        # package + integration tests (*IT.java)
 ```
 
-Windows: use `mvnw.cmd` instead of `./mvnw`. See `dws-controller/CLAUDE.md` for the compiler/apply
+Windows: use `mvnw.cmd` instead of `./mvnw`. See `dws-controller/AGENTS.md` for the compiler/apply
 architecture, key invariants, and cdk8s build quirks — read it before working in that directory.
 
 ### dws-orchestrator (Java 25, Spring Boot, Maven)
@@ -162,12 +170,12 @@ each package's own config:
 | `dws-call-asyncapi` | `pnpm lint && pnpm test && pnpm build` |
 | `dws-call-a2a` | `uv run ruff check . && uv run ruff format --check . && uv run pyright && uv run pytest` |
 | `dws-admin` | `pnpm lint && pnpm test && pnpm build` |
-| `dws-console` | `pnpm check && pnpm typecheck && pnpm test && pnpm build` (`check` = Biome lint+format) |
+| `dws-console` | `npm run check && npm run typecheck && npm test && npm run build` (npm, not pnpm; `check` = Biome lint+format) |
 | `dws-jq` | `make lint && make test` (the expression corpus runs inside `go test`; reads `conformance/expressions/` at the repo root) |
 | `dws-mid-bearer` | `make lint && make test` (TinyGo only runs inside `make docker`) |
 | `dws-flow` | `dotnet test test/dws-flow.Tests.csproj` (name the test project: a bare `dotnet test` in `dws-flow/` only finds the app project, runs no tests and exits 0). No lint/format gate configured yet — no `.editorconfig`, no analyzers |
 | `dws-schedule-time` | `dotnet test test/dws-schedule-time.Tests.csproj` (name the test project, as for `dws-flow`). No lint/format gate configured yet |
-| `dws-mid-basic` | `make lint && make test && make wasm && make test-wasm`, with `GOTOOLCHAIN=go1.23.12` exported (TinyGo 0.34.0 rejects newer Go). `make wasm` needs Docker, or `TINYGO=/path/to/tinygo` pointing at TinyGo 0.34.0 exactly; see its `CLAUDE.md` |
+| `dws-mid-basic` | `make lint && make test && make wasm && make test-wasm`, with `GOTOOLCHAIN=go1.23.12` exported (TinyGo 0.34.0 rejects newer Go). `make wasm` needs Docker, or `TINYGO=/path/to/tinygo` pointing at TinyGo 0.34.0 exactly; see its `AGENTS.md` |
 
 Windows: Java packages use `mvnw.cmd` instead of `./mvnw`.
 

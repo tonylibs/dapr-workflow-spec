@@ -5,7 +5,7 @@ env vars parsed here. Every invalid or missing required value raises
 `ConfigError` so the process can exit non-zero at startup (fail fast), matching
 `dws-call-openapi/src/config/config.ts`.
 
-Env var contract -- see `../CLAUDE.md` "Env var contract" for the full table and
+Env var contract -- see `../AGENTS.md` "Env var contract" for the full table and
 why these names were chosen (and how they deliberately differ from
 `DOCUMENT_URL`/`DOCUMENT_SHA256` and `DOC_ENDPOINT`/`DOC_SHA256`).
 """

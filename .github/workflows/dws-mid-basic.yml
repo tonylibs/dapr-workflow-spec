@@ -37,7 +37,7 @@ jobs:
         uses: actions/checkout@v4
 
       # The guest module is `go 1.23`: TinyGo 0.34.0 (the only version
-      # http-wasm-guest-tinygo v0.4.0 works with) ships Go 1.23. See dws-mid-basic/CLAUDE.md.
+      # http-wasm-guest-tinygo v0.4.0 works with) ships Go 1.23. See dws-mid-basic/AGENTS.md.
       - name: Set up Go
         uses: actions/setup-go@v5
         with:

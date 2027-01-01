@@ -57,7 +57,9 @@ Use the returned `sandbox_id` for all subsequent operations. If the MCP session 
 Use the `upload_workspace.py` script of the `opensandbox-sandboxes` skill (OpenSandbox plugin). It
 uploads a snapshot, not a mount: host-path mounts do not work while the server runs in Docker. Pass
 the component directory as `--workspace` to keep the upload narrow, and pass `--domain`, since the
-script defaults to `localhost:8080`. Run it from the repository root:
+script defaults to `localhost:8080`. Some packages' tests read files outside their own directory; their
+`AGENTS.md` says so, and for those pass `--workspace .` and run from `/workspace/<package>`. Run the
+script from the repository root:
 
 ```sh
 uv run <opensandbox-sandboxes-skill>/scripts/upload_workspace.py \

@@ -332,7 +332,7 @@ lands; 3b, 3c and 3d also wait for 3k (context); 3b also for 2.0c, and 3b, 3c, 3
 
 **Progress, 2026-10-13.** 3a is done. A Sequencer runs its task list, resolves `then`, calls a Step child as an activity and a Flow child as a child workflow (`<root>:<appId>:<iteration>`, `0` outside loops), enforces task `timeout` with v1's ISO-8601 wording, and fails `for`/`try-catch`/`fork` with "not implemented yet". Findings to carry forward:
 
-1. **Gate.** Bare `dotnet test` in `dws-flow/` runs nothing. The gate is `dotnet test test/dws-flow.Tests.csproj`, documented in `dws-flow/CLAUDE.md`.
+1. **Gate.** Bare `dotnet test` in `dws-flow/` runs nothing. The gate is `dotnet test test/dws-flow.Tests.csproj`, documented in `dws-flow/AGENTS.md`.
 2. **Replay.** It is proven with a fake `WorkflowContext` plus a source determinism check, not a real Dapr replay. 3h must cover real replay.
 3. **`switch` seam.** A v2 Step returns data only, while v1's `EvaluateSwitchActivity` also returns a next-task directive. 2b must define how a Step returns one. Until then the Flow supports static `then` only.
 4. **Workflow-level `timeout`** is now 3j (see the ADR 0010 section).

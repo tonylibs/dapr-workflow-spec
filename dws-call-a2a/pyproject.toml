@@ -6,13 +6,13 @@ requires-python = ">=3.13"
 license = { text = "Apache-2.0" }
 dependencies = [
   # Pinned exact per docs/adr/0011-call-a2a-runner-design.md Decision 1. Verified
-  # against the real PyPI package on 2026-09-16 (see dws-call-a2a/CLAUDE.md).
+  # against the real PyPI package on 2026-09-16 (see dws-call-a2a/AGENTS.md).
   "a2a-sdk[fastapi]==1.1.2",
   "fastapi==0.141.1",
   "uvicorn[standard]==0.53.0",
   "httpx==0.28.1",
   # jq.py: bundles libjq statically, ships manylinux/macOS/win wheels, no C
-  # toolchain needed in the runtime image. See CLAUDE.md "Toolchain" for why
+  # toolchain needed in the runtime image. See AGENTS.md "Toolchain" for why
   # this was chosen over shelling out to a system `jq` binary.
   "jq==1.12.0",
 ]

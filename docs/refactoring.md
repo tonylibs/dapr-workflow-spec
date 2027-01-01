@@ -5,7 +5,7 @@ apply to every package in this repo — Java, Go, TypeScript, .NET alike — and
 usable outside it.
 
 For the stack-specific idioms that say *how* to write the code once you've decided what to change,
-see the root [`CLAUDE.md`](../CLAUDE.md) package map and each package's own `CLAUDE.md`.
+see the root [`CLAUDE.md`](../CLAUDE.md) package map and each package's own `AGENTS.md`.
 
 ## Before touching code
 

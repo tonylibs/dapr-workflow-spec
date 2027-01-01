@@ -1,6 +1,6 @@
 # dws-mid-basic: Wasm guest for daprd's middleware.http.wasm Component.
 #
-# The guest module (this directory) is Go 1.23 and builds with TinyGo 0.34.0 only; see CLAUDE.md.
+# The guest module (this directory) is Go 1.23 and builds with TinyGo 0.34.0 only; see AGENTS.md.
 # wasmtest/ is a separate module that runs the built bin/basic.wasm in the http-wasm host library.
 
 IMAGE         ?= ghcr.io/tonylibs/dws-mid-basic:dev
