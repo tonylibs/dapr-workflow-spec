@@ -11,7 +11,7 @@
 
   <groupId>io.dws</groupId>
   <artifactId>dws-step</artifactId>
-  <version>0.2.0</version>
+  <version>0.2.1</version>
   <name>dws-step</name>
   <description>Generic Dapr Workflow activity host for one pinned DWS Step definition</description>
 
