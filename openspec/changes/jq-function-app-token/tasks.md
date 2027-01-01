@@ -13,7 +13,7 @@
   the README and `k8s/`
 - [x] 2.2 Render the annotation and the `secretKeyRef`; regenerate the goldens; test the unset case
 - [x] 2.3 Extend `ExpressionFunctionContractTest` to `APP_API_TOKEN`
-- [x] 2.4 Refuse a `$secrets` site without a token before any function resource is applied; fake-cluster tests
+- [x] 2.4 Refuse a `$secrets` site without a token before anything is applied; fake-cluster tests
 - [x] 2.5 Run `./mvnw spotless:check` and `./mvnw verify`
 
 ## 3. charts/dws

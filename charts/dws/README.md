@@ -88,7 +88,8 @@ The controller receives the `dws-jq` image (`controller.images.jq`, `DWS_IMAGES_
 a dedicated ServiceAccount, `<fullname>-jq` (`DWS_JQ_SERVICE_ACCOUNT`), that expression functions
 run as ([ADR 0016](../../docs/adr/0016-dws-jq-deployment-and-secret-access.md)). The account's
 `imagePullSecrets` are `controller.images.jq.imagePullSecrets` when that is a list (`[]` means
-none), else the top-level list. It has no permissions by default.
+none), else the top-level list. It has no permissions by default. Its name keeps the `-jq` suffix
+however long `<fullname>` is, so it can be longer than 63 characters.
 
 `controller.jq.v1Enabled` (default `false`) makes the controller plan and deploy one function per jq
 expression of a v1 workflow. Leave it off unless you are trying the functions out: the orchestrator

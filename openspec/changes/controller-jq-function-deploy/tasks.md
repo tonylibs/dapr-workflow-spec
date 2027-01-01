@@ -34,7 +34,9 @@
 - [x] 4.4 Leave functions out of `StackReader`'s step list
 - [x] 4.5 Undo a failed function deploy; refuse a Service that another workflow owns; stop when
   superseded; test each scenario in the spec
-- [x] 4.6 Run `./mvnw spotless:check` and `./mvnw verify`
+- [x] 4.6 Deploy the functions before the version's first write; tie each Service write to the state that
+  was checked; keep steps and functions from replacing each other; count status reads towards the deadline
+- [x] 4.7 Run `./mvnw spotless:check` and `./mvnw verify`
 
 ## 5. charts/dws
 
@@ -44,6 +46,7 @@
 - [x] 5.3 Render tests for the default and the `secretNames` case; regenerate the default-render baseline
 - [x] 5.4 Run the chart gate from `AGENTS.md`
 - [x] 5.5 Add `controller.jq.v1Enabled`, its schema entry and render tests
+- [x] 5.6 Keep the `-jq` suffix for a long fullname, and never render an incomplete image reference
 
 ## 6. Live check
 

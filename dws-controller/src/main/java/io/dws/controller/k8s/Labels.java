@@ -79,6 +79,11 @@ public class Labels {
     return Map.of(MANAGED_BY, MANAGED_BY_VALUE);
   }
 
+  /** Selector matching every workflow's expression functions. */
+  public static Map<String, String> expressionFunctions() {
+    return Map.of(MANAGED_BY, MANAGED_BY_VALUE, STEP_TYPE, STEP_TYPE_JQ);
+  }
+
   /** Selector matching one workflow's whole stack, across versions. */
   public static Map<String, String> workflow(String workflow) {
     return Map.of(MANAGED_BY, MANAGED_BY_VALUE, WORKFLOW, workflow);

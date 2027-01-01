@@ -17,6 +17,9 @@ import jakarta.enterprise.context.ApplicationScoped;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -67,6 +70,12 @@ public class StackApplier {
    */
   public ApplyResult apply(DeploymentPlan plan) {
     try {
+      requireStepNamesFree(plan);
+      // First, and waits until they are ready: a function that cannot start fails the version
+      // before anything else of it exists and before the previous version is drained. They need
+      // nothing that is applied below.
+      expressionFunctions.deploy(plan);
+
       boolean alreadyDeployed =
           client.configMaps().inNamespace(namespace).withName(plan.definitionResource()).get()
               != null;
@@ -103,9 +112,6 @@ public class StackApplier {
           synthesizer.daprConfigurations(plan, namespace, settings)) {
         applyDynamic(ResourceContexts.DAPR_CONFIGURATION, configuration);
       }
-      // Returns once they are ready, so a function that cannot start fails the version before its
-      // steps and orchestrator exist and before the previous version is drained.
-      expressionFunctions.deploy(plan);
       for (GenericKubernetesResource binding : synthesizer.bindingComponents(plan, namespace)) {
         applyDynamic(ResourceContexts.DAPR_COMPONENT, binding);
       }
@@ -116,7 +122,8 @@ public class StackApplier {
               config.task().serviceAccount(),
               config.task().overrideServiceAccount(),
               pullSecrets)) {
-        applyDynamic(ResourceContexts.KNATIVE_SERVICE, service);
+        DynamicResources.applyService(
+            client, namespace, service, live -> live.ifPresent(StackApplier::requireNoFunction));
       }
       for (GenericKubernetesResource policy : synthesizer.workflowAccessPolicies(plan, namespace)) {
         applyDynamic(ResourceContexts.WORKFLOW_ACCESS_POLICY, policy);
@@ -153,6 +160,43 @@ public class StackApplier {
           plan.orchestrator().appId(),
           e.getMessage());
       throw e;
+    }
+  }
+
+  /** Refuses, before anything is written, a step named like a deployed expression function. */
+  private void requireStepNamesFree(DeploymentPlan plan) {
+    Set<String> steps =
+        plan.steps().stream().map(StepService::name).collect(Collectors.toUnmodifiableSet());
+    if (steps.isEmpty()) {
+      return;
+    }
+    failIfTaken(
+        client
+            .genericKubernetesResources(ResourceContexts.KNATIVE_SERVICE)
+            .inNamespace(namespace)
+            .withLabels(Labels.expressionFunctions())
+            .list()
+            .getItems()
+            .stream()
+            .filter(service -> steps.contains(service.getMetadata().getName()))
+            .flatMap(service -> stepConflict(service).stream())
+            .toList());
+  }
+
+  /** The same check at the write, for a function deployed since. */
+  private static void requireNoFunction(GenericKubernetesResource live) {
+    failIfTaken(stepConflict(live).stream().toList());
+  }
+
+  private static Optional<String> stepConflict(GenericKubernetesResource service) {
+    return ServiceOwners.refuseStep(service)
+        .map(reason -> "Service '" + service.getMetadata().getName() + "' " + reason);
+  }
+
+  private static void failIfTaken(List<String> taken) {
+    if (!taken.isEmpty()) {
+      throw new ExpressionFunctionConflictException(
+          "Step services cannot be deployed: " + FunctionMessages.list(taken));
     }
   }
 

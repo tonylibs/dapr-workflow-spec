@@ -78,9 +78,8 @@ OpenSpec change `jq-function-app-token` closed it on 2026-12-30:
   sidecar as `dapr-api-token`). daprd overwrites that header, so a caller cannot forge it.
 - The controller puts the token on every function as `dapr.io/app-token-secret` and a `secretKeyRef`. It
   knows the Secret's name only.
-- Without a token, a site that reads `$secrets` is refused by the controller before it applies any
-  function (the version's definition and Dapr Configurations are already stored then), and by `dws-jq` at
-  startup. A token that is set but blank fails startup for every site. Sites without `$secrets` may run without one.
+- Without a token, a site that reads `$secrets` is refused by the controller before anything of the
+  version is applied, and by `dws-jq` at startup. A token that is set but blank fails startup for every site. Sites without `$secrets` may run without one.
 
 Tested on 2026-12-30 (Knative 1.24, Dapr 1.19.1) with the controller's rendering of a function that
 returns a secret: calls to the pod IP, to the queue-proxy port and to the Knative route got `401`, with and

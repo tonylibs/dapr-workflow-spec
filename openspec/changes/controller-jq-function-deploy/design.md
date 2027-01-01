@@ -90,7 +90,9 @@ pull-secret override.
 
 ### D6: Readiness
 
-- **When**: right after the functions are applied, before step services, the orchestrator and draining.
+- **When**: right after the functions are applied, which is before anything else of the version. They need
+  none of it, and a rejected version then leaves no definition or Dapr Component that nothing would
+  collect. Its only event is deployment-failed.
 - **What**: the Knative Service's `Ready` condition, only when `status.observedGeneration` equals
   `metadata.generation`. The reason is taken from `ConfigurationsReady`: on a live cluster the message of
   `Ready` was only `Configuration "x" does not have any ready Revision.`
@@ -98,7 +100,9 @@ pull-secret override.
   scheduled yet, or a sidecar that crashed once. `False` for longer than a 15 s grace period is a
   failure. That covers a second start attempt, since the kubelet's first back-off is 10 s.
 - **Bound**: one deadline for the version, 90 s by default (`dws.jq.ready-timeout`). `dws-jq` retries its
-  secrets for up to 60 s before it exits, so a shorter bound would hide the real reason.
+  secrets for up to 60 s before it exits, so a shorter bound would hide the real reason. Each status read
+  gets the remaining time as its limit and is not retried by the client; a read that fails for a passing
+  reason is tried again at the next poll.
 - **Message**: each failed function's owner, site and Knative message. Both the length of a reason and
   the number of functions listed are limited.
 - **Missing Secret grant**: `dws-jq` exits after 60 s, but Knative keeps the status `Unknown`, so the
@@ -121,6 +125,12 @@ They carry `dws.io/step-type: jq`, and `StackReader` leaves them out of a versio
 The Service name is the site's app ID, so two workflows, or two versions being deployed at once, can want
 the same Service.
 - Another workflow already owns it: fail before anything is applied, naming that workflow.
+- A step has the name, even one of the same workflow: fail too. Replacing it would break the calls of the
+  version that still runs. The reverse, a step named like a function, fails as well.
+- Two workflows find it free at the same time: the check is repeated at the write, which is a create, or
+  an update tied to the `resourceVersion` that was checked. Knative's own status updates change that
+  version too, so a conflict means read, check and write again, at most five times.
+- Two workflows with a step of the same name still replace each other's Service, as before this change.
 - A newer deploy replaces it during the wait: fail as superseded, and do not undo what is no longer ours.
 
 ## Risks / Trade-offs
@@ -137,8 +147,7 @@ the same Service.
   running version then calls the new functions, as it already does with steps updated in place. The next
   good deploy overwrites them, or the workflow's deletion removes them.
 - [Two deploys of one workflow at the same time are not serialized] → Version labels stop a deploy from
-  undoing a different version, but the check and the write are not atomic, and two posts of the same
-  definition share a label. Posting again repairs the state.
+  undoing a different version, but two posts of the same definition share a label. Posting again repairs the state.
 - [mTLS off denies every call] → Fail closed on purpose; the chart keeps Dapr's default, mTLS on.
 - [The crash reason is the end of the container's log] → `dws-jq` redacts secret values before it logs.
 - [The Kubernetes grant covers the account, not one function] → A function's sidecar still serves only

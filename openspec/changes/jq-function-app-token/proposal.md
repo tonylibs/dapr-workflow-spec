@@ -16,7 +16,7 @@ OWS 6b and Phase 4 for those sites.
   `APP_API_TOKEN` fails at startup.
 - **The controller wires the token.** A new setting names the Secret. Every function gets the
   `dapr.io/app-token-secret` annotation and `APP_API_TOKEN` as a `secretKeyRef`. Without the setting, a
-  version with a `$secrets` site fails its deploy before any resource of its functions is applied; other sites deploy as today.
+  version with a `$secrets` site fails its deploy before anything is applied; other sites deploy as today.
 - **The chart provides the token.** With `auth.enabled=true` it creates `<release>-jq-app-api-token`, or
   uses `auth.apiTokens.jq.appApi.existingSecret`, and passes only the name to the controller.
 

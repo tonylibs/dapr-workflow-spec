@@ -187,6 +187,36 @@ render predates dws --set controller.images.jq=null --set controller.jq=null
 [ -n "$(doc predates ServiceAccount dws-jq)" ] || fail "no dws-jq ServiceAccount without the new values"
 assert_equals "$(env_value predates DWS_IMAGES_JQ)" "" "DWS_IMAGES_JQ without controller.images.jq"
 
+# A reused release that only adds a jq pull Secret has no repository or tag: the controller's own
+# default image must stand, never "<no value>:<no value>".
+render pull_secret_only dws --set controller.images.jq.repository=null --set controller.images.jq.tag=null \
+  --set-json 'controller.images.jq.imagePullSecrets=[{"name":"jq-cred"}]'
+assert_equals "$(env_value pull_secret_only DWS_IMAGES_JQ)" "" "DWS_IMAGES_JQ without repository and tag"
+assert_equals "$(pull_secrets pull_secret_only dws-jq)" "jq-cred " "dws-jq pull Secrets without an image"
+# Half a reference cannot be honoured, so it is refused rather than ignored.
+for missing in repository tag; do
+  if helm template dws "$chart_dir" "${base_args[@]}" \
+    --set "controller.images.jq.$missing=null" >/dev/null 2>"$work/half.err"; then
+    fail "controller.images.jq without $missing rendered"
+  fi
+  grep -q 'controller.images.jq needs both repository and tag' "$work/half.err" \
+    || fail "controller.images.jq without $missing failed without a diagnostic"
+done
+
+# --- Long names ----------------------------------------------------------------------------------
+# The jq account may read Secrets, so no fullname may make its name equal to another account's.
+for length in 59 60 61 62 63; do
+  long="$(printf 'a%.0s' $(seq "$length"))"
+  render long dws --set fullnameOverride="$long" --set-json 'controller.jq.secretNames=["api-token"]'
+  assert_equals "$(env_value long DWS_JQ_SERVICE_ACCOUNT)" "$long-jq" "jq account, fullname of $length"
+  [ -n "$(doc long ServiceAccount "$long-jq")" ] || fail "no $long-jq ServiceAccount"
+  assert_equals "$(doc long RoleBinding "$long-jq" | from_key subjects | awk '/^    name:/ { print $2 }')" \
+    "$long-jq" "jq RoleBinding subject, fullname of $length"
+  for account in DWS_TASK_SERVICE_ACCOUNT DWS_TASK_OVERRIDE_SERVICE_ACCOUNT DWS_ORCHESTRATOR_SERVICE_ACCOUNT; do
+    [ "$(env_value long "$account")" != "$long-jq" ] || fail "$account is the jq account, fullname of $length"
+  done
+done
+
 # --- Controller disabled -------------------------------------------------------------------------
 render controller_disabled dws --set controller.enabled=false \
   --set-json 'controller.jq.secretNames=["api-token"]'
