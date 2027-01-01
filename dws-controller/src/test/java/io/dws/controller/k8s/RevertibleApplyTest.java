@@ -9,6 +9,7 @@ import io.fabric8.kubernetes.api.model.GenericKubernetesResourceBuilder;
 import io.fabric8.kubernetes.api.model.GenericKubernetesResourceList;
 import io.fabric8.kubernetes.client.KubernetesClient;
 import io.fabric8.kubernetes.client.dsl.MixedOperation;
+import io.fabric8.kubernetes.client.dsl.ReplaceDeletable;
 import io.fabric8.kubernetes.client.dsl.Resource;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -19,6 +20,7 @@ class RevertibleApplyTest {
     return new GenericKubernetesResourceBuilder()
         .withNewMetadata()
         .withName("store")
+        .withResourceVersion("7")
         .addToLabels(Labels.VERSION, "v1")
         .endMetadata()
         .build();
@@ -43,7 +45,9 @@ class RevertibleApplyTest {
     // Absent before the apply, ours afterwards.
     when(resource.get()).thenReturn(null, applied);
     RuntimeException undo = new RuntimeException("delete refused");
-    when(resource.delete()).thenThrow(undo);
+    ReplaceDeletable<GenericKubernetesResource> locked = mock(ReplaceDeletable.class);
+    when(resource.lockResourceVersion("7")).thenReturn(locked);
+    when(locked.delete()).thenThrow(undo);
     RevertibleApply apply = new RevertibleApply(client, "default", "v1");
     apply.apply(ResourceContexts.DAPR_COMPONENT, applied);
     RuntimeException original = new RuntimeException("deploy failed");

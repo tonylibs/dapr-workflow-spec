@@ -15,6 +15,11 @@ class FakeDeployClock extends DeployClock {
     this.onSleep = hook;
   }
 
+  /** Time passing without a sleep, as during a slow read. */
+  void advance(Duration duration) {
+    now = now.plus(duration);
+  }
+
   Duration elapsed() {
     return Duration.between(START, now);
   }

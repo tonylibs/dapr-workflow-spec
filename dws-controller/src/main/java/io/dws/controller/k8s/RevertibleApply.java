@@ -8,6 +8,7 @@ import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Consumer;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -40,8 +41,33 @@ class RevertibleApply {
   void apply(ResourceDefinitionContext context, GenericKubernetesResource resource) {
     String name = resource.getMetadata().getName();
     // Remembered first: a failing apply may still have written the resource.
-    applied.push(new Applied(context, name, read(context, name)));
+    remember(new Applied(context, name, read(context, name)));
     DynamicResources.apply(client, namespace, context, resource);
+  }
+
+  /**
+   * Applies a Knative Service, remembering exactly the state it replaced.
+   *
+   * @param requireFree throws when the live Service may not be replaced
+   */
+  void applyService(
+      GenericKubernetesResource service, Consumer<GenericKubernetesResource> requireFree) {
+    String name = service.getMetadata().getName();
+    DynamicResources.applyService(
+        client,
+        namespace,
+        service,
+        live -> {
+          live.ifPresent(requireFree);
+          remember(new Applied(ResourceContexts.KNATIVE_SERVICE, name, live));
+        });
+  }
+
+  /** The last attempt at a resource is the one that took effect, so it replaces earlier ones. */
+  private void remember(Applied entry) {
+    applied.removeIf(
+        earlier -> earlier.context() == entry.context() && earlier.name().equals(entry.name()));
+    applied.push(entry);
   }
 
   /**
@@ -54,7 +80,7 @@ class RevertibleApply {
     boolean interrupted = Thread.interrupted();
     for (Applied entry : applied) {
       try {
-        undo(entry);
+        DynamicResources.retryOnConflict(() -> undo(entry));
       } catch (RuntimeException e) {
         log.warn("Could not undo {} {}", entry.context().getKind(), entry.name(), e);
         failure.addSuppressed(e);
@@ -67,30 +93,34 @@ class RevertibleApply {
   }
 
   private void undo(Applied entry) {
-    boolean stillOurs =
-        read(entry.context(), entry.name())
-            .map(current -> current.getMetadata().getLabels())
-            .map(labels -> versionId.equals(labels.get(Labels.VERSION)))
-            .orElse(false);
-    if (!stillOurs) {
+    Optional<GenericKubernetesResource> current =
+        read(entry.context(), entry.name()).filter(this::isOurs);
+    if (current.isEmpty()) {
       return;
     }
     entry
         .previous()
         .ifPresentOrElse(
             previous ->
-                DynamicResources.apply(client, namespace, entry.context(), withoutState(previous)),
+                DynamicResources.write(
+                    client, namespace, entry.context(), withoutState(previous), current),
             () ->
                 client
                     .genericKubernetesResources(entry.context())
                     .inNamespace(namespace)
                     .withName(entry.name())
+                    .lockResourceVersion(current.get().getMetadata().getResourceVersion())
                     .delete());
   }
 
+  private boolean isOurs(GenericKubernetesResource resource) {
+    return Optional.ofNullable(resource.getMetadata().getLabels())
+        .map(labels -> versionId.equals(labels.get(Labels.VERSION)))
+        .orElse(false);
+  }
+
   private Optional<GenericKubernetesResource> read(ResourceDefinitionContext context, String name) {
-    return Optional.ofNullable(
-        client.genericKubernetesResources(context).inNamespace(namespace).withName(name).get());
+    return DynamicResources.read(client, namespace, context, name);
   }
 
   /** Keeps what was declared (spec, labels, annotations) and drops what the server set. */

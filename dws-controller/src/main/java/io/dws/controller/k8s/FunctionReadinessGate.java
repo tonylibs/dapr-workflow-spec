@@ -3,6 +3,8 @@ package io.dws.controller.k8s;
 import io.dws.controller.compile.jq.ExpressionSite;
 import io.dws.controller.model.ExpressionFunction;
 import io.fabric8.kubernetes.api.model.GenericKubernetesResource;
+import io.fabric8.kubernetes.client.KubernetesClientException;
+import java.net.HttpURLConnection;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.HashMap;
@@ -10,21 +12,39 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.function.Function;
 import java.util.stream.Collectors;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * Waits until every function of a version is ready, under one deadline. A function that stays
  * {@code Ready=False} for longer than the grace period fails the wait at once; a shorter {@code
  * False} (unschedulable pod, one sidecar crash) is tolerated. A Service that another version has
  * taken over ends the wait, since its status no longer says anything about this one.
+ *
+ * <p>Reading the Services counts towards the deadline: a status that arrives after it is ignored.
  */
+@Slf4j
 class FunctionReadinessGate {
 
   /** Covers a second start attempt: the kubelet's first back-off is 10 s. */
   static final Duration GRACE_PERIOD = Duration.ofSeconds(15);
 
   static final Duration POLL_INTERVAL = Duration.ofSeconds(1);
+
+  private static final int TOO_MANY_REQUESTS = 429;
+
+  private static final FunctionStatus UNREAD =
+      new FunctionStatus(FunctionStatus.State.PENDING, "its status could not be read in time");
+
+  /** Reads the current Knative Service of an app ID. */
+  @FunctionalInterface
+  interface ServiceReader {
+
+    /**
+     * @param limit how long the read may take
+     */
+    Optional<GenericKubernetesResource> read(String appId, Duration limit);
+  }
 
   private final DeployClock clock;
   private final Duration timeout;
@@ -38,19 +58,21 @@ class FunctionReadinessGate {
 
   /**
    * @param versionId the version the Services must still be labelled with
-   * @param read the current Knative Service of an app ID
    * @throws ExpressionFunctionNotReadyException naming the functions that failed, or, at the
    *     deadline, those that are not ready
    * @throws ExpressionFunctionConflictException when another version has taken a Service over
    */
-  void await(
-      String versionId,
-      List<ExpressionFunction> functions,
-      Function<String, Optional<GenericKubernetesResource>> read) {
+  void await(String versionId, List<ExpressionFunction> functions, ServiceReader reader) {
     Instant deadline = clock.now().plus(timeout);
     Map<String, Instant> failingSince = new HashMap<>();
+    Map<ExpressionFunction, FunctionStatus> statuses = new LinkedHashMap<>();
     while (true) {
-      Map<ExpressionFunction, FunctionStatus> notReady = notReady(versionId, functions, read);
+      for (ExpressionFunction function : functions) {
+        FunctionStatus last = statuses.getOrDefault(function, UNREAD);
+        statuses.put(
+            function, read(versionId, function, reader, deadline).orElseGet(() -> unread(last)));
+      }
+      Map<ExpressionFunction, FunctionStatus> notReady = notReady(statuses);
       if (notReady.isEmpty()) {
         return;
       }
@@ -71,19 +93,46 @@ class FunctionReadinessGate {
     }
   }
 
-  private static Map<ExpressionFunction, FunctionStatus> notReady(
-      String versionId,
-      List<ExpressionFunction> functions,
-      Function<String, Optional<GenericKubernetesResource>> read) {
-    Map<ExpressionFunction, FunctionStatus> notReady = new LinkedHashMap<>();
-    for (ExpressionFunction function : functions) {
-      Optional<GenericKubernetesResource> service = read.apply(function.site().appId());
-      service.ifPresent(current -> requireVersion(current, versionId, function));
-      FunctionStatus status = FunctionStatus.of(service);
-      if (status.state() != FunctionStatus.State.READY) {
-        notReady.put(function, status);
-      }
+  /** The function's status, or empty when it could not be read before the deadline. */
+  private Optional<FunctionStatus> read(
+      String versionId, ExpressionFunction function, ServiceReader reader, Instant deadline) {
+    Duration remaining = Duration.between(clock.now(), deadline);
+    if (!remaining.isPositive()) {
+      return Optional.empty();
     }
+    Optional<GenericKubernetesResource> service;
+    try {
+      service = reader.read(function.site().appId(), remaining);
+    } catch (KubernetesClientException e) {
+      if (!isTransient(e)) {
+        throw e;
+      }
+      log.debug("Could not read Service {}, polling again", function.site().appId(), e);
+      return Optional.empty();
+    }
+    if (clock.now().isAfter(deadline)) {
+      return Optional.empty();
+    }
+    service.ifPresent(current -> requireVersion(current, versionId, function));
+    return Optional.of(FunctionStatus.of(service));
+  }
+
+  /** No answer (no HTTP code, as for a timeout), an overloaded API server, or a server error. */
+  private static boolean isTransient(KubernetesClientException e) {
+    return e.getCode() <= 0
+        || e.getCode() == TOO_MANY_REQUESTS
+        || e.getCode() >= HttpURLConnection.HTTP_INTERNAL_ERROR;
+  }
+
+  /** Keeps the last known reason, but an old {@code Ready} does not count as ready now. */
+  private static FunctionStatus unread(FunctionStatus last) {
+    return last.state() == FunctionStatus.State.READY ? UNREAD : last;
+  }
+
+  private static Map<ExpressionFunction, FunctionStatus> notReady(
+      Map<ExpressionFunction, FunctionStatus> statuses) {
+    Map<ExpressionFunction, FunctionStatus> notReady = new LinkedHashMap<>(statuses);
+    notReady.values().removeIf(status -> status.state() == FunctionStatus.State.READY);
     return notReady;
   }
 

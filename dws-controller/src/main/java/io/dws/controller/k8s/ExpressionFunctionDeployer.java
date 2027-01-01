@@ -9,7 +9,6 @@ import io.fabric8.kubernetes.client.dsl.base.ResourceDefinitionContext;
 import jakarta.enterprise.context.ApplicationScoped;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -59,42 +58,59 @@ public class ExpressionFunctionDeployer {
           applies,
           ResourceContexts.DAPR_COMPONENT,
           synthesizer.secretStore(plan, namespace).stream().toList());
-      applyAll(applies, ResourceContexts.KNATIVE_SERVICE, synthesizer.services(plan, namespace));
+      for (GenericKubernetesResource service : synthesizer.services(plan, namespace)) {
+        // Checked again at the write: another workflow may have taken the name since.
+        applies.applyService(service, live -> requireFree(live, plan));
+      }
       new FunctionReadinessGate(clock, config.jq().readyTimeout(), config.jq().serviceAccount())
           .await(
-              plan.versionId(), plan.expressionFunctions(), appId -> readService(namespace, appId));
+              plan.versionId(),
+              plan.expressionFunctions(),
+              new FunctionServiceReader(client, namespace));
     } catch (RuntimeException e) {
       applies.undo(e);
       throw e;
     }
   }
 
-  /** Service names are app IDs, shared by every version and workflow of the namespace. */
+  /** Reports every taken name at once, before anything is written. */
   private void requireFreeServiceNames(DeploymentPlan plan, String namespace) {
     List<String> taken = new ArrayList<>();
     for (ExpressionFunction function : plan.expressionFunctions()) {
-      String appId = function.site().appId();
-      readService(namespace, appId)
-          .flatMap(service -> otherOwner(service, plan.workflow()))
-          .ifPresent(
-              owner -> taken.add(function.site().subject() + ": Service '" + appId + "' " + owner));
+      DynamicResources.read(
+              client, namespace, ResourceContexts.KNATIVE_SERVICE, function.site().appId())
+          .flatMap(live -> conflict(function, live, plan))
+          .ifPresent(taken::add);
     }
+    failIfTaken(taken);
+  }
+
+  private static void requireFree(GenericKubernetesResource live, DeploymentPlan plan) {
+    String appId = live.getMetadata().getName();
+    failIfTaken(
+        plan.expressionFunctions().stream()
+            .filter(function -> function.site().appId().equals(appId))
+            .flatMap(function -> conflict(function, live, plan).stream())
+            .toList());
+  }
+
+  private static Optional<String> conflict(
+      ExpressionFunction function, GenericKubernetesResource live, DeploymentPlan plan) {
+    return ServiceOwners.refuseFunction(live, plan.workflow())
+        .map(
+            reason ->
+                function.site().subject()
+                    + ": Service '"
+                    + function.site().appId()
+                    + "' "
+                    + reason);
+  }
+
+  private static void failIfTaken(List<String> taken) {
     if (!taken.isEmpty()) {
       throw new ExpressionFunctionConflictException(
           "Expression functions cannot be deployed: " + FunctionMessages.list(taken));
     }
-  }
-
-  private static Optional<String> otherOwner(GenericKubernetesResource service, String workflow) {
-    Map<String, String> labels =
-        Optional.ofNullable(service.getMetadata().getLabels()).orElse(Map.of());
-    if (!Labels.MANAGED_BY_VALUE.equals(labels.get(Labels.MANAGED_BY))) {
-      return Optional.of("is not managed by " + Labels.MANAGED_BY_VALUE);
-    }
-    String owner = labels.get(Labels.WORKFLOW);
-    return workflow.equals(owner)
-        ? Optional.empty()
-        : Optional.of("belongs to workflow '" + owner + "'");
   }
 
   private static void applyAll(
@@ -102,14 +118,5 @@ public class ExpressionFunctionDeployer {
       ResourceDefinitionContext context,
       List<GenericKubernetesResource> resources) {
     resources.forEach(resource -> applies.apply(context, resource));
-  }
-
-  private Optional<GenericKubernetesResource> readService(String namespace, String appId) {
-    return Optional.ofNullable(
-        client
-            .genericKubernetesResources(ResourceContexts.KNATIVE_SERVICE)
-            .inNamespace(namespace)
-            .withName(appId)
-            .get());
   }
 }

@@ -26,10 +26,12 @@ Configure the prebuilt images and target namespace in `src/main/resources/applic
 
 A plan can carry expression functions, one `dws-jq` Knative Service per jq expression site (ADR
 0014 and 0016). The v1 compiler plans them only when `dws.jq.v1-enabled` is on; `GET
-/workflows/{name}/plan` and `?dryRun=true` then list them under `expressionFunctions`. The deploy waits for them before it applies steps and the
-orchestrator: a function that cannot start answers `422`, running out of time answers `504`, and a
-Service owned by another workflow or replaced by another deploy answers `409`. A failed function
-deploy restores or removes what it applied.
+/workflows/{name}/plan` and `?dryRun=true` then list them under `expressionFunctions`. The deploy
+applies them and waits for them before anything else: a function that cannot start answers `422`,
+running out of time answers `504`, and a Service owned by another workflow or replaced by another
+deploy answers `409`. So does a function named like a deployed step, or a step named like a deployed
+function (this one also with the switch off). A failed function deploy restores or removes what it
+applied.
 
 | Setting | Env | Default | Meaning |
 |---------|-----|---------|---------|

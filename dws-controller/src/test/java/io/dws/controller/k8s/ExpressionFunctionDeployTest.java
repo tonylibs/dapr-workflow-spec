@@ -15,6 +15,7 @@ import static org.mockito.Mockito.when;
 
 import io.dapr.client.DaprClient;
 import io.dws.controller.compile.WorkflowCompiler;
+import io.dws.controller.config.DwsConfig;
 import io.dws.controller.model.DeploymentPlan;
 import io.dws.controller.model.ExpressionFunction;
 import io.fabric8.kubernetes.api.model.GenericKubernetesResource;
@@ -28,6 +29,7 @@ import io.quarkus.test.kubernetes.client.WithKubernetesTestServer;
 import jakarta.inject.Inject;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -54,6 +56,7 @@ class ExpressionFunctionDeployTest {
   @Inject StackApplier applier;
   @Inject StackReader reader;
   @Inject DaprClient daprClient;
+  @Inject DwsConfig config;
 
   private final ExpressionFunction plain =
       function(site("checkStock", "if", "checkstock-jq-if"), "check-inventory");
@@ -517,5 +520,133 @@ class ExpressionFunctionDeployTest {
         .inNamespace(NAMESPACE)
         .withName("checkstock-jq-if")
         .delete();
+  }
+
+  private void delete(String service) {
+    client
+        .genericKubernetesResources(ResourceContexts.KNATIVE_SERVICE)
+        .inNamespace(NAMESPACE)
+        .withName(service)
+        .delete();
+  }
+
+  private static Map<String, String> functionLabels(String workflow) {
+    Map<String, String> labels = new TreeMap<>(Labels.of(workflow, "v1"));
+    labels.put(Labels.STEP_TYPE, Labels.STEP_TYPE_JQ);
+    return labels;
+  }
+
+  /** Every object of the version, whatever its kind. */
+  private List<String> resourcesOf(DeploymentPlan plan) {
+    Map<String, String> version = Labels.version(plan.workflow(), plan.versionId());
+    List<String> found = new ArrayList<>();
+    for (ResourceDefinitionContext context :
+        List.of(
+            ResourceContexts.KNATIVE_SERVICE,
+            ResourceContexts.DAPR_CONFIGURATION,
+            ResourceContexts.DAPR_COMPONENT,
+            ResourceContexts.DAPR_HTTP_ENDPOINT,
+            ResourceContexts.WORKFLOW_ACCESS_POLICY)) {
+      names(context, version).forEach(name -> found.add(context.getKind() + "/" + name));
+    }
+    client.configMaps().inNamespace(NAMESPACE).withLabels(version).list().getItems().stream()
+        .map(configMap -> "ConfigMap/" + configMap.getMetadata().getName())
+        .forEach(found::add);
+    return found;
+  }
+
+  @Test
+  @DisplayName("a version whose function cannot start leaves nothing in the cluster")
+  void aRejectedVersionLeavesNothing() {
+    knativeReports("False", STARTUP_ERROR);
+    DeploymentPlan plan = order("/api/charge", secret);
+
+    assertThatThrownBy(() -> applier.apply(plan))
+        .isInstanceOf(ExpressionFunctionNotReadyException.class);
+
+    assertThat(resourcesOf(plan)).isEmpty();
+  }
+
+  @Test
+  @DisplayName("a step of the same workflow is not turned into a function")
+  void refusesAStepOfTheSameWorkflow() {
+    Map<String, String> step = new TreeMap<>(Labels.of("order", "v1"));
+    step.put(Labels.STEP_TYPE, "call-http");
+    existingService("checkstock-jq-if", step);
+    DeploymentPlan plan = order("/api/charge", changed(".x"));
+
+    assertThatThrownBy(() -> applier.apply(plan))
+        .isInstanceOf(ExpressionFunctionConflictException.class)
+        .hasMessageEndingWith("Service 'checkstock-jq-if' is a step of workflow 'order'");
+
+    assertThat(service("checkstock-jq-if").getMetadata().getLabels())
+        .containsEntry(Labels.STEP_TYPE, "call-http");
+    assertThat(resourcesOf(plan)).isEmpty();
+  }
+
+  @Test
+  @DisplayName("a step does not replace another workflow's function, with or without functions")
+  void refusesAStepOverAFunction() {
+    knativeReports("True", "");
+    existingService("check-inventory", functionLabels("billing"));
+    for (DeploymentPlan plan :
+        List.of(order("/api/charge"), order("/api/charge-v2", changed(".x")))) {
+
+      assertThatThrownBy(() -> applier.apply(plan))
+          .isInstanceOf(ExpressionFunctionConflictException.class)
+          .hasMessage(
+              "Step services cannot be deployed: Service 'check-inventory' is an expression"
+                  + " function of workflow 'billing'");
+
+      assertThat(service("check-inventory").getMetadata().getLabels())
+          .containsEntry(Labels.WORKFLOW, "billing");
+      assertThat(resourcesOf(plan)).isEmpty();
+    }
+    delete("check-inventory");
+  }
+
+  @Test
+  @DisplayName("a function deployed while this deploy waits is not replaced by a step")
+  void refusesAStepOverAFunctionThatAppearsLater() {
+    knative(
+        service -> {
+          report(service, "True", "");
+          if (service("check-inventory") == null) {
+            existingService("check-inventory", functionLabels("billing"));
+          }
+        });
+
+    assertThatThrownBy(() -> applier.apply(order("/api/charge", changed(".x"))))
+        .isInstanceOf(ExpressionFunctionConflictException.class)
+        .hasMessageContaining("'check-inventory' is an expression function of workflow 'billing'");
+
+    assertThat(service("check-inventory").getMetadata().getLabels())
+        .containsEntry(Labels.WORKFLOW, "billing");
+    delete("check-inventory");
+  }
+
+  @Test
+  @DisplayName("two workflows that both found the name free: the second write fails")
+  void overlappingDeploysOfTwoWorkflows() {
+    // Runs after the deployer's check and right before its Service writes.
+    ExpressionFunctionSynthesizer overtaken =
+        new ExpressionFunctionSynthesizer(config) {
+          @Override
+          public List<GenericKubernetesResource> services(DeploymentPlan plan, String namespace) {
+            existingService("checkstock-jq-if", functionLabels("billing"));
+            return super.services(plan, namespace);
+          }
+        };
+    DeploymentPlan plan = order("/api/charge", changed(".x"));
+
+    assertThatThrownBy(
+            () -> new ExpressionFunctionDeployer(client, overtaken, clock, config).deploy(plan))
+        .isInstanceOf(ExpressionFunctionConflictException.class)
+        .hasMessageEndingWith("Service 'checkstock-jq-if' belongs to workflow 'billing'");
+
+    assertThat(service("checkstock-jq-if").getMetadata().getLabels())
+        .containsEntry(Labels.WORKFLOW, "billing");
+    assertThat(resourcesOf(plan)).isEmpty();
+    delete("checkstock-jq-if");
   }
 }

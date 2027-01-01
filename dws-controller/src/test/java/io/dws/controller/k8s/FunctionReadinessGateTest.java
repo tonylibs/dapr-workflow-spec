@@ -9,12 +9,13 @@ import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import io.dws.controller.model.ExpressionFunction;
 import io.fabric8.kubernetes.api.model.GenericKubernetesResource;
 import io.fabric8.kubernetes.api.model.GenericKubernetesResourceBuilder;
+import io.fabric8.kubernetes.client.KubernetesClientException;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.function.Function;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -72,13 +73,12 @@ class FunctionReadinessGateTest {
     return service(1, 1, "False", message);
   }
 
-  private static Function<String, Optional<GenericKubernetesResource>> always(
-      GenericKubernetesResource service) {
-    return ignored -> Optional.ofNullable(service);
+  private static FunctionReadinessGate.ServiceReader always(GenericKubernetesResource service) {
+    return (appId, limit) -> Optional.ofNullable(service);
   }
 
   private ExpressionFunctionNotReadyException failure(
-      Function<String, Optional<GenericKubernetesResource>> read, ExpressionFunction... functions) {
+      FunctionReadinessGate.ServiceReader read, ExpressionFunction... functions) {
     return catchThrowableOfType(
         ExpressionFunctionNotReadyException.class,
         () -> gate.await(VERSION, List.of(functions), read));
@@ -112,7 +112,7 @@ class FunctionReadinessGateTest {
     gate.await(
         VERSION,
         List.of(first),
-        ignored ->
+        (appId, limit) ->
             Optional.of(
                 clock.elapsed().compareTo(Duration.ofSeconds(15)) < 0
                     ? notReady("Unschedulable")
@@ -127,7 +127,7 @@ class FunctionReadinessGateTest {
     gate.await(
         VERSION,
         List.of(first),
-        ignored -> {
+        (appId, limit) -> {
           long second = clock.elapsed().toSeconds();
           if (second >= 30) {
             return Optional.of(ready());
@@ -262,14 +262,117 @@ class FunctionReadinessGateTest {
   @Test
   @DisplayName("the message lists at most ten functions and counts the rest")
   void boundsTheNumberOfListedFunctions() {
-    ExpressionFunction[] many =
-        IntStream.range(0, 13)
-            .mapToObj(i -> function(site("t" + i, "if", "t" + i + "-jq-if"), "caller"))
-            .toArray(ExpressionFunction[]::new);
-
-    ExpressionFunctionNotReadyException failure = failure(always(notReady("boom")), many);
+    ExpressionFunctionNotReadyException failure = failure(always(notReady("boom")), functions(13));
 
     assertThat(failure).hasMessageContaining("'t9.jq.if'").hasMessageEndingWith("; and 3 more");
     assertThat(failure.getMessage()).doesNotContain("'t10.jq.if'");
+  }
+
+  private static ExpressionFunction[] functions(int count) {
+    return IntStream.range(0, count)
+        .mapToObj(i -> function(site("t" + i, "if", "t" + i + "-jq-if"), "caller"))
+        .toArray(ExpressionFunction[]::new);
+  }
+
+  @Test
+  @DisplayName("slow reads count towards the deadline even when every function is ready")
+  void slowReadsCountTowardsTheDeadline() {
+    List<Duration> limits = new ArrayList<>();
+
+    ExpressionFunctionNotReadyException failure =
+        failure(
+            (appId, limit) -> {
+              limits.add(limit);
+              clock.advance(Duration.ofSeconds(1));
+              return Optional.of(ready());
+            },
+            functions(100));
+
+    assertThat(failure.isTimedOut()).isTrue();
+    assertThat(failure)
+        .hasMessageContaining("'t90.jq.if'")
+        .hasMessageContaining("its status could not be read in time");
+    assertThat(failure.getMessage()).doesNotContain("'t89.jq.if'");
+    assertThat(clock.elapsed()).isEqualTo(Duration.ofSeconds(90));
+    assertThat(limits)
+        .hasSize(90)
+        .startsWith(Duration.ofSeconds(90), Duration.ofSeconds(89))
+        .endsWith(Duration.ofSeconds(1));
+  }
+
+  @Test
+  @DisplayName("a ready status that arrives after the deadline does not count")
+  void ignoresAStatusReadAfterTheDeadline() {
+    ExpressionFunctionNotReadyException failure =
+        failure(
+            (appId, limit) -> {
+              clock.advance(Duration.ofSeconds(91));
+              return Optional.of(ready());
+            },
+            first);
+
+    assertThat(failure.isTimedOut()).isTrue();
+    assertThat(failure).hasMessageEndingWith("its status could not be read in time");
+  }
+
+  @Test
+  @DisplayName("a ready status of an earlier poll does not stand in for one that came too late")
+  void anOldReadyStatusDoesNotCount() {
+    // The first function becomes ready at the second poll, where reading the other one hangs.
+    ExpressionFunctionNotReadyException failure =
+        failure(
+            (appId, limit) -> {
+              if (clock.elapsed().isZero()) {
+                return Optional.of(appId.equals("a-jq-if") ? notReady("starting") : ready());
+              }
+              if (appId.equals("b-jq-when")) {
+                clock.advance(limit.plusSeconds(1));
+              }
+              return Optional.of(ready());
+            },
+            first,
+            second);
+
+    assertThat(failure.isTimedOut()).isTrue();
+    assertThat(failure)
+        .hasMessageEndingWith("(owner 'b', site 'when'): its status could not be read in time");
+    assertThat(failure.getMessage()).doesNotContain("'a.jq.if'");
+  }
+
+  @Test
+  @DisplayName("a read that times out or hits a server error is tried again at the next poll")
+  void retriesAFailedRead() {
+    gate.await(
+        VERSION,
+        List.of(first),
+        (appId, limit) -> {
+          long second = clock.elapsed().toSeconds();
+          if (second == 0) {
+            throw new KubernetesClientException("timed out");
+          }
+          if (second == 1) {
+            throw new KubernetesClientException("unavailable", 503, null);
+          }
+          return Optional.of(ready());
+        });
+
+    assertThat(clock.elapsed()).isEqualTo(Duration.ofSeconds(2));
+  }
+
+  @Test
+  @DisplayName("a refused read fails the wait at once")
+  void doesNotRetryARefusedRead() {
+    KubernetesClientException forbidden = new KubernetesClientException("forbidden", 403, null);
+
+    assertThatThrownBy(
+            () ->
+                gate.await(
+                    VERSION,
+                    List.of(first),
+                    (appId, limit) -> {
+                      throw forbidden;
+                    }))
+        .isSameAs(forbidden);
+    assertThat(clock.elapsed()).isZero();
   }
 }

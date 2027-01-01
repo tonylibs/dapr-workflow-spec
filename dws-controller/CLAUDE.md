@@ -94,14 +94,16 @@ Windows: use `mvnw.cmd`; POSIX shells (Git Bash): use `./mvnw`.
   contract pinned by `SchedulerContractTest` against `../dws-schedule-time/test/fixtures/`. The v2
   strategy rejects `schedule`.
 - **Expression functions** (`DeploymentPlan.expressionFunctions`, the only source the apply pass
-  reads; filled by v1 with `dws.jq.v1-enabled`, else empty): deployed and waited for *before* binding components, steps and the orchestrator. They are
-  labelled `dws.io/step-type: jq` and are not steps (`StackReader` skips them).
+  reads; filled by v1 with `dws.jq.v1-enabled`, else empty): deployed and waited for *before* every other write of the version, the definition
+  ConfigMap included, so a rejected version leaves nothing behind. They are labelled `dws.io/step-type:
+  jq` and are not steps (`StackReader` skips them).
   - A failed `deploy` is **undone** (`RevertibleApply`): Dapr's `<app-id>-dapr` points at the newest
     revision's pods, not at Knative's routed one, so leaving a broken Service would break the active
     version. Only resources still labelled with the failing version are restored or deleted. A
     failure *after* `deploy` returns (steps, orchestrator) does not undo them.
-  - A Service name is not version- or workflow-scoped: another owner, or another version taking it
-    over mid-wait, is a `409`.
+  - A Service name is not version- or workflow-scoped: another owner, a step/function clash
+    (`ServiceOwners`), or another version taking it over mid-wait, is a `409`. Write Knative Services
+    only through `DynamicResources.applyService`, which ties the write to the state that was checked.
   - v1 refuses `$secrets` sites until `dws-jq` checks the app token (ADR 0016). Its caller is always
     the orchestrator.
   - The access policy covers **Dapr invocation only**. `cluster-local` stops external exposure, but
