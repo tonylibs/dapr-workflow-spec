@@ -38,6 +38,7 @@ public class StackApplier {
   private final DwsConfig config;
   private final ObservabilityFlags observability;
   private final ExpressionFunctionDeployer expressionFunctions;
+  private final UndeployedVersionCollector undeployedVersions;
   private final String namespace;
   private final ImagePullSecretPolicy pullSecrets;
 
@@ -51,13 +52,15 @@ public class StackApplier {
       EventPublisher events,
       DwsConfig config,
       ObservabilityFlags observability,
-      ExpressionFunctionDeployer expressionFunctions) {
+      ExpressionFunctionDeployer expressionFunctions,
+      UndeployedVersionCollector undeployedVersions) {
     this.client = client;
     this.synthesizer = synthesizer;
     this.events = events;
     this.config = config;
     this.observability = observability;
     this.expressionFunctions = expressionFunctions;
+    this.undeployedVersions = undeployedVersions;
     this.namespace = config.namespace();
     this.pullSecrets = ImagePullSecretPolicy.from(config.images().pullSecrets());
   }
@@ -67,6 +70,10 @@ public class StackApplier {
    * re-posting identical content resolves to the same version and changes nothing.
    */
   public ApplyResult apply(DeploymentPlan plan) {
+    return undeployedVersions.whileDeploying(plan.workflow(), () -> deploy(plan));
+  }
+
+  private ApplyResult deploy(DeploymentPlan plan) {
     try {
       requireStepNamesFree(plan);
       // First, and waits until they are ready: a function that cannot start fails the version
@@ -220,7 +227,8 @@ public class StackApplier {
 
   /**
    * Periodic reconcile so drained versions are collected without waiting for the next POST. Drain
-   * handling itself belongs to the orchestrator; the controller only observes the result.
+   * handling itself belongs to the orchestrator; the controller only observes the result. Versions
+   * whose deploy failed halfway follow, as the drained ones may have been the last to use them.
    */
   public void reconcile() {
     for (Deployment deployment : orchestrators(Labels.managed())) {
@@ -230,6 +238,7 @@ public class StackApplier {
         collectIfDrained(workflow, deployment, versionId);
       }
     }
+    undeployedVersions.collect();
   }
 
   private void collectIfDrained(String workflow, Deployment deployment, String versionId) {
@@ -287,17 +296,7 @@ public class StackApplier {
   }
 
   private void deleteByLabels(Map<String, String> selector) {
-    client.configMaps().inNamespace(namespace).withLabels(selector).delete();
-    client.apps().deployments().inNamespace(namespace).withLabels(selector).delete();
-    deleteDynamic(ResourceContexts.KNATIVE_SERVICE, selector);
-    deleteDynamic(ResourceContexts.WORKFLOW_ACCESS_POLICY, selector);
-    deleteDynamic(ResourceContexts.DAPR_COMPONENT, selector);
-    deleteDynamic(ResourceContexts.DAPR_HTTP_ENDPOINT, selector);
-    deleteDynamic(ResourceContexts.DAPR_CONFIGURATION, selector);
-  }
-
-  private void deleteDynamic(ResourceDefinitionContext context, Map<String, String> selector) {
-    client.genericKubernetesResources(context).inNamespace(namespace).withLabels(selector).delete();
+    ManagedResources.delete(client, namespace, selector);
   }
 
   private void applyDynamic(ResourceDefinitionContext context, GenericKubernetesResource resource) {

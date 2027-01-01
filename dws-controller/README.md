@@ -34,10 +34,10 @@ Step services cannot be deployed: Service 'check-inventory' belongs to workflow 
 ```
 
 Rename the task, or delete the workflow the message names. A workflow that renames or drops a task frees
-the old name once its previous version has drained and been collected. A deploy that failed halfway can
-leave a step's Service behind that is never collected; if the named workflow no longer has the task, delete
-that Service with `kubectl`. `?dryRun=true` and `GET
-/workflows/{name}/plan` do not check this.
+the old name once its previous version has drained and been collected. A deploy that failed halfway keeps its
+step names until the controller collects what it left behind: about seven minutes later
+(`dws.jq.ready-timeout` plus five minutes), or later while another version of that workflow still uses one of
+those steps. `?dryRun=true` and `GET /workflows/{name}/plan` do not check this.
 
 **Upgrading:** earlier versions let the second workflow replace the first one's Service without an error.
 The upgrade does not repair such a workflow: the one that did not deploy last still has no step of its own,

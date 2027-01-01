@@ -118,6 +118,14 @@ Windows: use `mvnw.cmd`; POSIX shells (Git Bash): use `./mvnw`.
 - **Rollout**: the controller only annotates the superseded orchestrator `dws.io/drain=true`. Draining is
   the orchestrator's concern; the controller collects that version once its Deployment reports
   `status.replicas == 0` (a null status means "not reported yet", never "drained").
+- **Undeployed versions**: a deploy that fails before its orchestrator Deployment exists leaves labelled
+  resources. `UndeployedVersionCollector` removes them in the reconcile pass, unless the workflow is being
+  deployed (per-workflow lock; for other processes, the age of the last write) or a remaining Deployment
+  names one of the version's Services in `dws.io/services`. A failed deploy may have relabelled a Service
+  that an older version still invokes, so a `dws.io/version` label alone never proves that it is unused.
+  A new kind of managed resource goes into `ManagedResources`, which all deletion uses. Knative copies the
+  `dws.io/*` labels onto the Deployment of each step revision: a labelled Deployment is an orchestrator only
+  without `serving.knative.dev/revision`. The CRUD mock server creates none, so seed one in such a test.
 
 ### Framework
 

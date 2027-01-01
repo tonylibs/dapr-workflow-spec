@@ -7,6 +7,7 @@ import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.when;
 
 import io.dapr.client.DaprClient;
+import io.dws.controller.compile.Names;
 import io.dws.controller.compile.WorkflowCompiler;
 import io.dws.controller.model.DeploymentPlan;
 import io.fabric8.kubernetes.api.model.GenericKubernetesResource;
@@ -20,6 +21,7 @@ import io.quarkus.test.kubernetes.client.WithKubernetesTestServer;
 import jakarta.inject.Inject;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
@@ -42,17 +44,22 @@ class V1ExpressionFunctionDeployTest {
 
   private static final String NAMESPACE = "default";
 
+  /** The fake clock starts behind the cluster's real timestamps. */
+  private static final Duration LATER_THAN_ANY_TIMESTAMP = Duration.ofDays(36_500);
+
   @Inject KubernetesClient client;
   @Inject WorkflowCompiler compiler;
   @Inject StackApplier applier;
   @Inject DaprClient daprClient;
+
+  private FakeDeployClock clock;
 
   @BeforeEach
   void setUp() {
     reset(daprClient);
     when(daprClient.publishEvent(anyString(), anyString(), any())).thenReturn(Mono.empty());
     applier.deleteWorkflow("order");
-    FakeDeployClock clock = new FakeDeployClock();
+    clock = new FakeDeployClock();
     clock.onSleep(() -> functionServices().forEach(this::reportReady));
     QuarkusMock.installMockForType(clock, DeployClock.class);
   }
@@ -67,12 +74,14 @@ class V1ExpressionFunctionDeployTest {
   }
 
   private void reportReady(GenericKubernetesResource service) {
-    service.getMetadata().setGeneration(1L);
+    if (service.getMetadata().getGeneration() == null) {
+      service.getMetadata().setGeneration(1L);
+    }
     service.setAdditionalProperty(
         "status",
         Map.of(
             "observedGeneration",
-            1L,
+            service.getMetadata().getGeneration(),
             "conditions",
             List.of(Map.of("type", "Ready", "status", "True"))));
     client
@@ -114,7 +123,7 @@ class V1ExpressionFunctionDeployTest {
     GenericKubernetesResource configuration =
         get(
             ResourceContexts.DAPR_CONFIGURATION,
-            io.dws.controller.compile.Names.daprConfiguration(site.appId(), plan.versionId()));
+            Names.daprConfiguration(site.appId(), plan.versionId()));
     assertThat(configuration.<String>get("spec", "accessControl", "policies", 0, "appId"))
         .isEqualTo(plan.orchestrator().appId());
     assertThat(
@@ -125,5 +134,47 @@ class V1ExpressionFunctionDeployTest {
                 .withName(plan.orchestrator().name())
                 .get())
         .isNotNull();
+  }
+
+  @Test
+  @DisplayName("the functions of a version that was never deployed are collected with it")
+  void collectsTheFunctionsOfAnUndeployedVersion() throws IOException {
+    DeploymentPlan plan = compiler.compile(order());
+    applier.apply(plan);
+    String function = plan.expressionFunctions().getFirst().site().appId();
+    String configuration = Names.daprConfiguration(function, plan.versionId());
+    deleteOrchestrator(plan);
+
+    clock.advance(LATER_THAN_ANY_TIMESTAMP);
+    applier.reconcile();
+
+    assertThat(get(ResourceContexts.KNATIVE_SERVICE, function)).isNull();
+    assertThat(get(ResourceContexts.DAPR_CONFIGURATION, configuration)).isNull();
+  }
+
+  @Test
+  @DisplayName("a function that an undeployed version relabelled is kept for the version using it")
+  void keepsAFunctionInUse() throws IOException {
+    applier.apply(compiler.compile(order()));
+    DeploymentPlan undeployed =
+        compiler.compile(order().replace("  version: '1.0.0'", "  version: '1.0.1'"));
+    applier.apply(undeployed);
+    String function = undeployed.expressionFunctions().getFirst().site().appId();
+    deleteOrchestrator(undeployed);
+
+    clock.advance(LATER_THAN_ANY_TIMESTAMP);
+    applier.reconcile();
+
+    assertThat(get(ResourceContexts.KNATIVE_SERVICE, function).getMetadata().getLabels())
+        .containsEntry(Labels.VERSION, undeployed.versionId());
+  }
+
+  private void deleteOrchestrator(DeploymentPlan plan) {
+    client
+        .apps()
+        .deployments()
+        .inNamespace(NAMESPACE)
+        .withName(plan.orchestrator().name())
+        .delete();
   }
 }

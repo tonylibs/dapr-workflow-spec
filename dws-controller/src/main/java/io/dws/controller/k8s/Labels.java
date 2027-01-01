@@ -27,6 +27,13 @@ public class Labels {
    */
   public static final String DRAIN = "dws.io/drain";
 
+  /**
+   * Annotation on an orchestrator Deployment: the Knative Services its version invokes, comma
+   * separated. Their names hold no version and a later deploy relabels them, so the labels alone do
+   * not say that this version still needs them.
+   */
+  public static final String SERVICES = "dws.io/services";
+
   /** Knative: with value {@code cluster-local}, a Service gets no external route. */
   public static final String KNATIVE_VISIBILITY = "networking.knative.dev/visibility";
 
