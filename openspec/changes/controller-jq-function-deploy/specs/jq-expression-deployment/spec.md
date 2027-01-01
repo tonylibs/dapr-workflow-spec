@@ -115,10 +115,11 @@ rule SHALL return `1` for every site until roadmap row 2.0d defines which sites 
 
 ### Requirement: A function that cannot start fails the version's deploy
 
-After applying the functions, and before applying step services, the orchestrator, or draining an older
-version, the controller SHALL wait until every function's latest revision is ready. One configurable
-timeout SHALL bound the wait for the whole version, whatever the number of sites. A status that
-describes an older generation of the Knative Service SHALL be ignored.
+The controller SHALL apply the functions before any other resource of the version, and SHALL then wait
+until every function's latest revision is ready before it applies anything else or drains an older
+version. One configurable timeout SHALL bound the wait for the whole version, whatever the number of
+sites. Time spent reading statuses SHALL count towards it, and a status that arrives after it SHALL be
+ignored. A status that describes an older generation of the Knative Service SHALL be ignored.
 
 - A function that reports `Ready=False` for longer than a short grace period SHALL fail the deploy
   without waiting for the timeout.
@@ -136,7 +137,8 @@ describes an older generation of the Knative Service SHALL be ignored.
 - **WHEN** the version is deployed
 - **THEN** the deploy fails with a message that names the owner, the site and that error
 - **AND** a deployment-failed event with the same message is published
-- **AND** no orchestrator is created for the version, and the previous version is not drained
+- **AND** no resource of the version remains, its definition included, and the previous version is not
+  drained
 
 #### Scenario: Transient failure
 - **GIVEN** a function that reports `Ready=False` and then `Ready=True` within the grace period
@@ -147,6 +149,12 @@ describes an older generation of the Knative Service SHALL be ignored.
 - **GIVEN** a function whose Knative Service never gets a `Ready` condition
 - **WHEN** the version is deployed
 - **THEN** the deploy fails when the timeout ends, naming the owner and the site
+
+#### Scenario: Slow status reads
+- **GIVEN** a version with 100 ready functions, whose statuses take one second each to read, and a 90 s
+  timeout
+- **WHEN** the version is deployed
+- **THEN** the deploy fails after 90 s, naming the functions whose status was not read in time
 
 #### Scenario: Stale status
 - **GIVEN** an updated Knative Service whose status still describes the previous generation as ready
@@ -171,14 +179,32 @@ another deploy has replaced since. The original failure SHALL be the one reporte
 
 ### Requirement: A function is not taken from another deploy
 
-A function whose name belongs to another workflow's Knative Service, or to one the controller does not
-manage, SHALL fail the deploy before any function resource is applied, with a message that names the site
-and the owner. When another version replaces a function during the wait, the deploy SHALL fail as
+A function whose name belongs to another workflow's Knative Service, to a step, the same workflow's
+included, or to a Service the controller does not manage, SHALL fail the deploy before any resource is
+applied, with a message that names the site and the owner. Likewise, a step whose name belongs to an
+expression function SHALL fail the deploy before any resource is applied, whether or not the version has
+functions. Each of these Service writes SHALL succeed only against the state that was checked, so that of
+two overlapping deploys of different workflows the later write fails. When another version replaces a function during the wait, the deploy SHALL fail as
 superseded and SHALL leave that version's resources unchanged.
 
 #### Scenario: Another workflow owns the name
 - **GIVEN** workflow `a` has a function `check-jq-if`
 - **WHEN** workflow `b` is deployed with a site that has the same app ID
+- **THEN** the deploy fails with a message that names workflow `a`, and the Service is unchanged
+
+#### Scenario: Two workflows take the name at once
+- **GIVEN** workflows `a` and `b` that both found the name `check-jq-if` free
+- **WHEN** `a` writes the Service first
+- **THEN** the deploy of `b` fails with a message that names `a`, and the Service of `a` is unchanged
+
+#### Scenario: A step has the name
+- **GIVEN** a running version with the step `prepareJqSet`, whose Service is `prepare-jq-set`
+- **WHEN** a version of the same workflow with the site `prepare.jq.set` is deployed
+- **THEN** the deploy fails, and the step's Service is unchanged
+
+#### Scenario: A function has the name of a step
+- **GIVEN** workflow `a` has a function `prepare-jq-set`
+- **WHEN** workflow `b`, which has no functions, is deployed with the step `prepareJqSet`
 - **THEN** the deploy fails with a message that names workflow `a`, and the Service is unchanged
 
 #### Scenario: Superseded during the wait
@@ -248,6 +274,10 @@ no permissions by default. When the operator lists names in `controller.jq.secre
 grant the account `get` on exactly those Secrets, and nothing else. `controller.jq.v1Enabled`, `false` by
 default, SHALL switch on planning in the v1 compiler.
 
+The account's name SHALL end in `-jq` whatever the length of `<fullname>`, so that it is never another
+component's account. The chart SHALL set the image only from a repository and a tag together: with
+neither, the controller's own default applies, and with one of them the render SHALL fail.
+
 #### Scenario: Default install
 - **WHEN** the chart is rendered with default values
 - **THEN** the `<fullname>-jq` ServiceAccount exists and no Role or RoleBinding refers to it
@@ -256,6 +286,14 @@ default, SHALL switch on planning in the v1 compiler.
 #### Scenario: Planning switched on
 - **WHEN** the chart is rendered with `controller.jq.v1Enabled: true`
 - **THEN** the controller's env has `DWS_JQ_V1_ENABLED: "true"`
+
+#### Scenario: Long fullname
+- **WHEN** the chart is rendered with a 63-character `fullnameOverride`
+- **THEN** the jq account's name differs from the task, task-override and orchestrator accounts'
+
+#### Scenario: Reused values with only a pull Secret
+- **WHEN** the chart is rendered with `controller.images.jq` holding only `imagePullSecrets`
+- **THEN** the controller's env has no `DWS_IMAGES_JQ`
 
 #### Scenario: Operator allows a Secret
 - **WHEN** the chart is rendered with `controller.jq.secretNames: [api-token]`
