@@ -1,12 +1,16 @@
 package server
 
 import (
+	"bufio"
 	"bytes"
 	"errors"
+	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/dws/dws-jq/internal/expr"
 	"github.com/dws/dws-jq/internal/logging"
@@ -105,6 +109,37 @@ func TestRun_checksTheTokenFirst(t *testing.T) {
 	}
 	if rec := do(srv, http.MethodPost, "/run", `{}`, withToken(testAppToken)); rec.Code != http.StatusServiceUnavailable {
 		t.Errorf("with the token before MarkReady: status = %d, want 503", rec.Code)
+	}
+}
+
+// TestRun_refusesWithoutWaitingForTheBody needs a real connection: net/http
+// reads the rest of a small body before it sends a response, which would let a
+// client without the token hold the connection open.
+func TestRun_refusesWithoutWaitingForTheBody(t *testing.T) {
+	srv, _ := guardedServer(&countingEvaluator{})
+	ts := httptest.NewServer(srv.Handler())
+	defer ts.Close()
+	conn, err := net.Dial("tcp", ts.Listener.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	if err := conn.SetDeadline(time.Now().Add(5 * time.Second)); err != nil {
+		t.Fatal(err)
+	}
+
+	// One byte of the announced 32, and no more.
+	if _, err := io.WriteString(conn, "POST /run HTTP/1.1\r\nHost: f\r\nContent-Length: 32\r\n\r\n{"); err != nil {
+		t.Fatal(err)
+	}
+	resp, err := http.ReadResponse(bufio.NewReader(conn), nil)
+	if err != nil {
+		t.Fatalf("no response while the body is incomplete: %v", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusUnauthorized || !resp.Close {
+		t.Errorf("status = %d, close = %t, want 401 and a closed connection", resp.StatusCode, resp.Close)
 	}
 }
 

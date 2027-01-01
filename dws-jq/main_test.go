@@ -150,6 +150,8 @@ func TestMain_startupFailure(t *testing.T) {
 		{name: "secret store unset", expression: "$secrets.a", reason: "JQ_SECRET_STORE"},
 		{name: "app token unset", expression: "$secrets.a", store: "kubernetes", reason: "APP_API_TOKEN"},
 		{name: "app token blank", expression: "$secrets.a", store: "kubernetes", appToken: "  ", reason: "APP_API_TOKEN"},
+		{name: "app token blank without secrets", expression: ".a", appToken: "  ", reason: "APP_API_TOKEN"},
+		{name: "app token with a newline", expression: ".a", appToken: "app-token\n", reason: "APP_API_TOKEN"},
 		{name: "dynamic secret access", expression: "$secrets[.k]", reason: "static"},
 		{name: "duplicate variable", expression: " ${ .count } ", variables: `["item","item"]`, reason: "JQ_VARIABLES"},
 	}
@@ -161,8 +163,10 @@ func TestMain_startupFailure(t *testing.T) {
 				"JQ_SITE":         site,
 				"JQ_SECRET_STORE": tt.store,
 				"DAPR_API_TOKEN":  token,
-				"APP_API_TOKEN":   tt.appToken,
 				"PORT":            port,
+			}
+			if tt.appToken != "" {
+				settings["APP_API_TOKEN"] = tt.appToken
 			}
 			if tt.variables != "" {
 				settings["JQ_VARIABLES"] = tt.variables

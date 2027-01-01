@@ -10,7 +10,8 @@
 - `PORT`: default `8080`.
 - `DAPR_HTTP_PORT`: default `3500`.
 - `DAPR_API_TOKEN`: optional.
-- `APP_API_TOKEN`: required when the expression references `$secrets`, otherwise optional.
+- `APP_API_TOKEN`: required when the expression references `$secrets`, otherwise optional. When set, it
+  MUST NOT be blank and MUST NOT start or end with whitespace.
 - `DWS_LOG_FORMAT`: optional.
 
 Each variable name MUST match `^[A-Za-z_][A-Za-z0-9_]*$`, MUST be unique, and MUST NOT be `secrets`,
@@ -35,6 +36,12 @@ Owning component: `dws-jq`.
 - **WHEN** `JQ_TIMEOUT` is `0s`, `-1s` or `soon`
 - **THEN** the process logs one structured error naming `JQ_TIMEOUT` and exits non-zero
 
+#### Scenario: Unusable app token fails startup
+- **WHEN** `APP_API_TOKEN` is set but empty or blank, or has leading or trailing whitespace, whether or not
+  the expression reads `$secrets`
+- **THEN** the process logs one structured error that names `APP_API_TOKEN` and not its value, and exits
+  non-zero without serving
+
 #### Scenario: Contract fixtures and loader agree
 - **WHEN** the package tests run
 - **THEN** every fixture in `testdata/contract/` loads successfully
@@ -43,12 +50,13 @@ Owning component: `dws-jq`.
 ## ADDED Requirements
 
 ### Requirement: POST /run accepts only calls from the function's own sidecar
-When `APP_API_TOKEN` is set to a non-blank value, `POST /run` SHALL answer `401` with
+When `APP_API_TOKEN` is set, `POST /run` SHALL answer `401` with
 `{"error":"unauthorized"}` unless the request's `dapr-api-token` header equals that value. The check SHALL
 run before readiness is considered and before the body is read. The comparison SHALL take constant time.
-A missing and a wrong token MUST get the same response.
+A missing and a wrong token MUST get the same response. The response SHALL be sent without waiting for the
+rest of the request body, and the connection SHALL be closed.
 
-`GET /healthz` SHALL NOT require the token. When `APP_API_TOKEN` is unset or blank, `POST /run` SHALL NOT
+`GET /healthz` SHALL NOT require the token. When `APP_API_TOKEN` is unset, `POST /run` SHALL NOT
 check the header.
 
 Neither the configured nor the supplied token SHALL appear in a response or a log record.
@@ -71,6 +79,11 @@ Owning component: `dws-jq`.
 - **WHEN** `POST /run` arrives without the token
 - **THEN** the response is `401`, not `503`, and the body is not read
 
+#### Scenario: Incomplete body
+- **GIVEN** `APP_API_TOKEN` is set
+- **WHEN** a client without the token announces a body and does not send all of it
+- **THEN** it gets `401` at once and the connection is closed
+
 #### Scenario: Probes stay open
 - **GIVEN** `APP_API_TOKEN` is set
 - **WHEN** `GET /healthz` arrives without the token
@@ -82,13 +95,13 @@ Owning component: `dws-jq`.
 - **THEN** the expression is evaluated
 
 ### Requirement: Secrets are never served without the token
-When the expression references `$secrets` and `APP_API_TOKEN` is unset or blank, `dws-jq` SHALL fail
+When the expression references `$secrets` and `APP_API_TOKEN` is unset, `dws-jq` SHALL fail
 startup: it SHALL write one structured error record that names `APP_API_TOKEN`, the site and the
 expression, and exit non-zero without listening and without reading a secret.
 
 Owning component: `dws-jq`.
 
 #### Scenario: Secret-reading expression without a token
-- **WHEN** `JQ_EXPRESSION` is `$secrets.a`, `JQ_SECRET_STORE` is set and `APP_API_TOKEN` is empty
+- **WHEN** `JQ_EXPRESSION` is `$secrets.a`, `JQ_SECRET_STORE` is set and `APP_API_TOKEN` is unset
 - **THEN** the process exits non-zero with one error record naming `APP_API_TOKEN`
 - **AND** the sidecar receives no request

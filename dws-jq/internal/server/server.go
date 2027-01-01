@@ -110,8 +110,10 @@ func (s *Server) healthz(w http.ResponseWriter, _ *http.Request) {
 func (s *Server) run(w http.ResponseWriter, r *http.Request) {
 	ctx := logging.WithTraceparent(r.Context(), r.Header.Get("traceparent"))
 	// First, so that a client other than the sidecar learns nothing and its body
-	// is never read.
+	// is never read. Without the close, net/http would wait for the rest of a
+	// small body before it sends the response.
 	if !s.appToken.admits(r) {
+		w.Header().Set("Connection", "close")
 		s.log.WarnContext(ctx, "refused a call that did not come through the Dapr sidecar", "site", s.opts.Site)
 		respond(w, http.StatusUnauthorized, map[string]any{"error": "unauthorized"})
 		return

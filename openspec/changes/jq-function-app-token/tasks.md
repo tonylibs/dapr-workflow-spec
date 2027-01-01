@@ -13,7 +13,7 @@
   the README and `k8s/`
 - [x] 2.2 Render the annotation and the `secretKeyRef`; regenerate the goldens; test the unset case
 - [x] 2.3 Extend `ExpressionFunctionContractTest` to `APP_API_TOKEN`
-- [x] 2.4 Refuse a `$secrets` site without a token before anything is applied; fake-cluster tests
+- [x] 2.4 Refuse a `$secrets` site without a token before any function resource is applied; fake-cluster tests
 - [x] 2.5 Run `./mvnw spotless:check` and `./mvnw verify`
 
 ## 3. charts/dws
@@ -34,7 +34,16 @@
   Secret missing, the pod stays in `CreateContainerConfigError` and Knative reports only `Unknown`. The
   controller itself did not run in the cluster: its deadline message is covered by unit tests
 
-## 5. Documentation
+## 5. Review findings (PR 264)
 
-- [x] 5.1 Update ADR 0016 "Open risk", `RULES.md` and roadmap row 2m.2
-- [x] 5.2 Run `openspec validate jq-function-app-token --type change`
+- [x] 5.1 `dws-jq`: fail startup on a blank or padded `APP_API_TOKEN`; close the connection on `401`, tested
+  over a real connection
+- [x] 5.2 `dws-controller`: pin `DWS_JQ_APP_TOKEN_SECRET` to the name the chart sets, in
+  `ExpressionFunctionContractTest`
+- [x] 5.3 `charts/dws`: limit the documented pod restart to the release's own functions
+- [x] 5.4 Say where the docs promise protection that it needs a token and a `dws-jq` later than 0.1.0
+
+## 6. Documentation
+
+- [x] 6.1 Update ADR 0016 "Open risk", `RULES.md` and roadmap row 2m.2
+- [x] 6.2 Run `openspec validate jq-function-app-token --type change`
