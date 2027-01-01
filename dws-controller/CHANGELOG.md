@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.2.2](https://github.com/tonylibs/dapr-workflow-spec/compare/dws-controller-v2.2.1...dws-controller-v2.2.2) (2027-01-01)
+
+
+### Bug Fixes
+
+* **controller:** collect what an unfinished deploy left behind ([da0e7ec](https://github.com/tonylibs/dapr-workflow-spec/commit/da0e7ec1685d4ace2ebda9ba0e42c9354938175e))
+* **controller:** do not take Knative revision Deployments for orchestrators ([10c87e4](https://github.com/tonylibs/dapr-workflow-spec/commit/10c87e4097d07c3fedc88fa4ce3fd1c7f6deb7de))
+
 ## [2.2.1](https://github.com/tonylibs/dapr-workflow-spec/compare/dws-controller-v2.2.0...dws-controller-v2.2.1) (2027-01-01)
 
 
