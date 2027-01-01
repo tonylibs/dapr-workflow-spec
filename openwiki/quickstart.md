@@ -65,6 +65,10 @@ How the pieces work, for people changing DWS:
 - [OWS DSL feature roadmap](architecture/roadmap.md) — DSL coverage vs implementation.
 - [Agent sandbox](architecture/agent-sandbox.md) — development image and session templates.
 
+For every `dws-*` component, run its check through the DWS OpenSandbox execution profile; [the agent
+sandbox page](architecture/agent-sandbox.md) explains the environment and profile setup. The Helm chart
+is checked from the repository host.
+
 | Component | Responsibility | Check (run inside the component dir) |
 |---|---|---|
 | `dws-controller` | Validates/compiles definitions, applies Kubernetes resources | `./mvnw verify` |
@@ -72,9 +76,9 @@ How the pieces work, for people changing DWS:
 | `dws-step` / `dws-flow` | Runtime v2 per-node hosts (early) | `./mvnw verify` / `dotnet test test/dws-flow.Tests.csproj` |
 | `dws-call-http`, `dws-call-grpc`, `dws-run` | Go step images | `make lint && make test` |
 | `dws-call-openapi`, `dws-call-asyncapi` | TypeScript step images | `pnpm lint && pnpm test && pnpm build` |
-| `dws-call-a2a` | Python step image | `uv run ruff check . && uv run pyright && uv run pytest` |
+| `dws-call-a2a` | Python step image | `uv run ruff check . && uv run ruff format --check . && uv run pyright && uv run pytest` |
 | `dws-admin` | Admin API: lifecycle-event projection + queries | `pnpm lint && pnpm test && pnpm build` |
-| `dws-console` | Web UI | `pnpm check && pnpm typecheck && pnpm test && pnpm build` |
+| `dws-console` | Web UI | `npm run check && npm run typecheck && npm test && npm run build` |
 | `charts/dws` | Helm chart | `helm lint charts/dws` + `charts/dws/tests/*.sh` (from repo root) |
 
 Scope and audience for this wiki are set in [`INSTRUCTIONS.md`](INSTRUCTIONS.md). The workflow
