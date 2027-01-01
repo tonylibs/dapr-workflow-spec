@@ -90,6 +90,11 @@ run as ([ADR 0016](../../docs/adr/0016-dws-jq-deployment-and-secret-access.md)).
 `imagePullSecrets` are `controller.images.jq.imagePullSecrets` when that is a list (`[]` means
 none), else the top-level list. It has no permissions by default.
 
+`controller.jq.v1Enabled` (default `false`) makes the controller plan and deploy one function per jq
+expression of a v1 workflow. Leave it off unless you are trying the functions out: the orchestrator
+still evaluates jq itself, so each one is an always-on pod that nothing calls. With it on, an
+expression that reads `$secrets` is rejected for now, so `secretNames` has no use yet.
+
 A jq expression that reads `$secrets` needs its Secrets listed by name:
 
 ```yaml
