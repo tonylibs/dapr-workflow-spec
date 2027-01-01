@@ -514,7 +514,9 @@ grep -qF 'kubectl rollout restart' "$work/notes_on.notes" || die "NOTES has no k
 for target in "deployment/$fullname-admin" "deployment/$fullname-controller" "deployment/$fullname-schedule-time" "deployment/$release-apisix"; do
   grep -qF -- "$target" "$work/notes_on.notes" || die "NOTES restart command does not cover $target"
 done
-grep -qF 'kubectl delete pod' "$work/notes_on.notes" || die "NOTES does not say how to restart the dws-jq functions"
+# The pod label is the same in every release, so the account has to narrow it to this one.
+grep -qF -- "-l dws.io/step-type=jq --field-selector spec.serviceAccountName=$fullname-jq" "$work/notes_on.notes" \
+  || die "NOTES does not say how to restart this release's dws-jq functions only"
 # No token value in NOTES, and no command that could print a Secret (dex is off in this
 # scenario, so any such command in the NOTES would be ours).
 while IFS= read -r t; do

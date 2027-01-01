@@ -36,7 +36,7 @@ upgrade or token rotation restart the pods that use them and wait for the rollou
 
 After rotating the expression functions' token, replace their pods as well:
 
-  kubectl delete pod -n {{ include "dws.namespace" . }} -l dws.io/step-type=jq
+  kubectl delete pod -n {{ include "dws.namespace" . }} -l dws.io/step-type=jq --field-selector spec.serviceAccountName={{ include "dws.jq.serviceAccountName" . }}
 {{- end }}
 
 A chart-generated token is also stored in the Helm release Secret; supply
