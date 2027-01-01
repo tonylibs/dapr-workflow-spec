@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.3.1](https://github.com/tonylibs/dapr-workflow-spec/compare/dws-controller-v2.3.0...dws-controller-v2.3.1) (2027-01-01)
+
+
+### Documentation
+
+* **agents:** package guidance in AGENTS.md, and Docker in code-execution sandboxes ([f1fd8a9](https://github.com/tonylibs/dapr-workflow-spec/commit/f1fd8a931de94437bcd710d8b3442ead390d8797))
+
 ## [2.3.0](https://github.com/tonylibs/dapr-workflow-spec/compare/dws-controller-v2.2.2...dws-controller-v2.3.0) (2027-01-01)
 
 
