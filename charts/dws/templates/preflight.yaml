@@ -28,17 +28,4 @@ any of them call the others' sidecar APIs.
 {{- $_ := set $seen $secret $c.name -}}
 {{- end -}}
 {{- end -}}
-{{- /*
-Every dws-jq function pod holds the functions' app token, so it must not double as a credential for
-another component.
-*/ -}}
-{{- if .Values.controller.enabled -}}
-{{- $jqSecret := include "dws.apiTokens.secretName" (dict "root" $ "component" "jq" "kind" "appApi") -}}
-{{- range $c := list (dict "name" "admin" "kind" "daprApi" "enabled" .Values.admin.enabled) (dict "name" "admin" "kind" "appApi" "enabled" .Values.admin.enabled) (dict "name" "controller" "kind" "daprApi" "enabled" true) (dict "name" "schedule-time" "kind" "daprApi" "enabled" .Values.scheduleTime.enabled) -}}
-{{- $ref := dict "root" $ "component" $c.name "kind" $c.kind -}}
-{{- if and $c.enabled (eq $jqSecret (include "dws.apiTokens.secretName" $ref)) -}}
-{{- fail (printf "the dws-jq functions' app token must not share a Secret with another component; set distinct auth.apiTokens.jq.appApi.existingSecret and auth.apiTokens.%s.%s.existingSecret" (include "dws.apiTokens.valuesKey" $ref) $c.kind) -}}
-{{- end -}}
-{{- end -}}
-{{- end -}}
 {{- end -}}

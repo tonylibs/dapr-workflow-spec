@@ -39,15 +39,6 @@ applied.
 | `dws.jq.v1-enabled` | `DWS_JQ_V1_ENABLED` | `false` | Plan and deploy one function per expression of a v1 workflow. |
 | `dws.jq.service-account` | `DWS_JQ_SERVICE_ACCOUNT` | `dws-jq` | Account functions run as. No RBAC by default; `$secrets` needs `get` on the named Secrets. |
 | `dws.jq.ready-timeout` | `DWS_JQ_READY_TIMEOUT` | `PT90S` | One deadline for all of a version's functions. |
-| `dws.jq.app-token-secret` | `DWS_JQ_APP_TOKEN_SECRET` | unset | Name of the Secret (key `token`) with the functions' Dapr app API token. |
-
-With `dws.jq.app-token-secret` set, every function gets `dapr.io/app-token-secret` and `APP_API_TOKEN`
-from that Secret and answers `401` to a call that did not come through its own sidecar. That needs a
-`dws-jq` image later than 0.1.0; 0.1.0 ignores the token and answers direct calls. Unset, a version
-with a site that reads `$secrets` answers `422` before anything is applied, because any
-pod could otherwise call the function directly. The controller uses only the name; the kubelet and the
-Dapr injector resolve the Secret, which must exist in `dws.namespace`. The Helm chart sets it when
-`auth.enabled=true`.
 
 Leave `dws.jq.v1-enabled` off unless you are trying the functions out. The orchestrator still evaluates
 jq itself, so each function is an always-on pod that nothing calls. With it on:

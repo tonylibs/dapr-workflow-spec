@@ -50,11 +50,6 @@ spec:
             #   value: "kubernetes"     # required when the expression reads $secrets
             # - name: DWS_LOG_FORMAT
             #   value: "json"           # structured logs (docs/log-format.md)
-            # Refuse calls that bypass the Dapr sidecar; required when the expression reads $secrets.
-            # The pod also needs the annotation dapr.io/app-token-secret: "dws-jq-app-api-token".
-            # - name: APP_API_TOKEN
-            #   valueFrom:
-            #     secretKeyRef: {name: dws-jq-app-api-token, key: token}
           # Ready only once the expression compiled and its secrets were read.
           readinessProbe:
             httpGet:

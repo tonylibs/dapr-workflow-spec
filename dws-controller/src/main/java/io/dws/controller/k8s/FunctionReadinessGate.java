@@ -49,14 +49,11 @@ class FunctionReadinessGate {
   private final DeployClock clock;
   private final Duration timeout;
   private final String serviceAccount;
-  private final Optional<String> appTokenSecret;
 
-  FunctionReadinessGate(
-      DeployClock clock, Duration timeout, String serviceAccount, Optional<String> appTokenSecret) {
+  FunctionReadinessGate(DeployClock clock, Duration timeout, String serviceAccount) {
     this.clock = clock;
     this.timeout = timeout;
     this.serviceAccount = serviceAccount;
-    this.appTokenSecret = appTokenSecret;
   }
 
   /**
@@ -90,8 +87,7 @@ class FunctionReadinessGate {
             "Expression functions were not ready within "
                 + timeout.toSeconds()
                 + "s: "
-                + describe(notReady, true)
-                + appTokenHint());
+                + describe(notReady, true));
       }
       pause(Duration.between(now, deadline));
     }
@@ -210,13 +206,6 @@ class FunctionReadinessGate {
         + "; they must exist and be readable by ServiceAccount '"
         + serviceAccount
         + "')";
-  }
-
-  /** A pod whose app token Secret is missing never starts, and Knative does not report that. */
-  private String appTokenHint() {
-    return appTokenSecret
-        .map(name -> "; every function also needs key 'token' of Secret '" + name + "'")
-        .orElse("");
   }
 
   private void pause(Duration remaining) {

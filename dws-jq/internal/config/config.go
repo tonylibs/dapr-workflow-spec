@@ -42,10 +42,6 @@ type Config struct {
 	Port         string
 	DaprHTTPPort string
 	DaprAPIToken string
-	// AppAPIToken is the token daprd sends with every call into this app
-	// (APP_API_TOKEN), empty only when the variable is unset. Whether it is
-	// needed depends on the expression, so Load does not check that.
-	AppAPIToken string
 	// LogFormat is DWS_LOG_FORMAT, raw.
 	LogFormat string
 }
@@ -61,28 +57,24 @@ func (e *FieldError) Error() string { return e.Name + ": " + e.Reason }
 // Load reads configuration from the environment and validates it. Invalid
 // input yields a *FieldError so the process can log it and exit non-zero.
 func Load() (Config, error) {
-	return load(os.LookupEnv)
+	return load(os.Getenv)
 }
 
 // Names returns every environment variable Load reads, in the order it reads
 // them. It is recorded from the loader itself, so it cannot drift from Load.
 func Names() []string {
 	var names []string
-	_, _ = load(func(key string) (string, bool) {
+	_, _ = load(func(key string) string {
 		names = append(names, key)
-		return "", false
+		return ""
 	})
 	return names
 }
 
-// load builds the Config from lookupEnv, the only way it reads a variable.
+// load builds the Config from lookup, the only way it reads a variable.
 // Every name is read before anything is validated, so a recording lookup
 // (Names, TestConfigContract) sees all of them whatever the values are.
-func load(lookupEnv func(string) (string, bool)) (Config, error) {
-	lookup := func(key string) string {
-		v, _ := lookupEnv(key)
-		return v
-	}
+func load(lookup func(string) string) (Config, error) {
 	getenv := func(key, def string) string {
 		if v := lookup(key); v != "" {
 			return v
@@ -98,19 +90,11 @@ func load(lookupEnv func(string) (string, bool)) (Config, error) {
 		DaprAPIToken: lookup("DAPR_API_TOKEN"),
 		LogFormat:    lookup("DWS_LOG_FORMAT"),
 	}
-	appAPIToken, appAPITokenSet := lookupEnv("APP_API_TOKEN")
 	rawVariables := lookup("JQ_VARIABLES")
 	rawTimeout := lookup("JQ_TIMEOUT")
 
 	if strings.TrimSpace(cfg.Expression) == "" {
 		return Config{}, &FieldError{Name: "JQ_EXPRESSION", Reason: "is required"}
-	}
-
-	if appAPITokenSet {
-		if err := checkAppAPIToken("APP_API_TOKEN", appAPIToken); err != nil {
-			return Config{}, err
-		}
-		cfg.AppAPIToken = appAPIToken
 	}
 
 	variables, err := parseVariables("JQ_VARIABLES", rawVariables)
@@ -125,19 +109,6 @@ func load(lookupEnv func(string) (string, bool)) (Config, error) {
 	}
 
 	return cfg, nil
-}
-
-// checkAppAPIToken rejects a token that cannot work, without quoting it. A
-// blank one would silently turn the check off, and HTTP drops whitespace around
-// a header value, so a padded one would refuse the app's own sidecar.
-func checkAppAPIToken(key, token string) error {
-	switch trimmed := strings.TrimSpace(token); {
-	case trimmed == "":
-		return &FieldError{Name: key, Reason: "is set but blank; set a token or remove the variable"}
-	case trimmed != token:
-		return &FieldError{Name: key, Reason: "must not start or end with whitespace"}
-	}
-	return nil
 }
 
 func parseVariables(key, raw string) ([]string, error) {

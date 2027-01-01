@@ -140,12 +140,6 @@ spec:
             */}}
             - name: DAPR_API_TOKEN
               {{- include "dws.apiTokens.secretKeyRef" (dict "root" . "component" "controller" "kind" "daprApi") | nindent 14 }}
-            {{- /*
-              Name of the Secret with the dws-jq functions' app token. The name only: the kubelet and
-              the Dapr injector read the Secret for the function pods, never the controller.
-            */}}
-            - name: DWS_JQ_APP_TOKEN_SECRET
-              value: {{ include "dws.apiTokens.secretName" (dict "root" . "component" "jq" "kind" "appApi") | quote }}
             {{- end }}
             {{- with (include "dws.observability.logFormatEnv" .) }}
             {{- . | nindent 12 }}

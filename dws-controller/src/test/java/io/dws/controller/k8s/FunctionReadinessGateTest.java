@@ -32,7 +32,7 @@ class FunctionReadinessGateTest {
 
   private final FakeDeployClock clock = new FakeDeployClock();
   private final FunctionReadinessGate gate =
-      new FunctionReadinessGate(clock, Duration.ofSeconds(90), "dws-jq", Optional.empty());
+      new FunctionReadinessGate(clock, Duration.ofSeconds(90), "dws-jq");
 
   private final ExpressionFunction first = function(site("a", "if", "a-jq-if"), "caller");
   private final ExpressionFunction second = function(site("b", "when", "b-jq-when"), "caller");
@@ -185,18 +185,6 @@ class FunctionReadinessGateTest {
   }
 
   @Test
-  @DisplayName("the deadline message names the app token Secret, which a pod cannot start without")
-  void deadlineNamesTheAppTokenSecret() {
-    FunctionReadinessGate withToken =
-        new FunctionReadinessGate(
-            clock, Duration.ofSeconds(90), "dws-jq", Optional.of("app-token"));
-
-    assertThatThrownBy(() -> withToken.await(VERSION, List.of(first), always(null)))
-        .isInstanceOf(ExpressionFunctionNotReadyException.class)
-        .hasMessageEndingWith("; every function also needs key 'token' of Secret 'app-token'");
-  }
-
-  @Test
   @DisplayName("an interrupt fails the wait and keeps the interrupt flag")
   void preservesTheInterrupt() {
     FunctionReadinessGate interrupted =
@@ -208,8 +196,7 @@ class FunctionReadinessGateTest {
               }
             },
             Duration.ofSeconds(90),
-            "dws-jq",
-            Optional.empty());
+            "dws-jq");
 
     assertThatThrownBy(() -> interrupted.await(VERSION, List.of(first), always(null)))
         .isInstanceOf(IllegalStateException.class)

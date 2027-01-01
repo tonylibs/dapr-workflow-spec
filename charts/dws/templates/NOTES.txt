@@ -23,7 +23,6 @@ under the key `token`:
 {{- end }}
 {{- if .Values.controller.enabled }}
   - {{ include "dws.apiTokens.secretName" (dict "root" . "component" "controller" "kind" "daprApi") }}  (controller sidecar API token)
-  - {{ include "dws.apiTokens.secretName" (dict "root" . "component" "jq" "kind" "appApi") }}  (app-port token of the dws-jq expression functions)
 {{- end }}
 {{- if .Values.scheduleTime.enabled }}
   - {{ include "dws.apiTokens.secretName" (dict "root" . "component" "schedule-time" "kind" "daprApi") }}  (dws-schedule-time sidecar API token)
@@ -32,12 +31,6 @@ This chart never prints a token. daprd reads its token only at startup, so after
 upgrade or token rotation restart the pods that use them and wait for the rollout:
 
   kubectl rollout restart -n {{ include "dws.namespace" . }}{{ if .Values.admin.enabled }} deployment/{{ include "dws.admin.fullname" . }}{{ end }}{{ if .Values.controller.enabled }} deployment/{{ include "dws.controller.fullname" . }}{{ end }}{{ if .Values.scheduleTime.enabled }} deployment/{{ include "dws.scheduleTime.fullname" . }}{{ end }}{{ if and .Values.apiGateway.enabled .Values.apisix.enabled }} {{ ternary "daemonset" "deployment" (.Values.apisix.useDaemonSet | default false) }}/{{ include "dws.apisix.fullname" . }}{{ end }}
-{{- if .Values.controller.enabled }}
-
-After rotating the expression functions' token, replace their pods as well:
-
-  kubectl delete pod -n {{ include "dws.namespace" . }} -l dws.io/step-type=jq --field-selector spec.serviceAccountName={{ include "dws.jq.serviceAccountName" . }}
-{{- end }}
 
 A chart-generated token is also stored in the Helm release Secret; supply
 auth.apiTokens.<component>.<kind>.existingSecret to keep it out of Helm. See

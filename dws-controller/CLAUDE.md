@@ -104,13 +104,10 @@ Windows: use `mvnw.cmd`; POSIX shells (Git Bash): use `./mvnw`.
   - A Service name is not version- or workflow-scoped: another owner, a step/function clash
     (`ServiceOwners`), or another version taking it over mid-wait, is a `409`. Write Knative Services
     only through `DynamicResources.applyService`, which ties the write to the state that was checked.
-  - v1 refuses every `$secrets` site, token or not, until the chart pins a `dws-jq` release that checks
-    the app token (ADR 0016). Its caller is always the orchestrator.
-  - The access policy covers **Dapr invocation only**, and `cluster-local` only stops external
-    exposure. What stops an in-cluster client calling the pod or Knative route directly is the app API
-    token (`dws.jq.app-token-secret`): it is stamped on every function when set, and a `$secrets` site
-    without it is a `422` before anything is applied. `dws-jq` 0.1.0 ignores the token. Never relax that
-    check.
+  - v1 refuses `$secrets` sites until `dws-jq` checks the app token (ADR 0016). Its caller is always
+    the orchestrator.
+  - The access policy covers **Dapr invocation only**. `cluster-local` stops external exposure, but
+    an in-cluster client calling the pod or Knative route directly is not checked.
   - Env names are a contract with `dws-jq`, pinned by `ExpressionFunctionContractTest` against
     `../dws-jq/testdata/contract/`; values are `$`-escaped because the kubelet expands `$(VAR)`. The
     controller never reads or grants access to Secrets.

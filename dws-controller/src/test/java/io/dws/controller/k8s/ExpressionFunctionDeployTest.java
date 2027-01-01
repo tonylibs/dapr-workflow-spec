@@ -25,8 +25,6 @@ import io.fabric8.kubernetes.client.KubernetesClient;
 import io.fabric8.kubernetes.client.dsl.base.ResourceDefinitionContext;
 import io.quarkus.test.junit.QuarkusMock;
 import io.quarkus.test.junit.QuarkusTest;
-import io.quarkus.test.junit.QuarkusTestProfile;
-import io.quarkus.test.junit.TestProfile;
 import io.quarkus.test.kubernetes.client.WithKubernetesTestServer;
 import jakarta.inject.Inject;
 import java.io.IOException;
@@ -45,17 +43,8 @@ import reactor.core.publisher.Mono;
 
 /** The apply pass with expression functions against a fake cluster; a hook plays Knative. */
 @QuarkusTest
-@TestProfile(ExpressionFunctionDeployTest.AppToken.class)
 @WithKubernetesTestServer
 class ExpressionFunctionDeployTest {
-
-  /** Secret-reading functions are only deployed with an app token. */
-  public static class AppToken implements QuarkusTestProfile {
-    @Override
-    public Map<String, String> getConfigOverrides() {
-      return Map.of("dws.jq.app-token-secret", ExpressionFunctionFixtures.APP_TOKEN_SECRET);
-    }
-  }
 
   private static final String NAMESPACE = "default";
 
@@ -242,8 +231,7 @@ class ExpressionFunctionDeployTest {
                 + " 'chargePayment.jq.from' (owner 'chargePayment', site 'from'): "
                 + waiting
                 + " (reads Secrets 'token'; they must exist and be readable by ServiceAccount"
-                + " 'dws-jq'); every function also needs key 'token' of Secret"
-                + " 'dws-jq-app-api-token'");
+                + " 'dws-jq')");
 
     assertThat(functionState()).isEmpty();
   }

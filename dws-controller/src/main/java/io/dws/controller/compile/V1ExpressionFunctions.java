@@ -36,8 +36,7 @@ class V1ExpressionFunctions {
 
   /**
    * In-cluster clients can call a function past its access policy, so its result must not hold a
-   * secret until the deployed {@code dws-jq} release checks Dapr's app API token. Version 0.1.0
-   * ignores it (ADR 0016, direct calls inside the cluster).
+   * secret until {@code dws-jq} checks Dapr's app API token (ADR 0016, open risk).
    */
   private static void refuseSecretSites(List<ExpressionSite> sites) {
     List<String> errors =

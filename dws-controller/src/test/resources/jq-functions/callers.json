@@ -108,7 +108,6 @@
             "autoscaling.knative.dev/min-scale" : "1",
             "dapr.io/app-id" : "order-flow-on-0-jq-data",
             "dapr.io/app-port" : "8080",
-            "dapr.io/app-token-secret" : "dws-jq-app-api-token",
             "dapr.io/config" : "order-flow-on-0-jq-data-vabc1234-cfg",
             "dapr.io/enabled" : "true",
             "dapr.io/metrics-port" : "9095"
@@ -139,15 +138,6 @@
                 {
                   "name" : "DWS_LOG_FORMAT",
                   "value" : "text"
-                },
-                {
-                  "name" : "APP_API_TOKEN",
-                  "valueFrom" : {
-                    "secretKeyRef" : {
-                      "key" : "token",
-                      "name" : "dws-jq-app-api-token"
-                    }
-                  }
                 }
               ],
               "image" : "ghcr.io/tonylibs/dws-jq:test",
@@ -163,13 +153,13 @@
                 }
               },
               "resources" : {
-                "requests" : {
-                  "cpu" : "50m",
-                  "memory" : "32Mi"
-                },
                 "limits" : {
-                  "cpu" : "250m",
-                  "memory" : "128Mi"
+                  "memory" : "128Mi",
+                  "cpu" : "250m"
+                },
+                "requests" : {
+                  "memory" : "32Mi",
+                  "cpu" : "50m"
                 }
               }
             }
@@ -200,7 +190,6 @@
             "autoscaling.knative.dev/min-scale" : "1",
             "dapr.io/app-id" : "guard-catch-jq-when",
             "dapr.io/app-port" : "8080",
-            "dapr.io/app-token-secret" : "dws-jq-app-api-token",
             "dapr.io/config" : "guard-catch-jq-when-vabc1234-cfg",
             "dapr.io/enabled" : "true",
             "dapr.io/metrics-port" : "9095"
@@ -231,15 +220,6 @@
                 {
                   "name" : "DWS_LOG_FORMAT",
                   "value" : "text"
-                },
-                {
-                  "name" : "APP_API_TOKEN",
-                  "valueFrom" : {
-                    "secretKeyRef" : {
-                      "key" : "token",
-                      "name" : "dws-jq-app-api-token"
-                    }
-                  }
                 }
               ],
               "image" : "ghcr.io/tonylibs/dws-jq:test",
@@ -255,13 +235,13 @@
                 }
               },
               "resources" : {
-                "requests" : {
-                  "cpu" : "50m",
-                  "memory" : "32Mi"
-                },
                 "limits" : {
-                  "cpu" : "250m",
-                  "memory" : "128Mi"
+                  "memory" : "128Mi",
+                  "cpu" : "250m"
+                },
+                "requests" : {
+                  "memory" : "32Mi",
+                  "cpu" : "50m"
                 }
               }
             }

@@ -65,11 +65,6 @@ func run(ctx context.Context, stdout io.Writer) int {
 	case len(names) > 0 && cfg.SecretStore == "":
 		startupError(log, cfg, "JQ_SECRET_STORE is required because the expression reads $secrets")
 		return 1
-	case len(names) > 0 && cfg.AppAPIToken == "":
-		// Without it any pod in the cluster could call /run and read a value
-		// built from the secrets.
-		startupError(log, cfg, "APP_API_TOKEN is required because the expression reads $secrets")
-		return 1
 	case len(names) == 0 && cfg.SecretStore != "":
 		log.Warn("JQ_SECRET_STORE is set but the expression reads no secrets",
 			"site", cfg.Site, "store", cfg.SecretStore)
@@ -82,8 +77,7 @@ func run(ctx context.Context, stdout io.Writer) int {
 		log.Error("cannot listen: "+err.Error(), "site", cfg.Site, "port", cfg.Port)
 		return 1
 	}
-	srv := server.New(program,
-		server.Options{Site: cfg.Site, Timeout: cfg.Timeout, AppToken: cfg.AppAPIToken}, log)
+	srv := server.New(program, server.Options{Site: cfg.Site, Timeout: cfg.Timeout}, log)
 	httpSrv := &http.Server{Handler: srv.Handler(), ReadHeaderTimeout: readHeaderTimeout}
 	serveErr := make(chan error, 1)
 	go func() { serveErr <- httpSrv.Serve(ln) }()
