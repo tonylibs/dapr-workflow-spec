@@ -53,7 +53,7 @@ controller:
   replicaCount: 1
   image:
     repository: ghcr.io/tonylibs/dws-controller
-    tag: "2.0.0"
+    tag: "2.2.2"
     pullPolicy: IfNotPresent
   service:
     port: 80
@@ -140,7 +140,7 @@ scheduleTime:
   replicaCount: 1
   image:
     repository: ghcr.io/tonylibs/dws-schedule-time
-    tag: "0.2.0"
+    tag: "0.2.1"
     pullPolicy: IfNotPresent
   # How often the current instance of an `after` workflow is polled for a terminal status
   # (ISO-8601 duration, at least 1 s). Rendered as DWS_SCHEDULE_TIME_AFTER_POLL_INTERVAL.
@@ -459,7 +459,7 @@ console:
   replicaCount: 1
   image:
     repository: ghcr.io/tonylibs/dws-console
-    tag: "0.3.0"
+    tag: "0.3.2"
     pullPolicy: IfNotPresent
   service:
     port: 80
