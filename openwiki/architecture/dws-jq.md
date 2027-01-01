@@ -25,13 +25,16 @@ functions it applied if one cannot become ready. A function-start failure theref
 workflow deploy. Re-post the workflow to apply a setting change; switching the option off does not
 remove functions already owned by a deployed version.
 
-The experimental path currently rejects every site that reads `$secrets`, even where the service
-could statically derive the name: in-cluster callers can bypass the function's access policy until
-Dapr app API-token protection is added. The runtime-v2 design makes `dws-jq` the expression boundary
-for Flow controllers such as `for`, `try`/`catch`, and `listen`; [the Flow host](flow-host.md) will
-call it through a local activity so its result is recorded in Dapr Workflow history. Invocation by
-the v1 orchestrator and the remaining access hardening are still future work in the [OWS DSL feature
-roadmap](roadmap.md#phased-roadmap).
+A site that reads `$secrets` now needs the controller's `dws.jq.app-token-secret` setting
+(`DWS_JQ_APP_TOKEN_SECRET`): the named Secret must have a `token` key. The controller gives that
+value to `dws-jq` as `APP_API_TOKEN` and configures Dapr with the same Secret. daprd overwrites the
+`dapr-api-token` header on calls into the app, so `POST /run` returns `401` to a direct pod or
+Knative-route call that bypasses its sidecar. This closes the in-cluster bypass that the Dapr access
+policy alone could not cover; a secret-reading site is rejected when the setting is absent. The
+runtime-v2 design makes `dws-jq` the expression boundary for Flow controllers such as `for`,
+`try`/`catch`, and `listen`; [the Flow host](flow-host.md) will call it through a local activity so
+its result is recorded in Dapr Workflow history. Invocation by the v1 orchestrator remains future
+work in the [OWS DSL feature roadmap](roadmap.md#phased-roadmap).
 
 ## Contract
 
@@ -56,6 +59,7 @@ request.
 |---|---|
 | `200 {"result":…, "truthy":…}` | First jq output, or `null` when there is no output; only `null` and `false` are falsy. |
 | `400 {"error":…}` | Bad JSON shape, an unknown field, an undeclared variable, or a body larger than 4 MiB. |
+| `401 {"error":"unauthorized"}` | A configured application token was missing or wrong; the connection closes without reading the body. |
 | `422 {"fault":{"type":"expression",…}}` | A jq evaluation error, `error(...)`, timeout, or unencodable result. |
 | `503 {"error":"not ready"}` | Startup has not completed. |
 
@@ -106,14 +110,17 @@ module loader.
 An expression can reference `$secrets`, but only with a static name such as `$secrets.token` or
 `$secrets["api-token"]`. At startup, the service reads only those names through the configured Dapr
 secret store and keeps them in memory. Dynamic forms such as `$secrets[.key]`, iteration, and bare
-`$secrets` are rejected because their secret scope cannot be derived safely. Faults, bad-request
-messages, and logs redact loaded secret values; an expression result is not redacted.
+`$secrets` are rejected because their secret scope cannot be derived safely. Secret-reading sites
+also require `APP_API_TOKEN`; `/run` checks the sidecar-supplied `dapr-api-token` header **before**
+readiness or request-body processing, while `/healthz` remains available to Kubernetes. Faults,
+bad-request messages, and logs redact loaded secret values; an expression result is not redacted.
 
 This service-level policy is separate from the existing v1 workflow secret projection described in
-[Deployed workflow lifecycle](deployed-workflow.md#secrets-and-authorized-steps). The controller can
-synthesize a version-scoped Kubernetes secret-store Component and scope it to services with static
-secret names, but v1 planning deliberately rejects those sites until the app-token boundary is in
-place. It therefore does not grant expression functions secret access today.
+[Deployed workflow lifecycle](deployed-workflow.md#secrets-and-authorized-steps). When the controller
+has `dws.jq.app-token-secret`, it creates the version-scoped Kubernetes secret-store Component,
+scopes it to services with static secret names, and uses that Secret for both the Dapr sidecar and
+the service container. This means the process accepts only calls that traversed its own sidecar;
+changing the Secret requires replacing the pod because both containers read it at startup.
 
 ## Dialect and verification
 
