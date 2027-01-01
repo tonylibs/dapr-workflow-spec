@@ -11,7 +11,6 @@ contracts are in [`README.md`](README.md), `docs/adr/0014-dws-jq-expression-func
 
 **Where to run these:** in this package's OpenSandbox profile, not on the host. See
 [Agent code execution](../AGENTS.md#agent-code-execution).
-`make docker` is the exception: it needs a Docker daemon, so it runs on the host.
 Tests here read files outside this package (`conformance/expressions/`), so upload the repository root as
 the workspace and run from `/workspace/dws-jq`.
 

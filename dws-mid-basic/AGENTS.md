@@ -28,8 +28,6 @@ This package is **not** Go 1.26 like the other Go packages. `go.mod` says `go 1.
 
 **Where to run these:** in this package's OpenSandbox profile, not on the host. See
 [Agent code execution](../AGENTS.md#agent-code-execution).
-`make docker` and the default `make wasm` are the exceptions: they need a Docker daemon, so they run on
-the host. `make wasm` with `TINYGO=` set needs no Docker and runs in the sandbox.
 
 ```shell
 cd dws-mid-basic

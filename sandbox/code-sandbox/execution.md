@@ -1,6 +1,6 @@
 # DWS OpenSandbox execution
 
-Running code in a sandbox needs Git, Docker Desktop (Docker CLI context `desktop-linux`), `uv`, and the OpenSandbox MCP tools (the `dws-gateway` `opensandbox_*` tools). The execution profile adds no host bind mounts, Docker socket, Kubernetes credentials, or SSH bootstrap to a sandbox by default.
+Running code in a sandbox needs Git, Docker Desktop (Docker CLI context `desktop-linux`), `uv`, and the OpenSandbox MCP tools (the `dws-gateway` `opensandbox_*` tools). The execution profile mounts Docker Desktop's [socket](#docker-in-a-sandbox) into every sandbox. It adds no other host bind mounts, Kubernetes credentials, or SSH bootstrap by default.
 
 The server configuration allows one host folder to be mounted on request: `allowed_host_paths` in
 [opensandbox.toml](opensandbox.toml) names `/home/tonix/projects/dapr-workflow-spec`, a checkout on
@@ -31,10 +31,11 @@ OpenSandbox does not scope its Docker runtime to one server: it manages every co
 
 ## Create and prepare a sandbox
 
-Read [profiles.json](profiles.json). Use the component's profile, or select a suitable build image from the component's own manifests and CI for unmapped components. Choose an image with a shell and `tar`. To prepare the local controller runtime image, run this trusted infrastructure command from the repository root. The Docker build context is limited to the code sandbox configuration directory.
+Read [profiles.json](profiles.json). Use the component's profile, or select a suitable build image from the component's own manifests and CI for unmapped components. Choose an image with a shell and `tar`. The `java-node` and `go` profiles use local images. To prepare them, run these trusted infrastructure commands from the repository root. The Docker build context is limited to the code sandbox configuration directory.
 
 ```powershell
 docker --context desktop-linux build --target java-node -t dws-code-exec-java-node:jdk25-node24 sandbox/code-sandbox
+docker --context desktop-linux build --target go -t dws-code-exec-go:1.26 sandbox/code-sandbox
 ```
 
 For example, use `opensandbox.sandbox_create`:
@@ -51,6 +52,24 @@ For example, use `opensandbox.sandbox_create`:
 ```
 
 Use the returned `sandbox_id` for all subsequent operations. If the MCP session lost its cached connection, use `sandbox_connect` with the same ID.
+
+## Docker in a sandbox
+
+`sandbox_binds` in [opensandbox.toml](opensandbox.toml) mounts `/var/run/docker.sock` into every sandbox,
+so `docker` there drives Docker Desktop. Images it builds are on Docker Desktop, not in the sandbox. The
+`go` and `java-node` images include the Docker CLI and buildx. For a component on another profile, run its
+`docker build` in a sandbox with the `go` image.
+
+- **The socket is full control of Docker Desktop.** A process in the sandbox can start a privileged
+  container, mount host files that Docker Desktop shares, or remove any container, including the local
+  cluster and other sandboxes. Do not run code in these sandboxes that you would not run on the host, and
+  only change or remove images and containers that your task created.
+- **`docker run -v <path>` reads `<path>` on Docker Desktop, not in the sandbox**, so the mount is empty.
+  Use `docker build`, or `docker create` with `docker cp`.
+- **A published port is not on the sandbox's `localhost`.** Use `host.docker.internal:<port>`.
+
+Sandboxes get the socket when they are created. After a change to `opensandbox.toml`, recreate the server
+(`docker compose up -d --force-recreate opensandbox-server`) and create a new sandbox.
 
 ## Transfer the current worktree
 

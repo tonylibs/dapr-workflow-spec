@@ -14,7 +14,6 @@ current; read `internal/activity/activity.go` instead.
 
 **Where to run these:** in this package's OpenSandbox profile, not on the host. See
 [Agent code execution](../AGENTS.md#agent-code-execution).
-`make docker` is the exception: it needs a Docker daemon, so it runs on the host.
 
 ```shell
 cd dws-call-http

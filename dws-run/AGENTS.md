@@ -18,7 +18,6 @@ runtime — don't fork the source per-mode, keep the branching inside the shared
 
 **Where to run these:** in this package's OpenSandbox profile, not on the host. See
 [Agent code execution](../AGENTS.md#agent-code-execution).
-`make docker` is the exception: it needs a Docker daemon, so it runs on the host.
 
 ```shell
 cd dws-run

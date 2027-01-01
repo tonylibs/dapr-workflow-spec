@@ -7,8 +7,6 @@ Guidance for this package only. Root-level rules (commits, gates, contract etiqu
 
 **Where to run these:** in this package's OpenSandbox profile, not on the host. See
 [Agent code execution](../AGENTS.md#agent-code-execution).
-`make docker` is the exception: it needs a Docker daemon, so it runs on the host. It is also the only
-target that runs TinyGo.
 
 ```shell
 cd dws-mid-bearer

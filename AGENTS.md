@@ -19,9 +19,11 @@ and to the component commands below.
 preflight command. [`execution.md`](sandbox/code-sandbox/execution.md) covers creating the sandbox and
 uploading the worktree.
 
-Docker image builds are the exception, because sandboxes have no Docker daemon: run `make docker`,
-`docker build`, and package targets that call them (such as the default `make wasm` in
-`dws-mid-basic`) on the host.
+Docker image builds (`make docker`, `docker build`, the default `make wasm` in `dws-mid-basic`) run in
+the sandbox too: it has Docker Desktop's socket. That socket controls the whole Docker engine, so only
+change or remove images and containers your task created. Read
+[Docker in a sandbox](sandbox/code-sandbox/execution.md#docker-in-a-sandbox) first; `docker run -v` does
+not see sandbox files.
 
 Do not use OpenSandbox for repository workflow or management tools that do not execute
 component code. Run those tools normally on the host. Use the host for repository inspection,

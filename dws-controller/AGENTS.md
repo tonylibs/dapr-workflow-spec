@@ -18,7 +18,8 @@ There is **no persistence layer**. Every GET answers from live cluster state sel
 
 **Where to run these:** in this package's OpenSandbox profile, not on the host. See
 [Agent code execution](../AGENTS.md#agent-code-execution).
-The native container build is the exception: it needs a Docker daemon, so it runs on the host.
+For the native container build there, use `-Dquarkus.native.remote-container-build=true` instead of
+`container-build=true`, which mounts a path that Docker Desktop cannot see.
 Tests here read files outside this package (`dws-orchestrator/`,
 `dws-schedule-time/`, `conformance/`, `charts/`), so upload the repository root as
 the workspace and run from `/workspace/dws-controller`.
