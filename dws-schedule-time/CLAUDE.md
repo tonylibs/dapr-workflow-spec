@@ -61,6 +61,8 @@ Change both sides together; none is a compile error.
 - **Drain marker**: Deployment ANNOTATION `dws.io/drain: "true"` (`StackApplier.markForDrain`/`isDraining`),
   not a label. Pinned by `ActiveTriggersTests.PinsTheDrainMarkerAsAnAnnotationWithValueTrue`. Managed
   orchestrator Deployments carry `dws.io/workflow`, `dws.io/version`, `dws.io/managed-by=dws-controller`.
+  Deployments of Knative step revisions carry the same labels plus `serving.knative.dev/revision`; they are not
+  orchestrators and `ClusterMapping.ToDeployment` skips them.
 - **Orchestrator start/status** (`dws-orchestrator` `WorkflowController`): `POST workflows/{name}/instances?instanceId=<id>`
   with body `{}` and `Content-Type: application/json` (400 without it); `202` = started, `200` = an instance with
   that ID already exists (any status), `400` = invalid ID. `GET workflows/instances/{id}` returns the
