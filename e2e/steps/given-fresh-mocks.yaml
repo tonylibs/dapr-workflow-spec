@@ -1,0 +1,11 @@
+# Given the external services (WireMock stubs under /<case>/) have seen no requests
+#   bindings: case
+apiVersion: chainsaw.kyverno.io/v1alpha1
+kind: StepTemplate
+metadata:
+  name: given-fresh-mocks
+spec:
+  try:
+    - script:
+        env: [{ name: CASE, value: ($case) }]
+        content: '"$E2E_ROOT/lib/hurl.sh" mock-reset.hurl --variable "case=$CASE"'

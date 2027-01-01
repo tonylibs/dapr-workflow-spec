@@ -1,0 +1,4 @@
+.e2e-env
+.hurl-vars
+reports/
+cases/*/.state/

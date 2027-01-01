@@ -1,0 +1,22 @@
+# Then <method> <url> was called <times> time(s) on WireMock
+#   bindings: method, url, times (default 1)
+apiVersion: chainsaw.kyverno.io/v1alpha1
+kind: StepTemplate
+metadata:
+  name: then-mock-called
+spec:
+  bindings:
+    - name: times
+      value: 1
+  try:
+    - script:
+        env:
+          - { name: METHOD, value: ($method) }
+          - { name: URL, value: ($url) }
+        content: '"$E2E_ROOT/lib/record.sh" mock-count mock-count.hurl --variable "method=$METHOD" --variable "url=$URL"'
+        check:
+          ($error): ~
+          (json_parse($stdout).body.count): ($times)
+  catch:
+    - script:
+        content: kubectl -n "$NAMESPACE" logs deploy/wiremock --tail=100

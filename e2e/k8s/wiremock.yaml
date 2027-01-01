@@ -1,0 +1,38 @@
+# In-cluster WireMock for every case's external HTTP calls.
+# Stubs come from the ConfigMap wiremock-mappings, built by up.sh from cases/*/mocks/*.json.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: wiremock
+  labels: { app: wiremock }
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: wiremock }
+  template:
+    metadata:
+      labels: { app: wiremock }
+    spec:
+      containers:
+        - name: wiremock
+          image: docker.io/wiremock/wiremock:3.13.1
+          args: ["--port", "8080", "--disable-banner"]
+          ports:
+            - { name: http, containerPort: 8080 }
+          readinessProbe:
+            httpGet: { path: /__admin/health, port: http }
+            periodSeconds: 2
+          volumeMounts:
+            - { name: mappings, mountPath: /home/wiremock/mappings, readOnly: true }
+      volumes:
+        - name: mappings
+          configMap: { name: wiremock-mappings }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: wiremock
+spec:
+  selector: { app: wiremock }
+  ports:
+    - { name: http, port: 8080, targetPort: http }
