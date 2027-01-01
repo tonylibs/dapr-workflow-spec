@@ -25,7 +25,8 @@ Configure the prebuilt images and target namespace in `src/main/resources/applic
 ### Expression functions (`dws-jq`)
 
 A plan can carry expression functions, one `dws-jq` Knative Service per jq expression site (ADR
-0014 and 0016). No compiler plans any yet. The deploy waits for them before it applies steps and the
+0014 and 0016). The v1 compiler plans them only when `dws.jq.v1-enabled` is on; `GET
+/workflows/{name}/plan` and `?dryRun=true` then list them under `expressionFunctions`. The deploy waits for them before it applies steps and the
 orchestrator: a function that cannot start answers `422`, running out of time answers `504`, and a
 Service owned by another workflow or replaced by another deploy answers `409`. A failed function
 deploy restores or removes what it applied.
@@ -33,8 +34,19 @@ deploy restores or removes what it applied.
 | Setting | Env | Default | Meaning |
 |---------|-----|---------|---------|
 | `dws.images.jq` | `DWS_IMAGES_JQ` | `ghcr.io/tonylibs/dws-jq:latest` | Image of every function. |
+| `dws.jq.v1-enabled` | `DWS_JQ_V1_ENABLED` | `false` | Plan and deploy one function per expression of a v1 workflow. |
 | `dws.jq.service-account` | `DWS_JQ_SERVICE_ACCOUNT` | `dws-jq` | Account functions run as. No RBAC by default; `$secrets` needs `get` on the named Secrets. |
 | `dws.jq.ready-timeout` | `DWS_JQ_READY_TIMEOUT` | `PT90S` | One deadline for all of a version's functions. |
+
+Leave `dws.jq.v1-enabled` off unless you are trying the functions out. The orchestrator still evaluates
+jq itself, so each function is an always-on pod that nothing calls. With it on:
+
+- a definition `dws-jq` cannot serve is rejected, including any expression that reads `$secrets`. This
+  also applies to `GET /workflows/{name}/plan` of a workflow deployed before;
+- a function that cannot start, or whose image cannot be pulled, fails the workflow's deploy.
+
+A change reaches a workflow when it is posted again. Switching it off does not remove functions that
+are already deployed; they go with their version.
 
 See [k8s/README.md](k8s/README.md) for deployment, RBAC and a worked `POST order.yaml` flow.
 

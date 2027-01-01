@@ -16,6 +16,9 @@ dws:
     # It must carry no imagePullSecrets and needs no RBAC. Env: DWS_TASK_OVERRIDE_SERVICE_ACCOUNT.
     override-service-account: ${DWS_TASK_OVERRIDE_SERVICE_ACCOUNT:dws-task-override}
   jq:
+    # Whether the v1 compiler plans one dws-jq function per expression site. Off: nothing calls
+    # them until the v1 orchestrator does (roadmap 5.3b). Env: DWS_JQ_V1_ENABLED.
+    v1-enabled: ${DWS_JQ_V1_ENABLED:false}
     # ServiceAccount expression functions (dws-jq) run as. It gets no RBAC by default; grant `get`
     # on named Secrets for $secrets. Env: DWS_JQ_SERVICE_ACCOUNT.
     service-account: ${DWS_JQ_SERVICE_ACCOUNT:dws-jq}
