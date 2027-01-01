@@ -10,7 +10,7 @@
   "dws-call-openapi": "1.1.0",
   "dws-call-asyncapi": "1.1.0",
   "dws-run": "0.2.0",
-  "dws-call-a2a": "0.2.0",
+  "dws-call-a2a": "0.2.1",
   "dws-flow": "1.0.0",
   "dws-schedule-time": "0.2.1",
   "dws-mid-basic": "0.1.0",
