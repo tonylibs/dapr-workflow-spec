@@ -40,7 +40,8 @@ deploy restores or removes what it applied.
 | `dws.jq.app-token-secret` | `DWS_JQ_APP_TOKEN_SECRET` | unset | Name of the Secret (key `token`) with the functions' Dapr app API token. |
 
 With `dws.jq.app-token-secret` set, every function gets `dapr.io/app-token-secret` and `APP_API_TOKEN`
-from that Secret and answers `401` to a call that did not come through its own sidecar. Unset, a version
+from that Secret and answers `401` to a call that did not come through its own sidecar. That needs a
+`dws-jq` image later than 0.1.0; 0.1.0 ignores the token and answers direct calls. Unset, a version
 with a site that reads `$secrets` answers `422` before anything of its functions is applied, because any
 pod could otherwise call the function directly. The controller uses only the name; the kubelet and the
 Dapr injector resolve the Secret, which must exist in `dws.namespace`. The Helm chart sets it when

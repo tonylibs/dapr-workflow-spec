@@ -107,7 +107,7 @@ Windows: use `mvnw.cmd`; POSIX shells (Git Bash): use `./mvnw`.
   - The access policy covers **Dapr invocation only**, and `cluster-local` only stops external
     exposure. What stops an in-cluster client calling the pod or Knative route directly is the app API
     token (`dws.jq.app-token-secret`): it is stamped on every function when set, and a `$secrets` site
-    without it is a `422` before anything is applied. Never relax that check.
+    without it is a `422` before any function is applied. `dws-jq` 0.1.0 ignores the token. Never relax that check.
   - Env names are a contract with `dws-jq`, pinned by `ExpressionFunctionContractTest` against
     `../dws-jq/testdata/contract/`; values are `$`-escaped because the kubelet expands `$(VAR)`. The
     controller never reads or grants access to Secrets.
