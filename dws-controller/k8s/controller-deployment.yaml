@@ -43,6 +43,10 @@ spec:
               value: dws-jq
             - name: DWS_IMAGES_JQ
               value: ghcr.io/tonylibs/dws-jq:latest
+            # Expressions that read $secrets are refused until this names a Secret in the workload
+            # namespace with a random value under key `token`. The controller never reads it.
+            # - name: DWS_JQ_APP_TOKEN_SECRET
+            #   value: dws-jq-app-api-token
             # Optional per-step-image pull-secret replacement, a JSON array of Secret names
             # ('[]' = none). Overridden steps run as dws-task-override. One per step kind:
             # DWS_IMAGES_PULL_SECRETS_{CALL_HTTP,CALL_OPENAPI,CALL_GRPC,CALL_ASYNCAPI,CALL_A2A,

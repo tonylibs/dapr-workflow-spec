@@ -231,8 +231,8 @@ plan and from nowhere else. With the setting on:
 - the rest of the plan, the version included, SHALL be the same as with the setting off;
 - every error of the expression-site finder SHALL be a compile error;
 - a site that reads `$secrets` SHALL be a compile error that names the owner and the site, whether or
-  not the secret is declared, until `dws-jq` checks Dapr's app API token. All such sites SHALL be
-  reported together.
+  not the secret is declared and whether or not an app API token is configured, until the chart pins a
+  `dws-jq` release that checks the token. All such sites SHALL be reported together.
 
 The v2 compiler SHALL NOT plan expression functions in this change.
 

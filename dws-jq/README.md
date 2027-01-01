@@ -24,6 +24,7 @@ All configuration is environment variables.
 | `PORT` | no | `8080` | Listen port. |
 | `DAPR_HTTP_PORT` | no | `3500` | Sidecar HTTP port (injected by Dapr). |
 | `DAPR_API_TOKEN` | no | none | Sent as the `dapr-api-token` header on secret reads. |
+| `APP_API_TOKEN` | when the expression reads `$secrets` | none | Dapr app API token that `POST /run` requires. Startup fails when it is set but blank, or has whitespace around it. |
 | `DWS_LOG_FORMAT` | no | text | `json` selects the shared structured log format. |
 
 Variable names must match `^[A-Za-z_][A-Za-z0-9_]*$`, be unique, and not be `secrets`, `ENV` or
@@ -44,6 +45,7 @@ of the expression; no output gives `result: null`.
 |---|---|---|
 | 200 | `{"result": <value>, "truthy": <bool>}` | evaluated; `truthy` follows jq (only `null`, `false` and no output are falsy) |
 | 400 | `{"error": "<reason>"}` | not a JSON object, unknown field, `variables` neither an object nor `null`, undeclared variable (`secrets` included), body over 4 MiB |
+| 401 | `{"error": "unauthorized"}` | `APP_API_TOKEN` is set and the `dapr-api-token` header is missing or wrong; the connection is closed |
 | 422 | `{"fault": {"type": "expression", "expression": "<as configured>", "detail": "<reason>"}}` | a jq runtime error, an `error(...)` call, the time limit, or a result that cannot be encoded |
 | 500 | `{"error": "internal error"}` | an evaluation error that is not a jq fault (logged with the site) |
 | 503 | `{"error": "not ready"}` | before startup finished |
@@ -59,6 +61,21 @@ $ curl -s -X POST localhost:8080/run -d '{"input":"x"}'                         
 
 While startup is in progress, `POST /run` responds with HTTP 503 and `{"error":"not ready"}`.
 
+### Only the sidecar may call `/run`
+
+Dapr's access policy runs in the sidecar, so it does not see a call made straight to the pod or to the
+Knative route. With `APP_API_TOKEN` set, `POST /run` accepts only requests that carry it in the
+`dapr-api-token` header. daprd adds that header to every call it makes into the app, and overwrites a value
+the caller sent, when the pod has `dapr.io/app-token-secret` naming the same Secret. The check comes
+first: before readiness, and before the body is read. `GET /healthz` stays open for the kubelet.
+
+A blank token does not count as "no token": it fails startup, so a malformed Secret cannot turn the check
+off. So does whitespace around the token, such as a trailing newline, because HTTP does not transmit it and
+every call from the sidecar would get `401`.
+
+daprd and `dws-jq` read the token once at startup. After changing it, replace the pod: while its
+containers hold different tokens, every call gets `401`.
+
 Numbers keep integer precision; results are encoded with jq's rules (`nan` becomes `null`,
 infinities become `+-1.7976931348623157e+308`). Object keys come out sorted (gojq).
 
@@ -71,13 +88,14 @@ In order; any failure writes one `ERROR` record and exits 1:
 
 1. Load and validate the environment (`invalid configuration: ...`). The record carries `site` and
    `expression` as configured (the expression is empty when `JQ_EXPRESSION` is unset), like the
-   expression, `JQ_SECRET_STORE` and secret-read failures below (the secret-read record carries it as
+   expression, `JQ_SECRET_STORE`, `APP_API_TOKEN` and secret-read failures below (the secret-read record carries it as
    the `expression` attribute only, beside `store` and `names`); the listener failure carries `site`
    but not the expression.
 2. Unwrap, parse and policy-check the expression, then compile it with the declared variables plus
    `$secrets` (`invalid expression: ...`, with the expression text and site on the record). An
    undeclared `$variable` fails here.
-3. If the expression reads `$secrets` but `JQ_SECRET_STORE` is empty, fail.
+3. If the expression reads `$secrets` but `JQ_SECRET_STORE` is empty or `APP_API_TOKEN` is unset, fail. Without the
+   token, any pod in the cluster could read what the expression makes of the secrets.
 4. Open the listener (so the Dapr sidecar sees the app port), then read each referenced secret,
    retrying with backoff for up to 60 s in total. A store or secret that cannot be read, or a reply
    without a string `value`, fails startup naming the store and secret (never a value). Only the exact
@@ -164,7 +182,8 @@ both modes. In JSON mode the scrubber also runs over the `expression` attribute 
 it can mask parts of the expression text (`{token: .t}` is logged as `{token: [REDACTED]}`); the full
 text is in the Service's `JQ_EXPRESSION` env.
 
-Per request: one `INFO` line per 422 and one `WARN` line per 400, each with `site` and `detail`. No
+Per request: one `INFO` line per 422 and one `WARN` line per 400, each with `site` and `detail`, and one
+`WARN` line per 401 with `site` only. The token is never logged. No
 line for a success, and payloads are never logged. `ERROR` is for startup and server failures.
 
 ## EX-3 results
