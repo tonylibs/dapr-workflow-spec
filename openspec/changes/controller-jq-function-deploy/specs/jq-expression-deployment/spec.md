@@ -196,12 +196,45 @@ drained version, or deleting a workflow, removes its Knative Services, Configura
 - **WHEN** the workflow is deleted
 - **THEN** no Knative Service, Dapr Configuration or Dapr Component of that workflow remains
 
-### Requirement: Existing workflows are unaffected
+### Requirement: The v1 compiler plans functions only when it is switched on
 
-Neither compiler SHALL plan expression functions in this change. For a plan without them, the plan
-JSON, the applied resources and their order SHALL be the same as before.
+The controller SHALL have a setting, off by default, that makes the v1 compiler put one expression
+function per expression site into the deployment plan. The apply pass SHALL take the functions from the
+plan and from nowhere else. With the setting on:
+- the caller of every function SHALL be the version's orchestrator;
+- the rest of the plan, the version included, SHALL be the same as with the setting off;
+- every error of the expression-site finder SHALL be a compile error;
+- a site that reads `$secrets` SHALL be a compile error that names the owner and the site, whether or
+  not the secret is declared, until `dws-jq` checks Dapr's app API token. All such sites SHALL be
+  reported together.
+
+The v2 compiler SHALL NOT plan expression functions in this change.
+
+#### Scenario: Plan shows the functions
+- **GIVEN** the setting is on and a v1 definition with a `switch` condition `${ .inStock }`
+- **WHEN** it is posted with `dryRun=true`
+- **THEN** the plan lists one expression function with expression `.inStock`, whose caller is the
+  orchestrator's app ID
+
+#### Scenario: Planned functions are deployed
+- **GIVEN** the same definition and setting
+- **WHEN** it is posted
+- **THEN** one `dws-jq` Knative Service exists for that site, and its access policy admits only the
+  orchestrator
+
+#### Scenario: Secret-reading site
+- **GIVEN** the setting is on and a definition with two sites that read `$secrets`
+- **WHEN** it is compiled
+- **THEN** one compile error names both sites, and nothing is applied
+
+### Requirement: Existing workflows are unaffected by default
+
+With the setting off, no compiler SHALL plan expression functions or raise an expression-site error. For
+a plan without functions, the plan JSON, the applied resources and their order SHALL be the same as
+before.
 
 #### Scenario: Plan JSON
+- **GIVEN** the setting is off
 - **WHEN** a definition that compiled before is compiled and serialized
 - **THEN** the JSON has no expression-function field
 
@@ -212,11 +245,17 @@ Owning component: `charts/dws`.
 The chart SHALL configure the controller with the `dws-jq` image and with a dedicated ServiceAccount,
 `<fullname>-jq`, whose pull secrets are the image's override or the global list. The account SHALL have
 no permissions by default. When the operator lists names in `controller.jq.secretNames`, the chart SHALL
-grant the account `get` on exactly those Secrets, and nothing else.
+grant the account `get` on exactly those Secrets, and nothing else. `controller.jq.v1Enabled`, `false` by
+default, SHALL switch on planning in the v1 compiler.
 
 #### Scenario: Default install
 - **WHEN** the chart is rendered with default values
 - **THEN** the `<fullname>-jq` ServiceAccount exists and no Role or RoleBinding refers to it
+- **AND** the controller is not told to plan functions
+
+#### Scenario: Planning switched on
+- **WHEN** the chart is rendered with `controller.jq.v1Enabled: true`
+- **THEN** the controller's env has `DWS_JQ_V1_ENABLED: "true"`
 
 #### Scenario: Operator allows a Secret
 - **WHEN** the chart is rendered with `controller.jq.secretNames: [api-token]`

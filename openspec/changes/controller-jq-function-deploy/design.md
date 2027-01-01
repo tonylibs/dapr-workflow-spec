@@ -20,7 +20,7 @@ Facts checked for this design:
 **Goals:** one planning step and one deploy step that v1, v2 and 6b can call; least privilege; a deploy
 that fails with a useful message; no change for existing workflows.
 
-**Non-Goals:** calling the steps from a compiler; the busy-site rule; where `$secrets` is allowed.
+**Non-Goals:** planning functions by default, or from the v2 compiler; the busy-site rule; where `$secrets` is allowed.
 
 ## Decisions
 
@@ -33,6 +33,21 @@ that fails with a useful message; no change for existing workflows.
   and `/plan` should show the functions once a compiler plans them.
 - **Alternative rejected**: pass the list to `StackApplier.apply` as a second argument. Dry run would
   not see it, and each caller would carry it separately.
+
+### D1a: The v1 compiler fills the list, behind a switch that is off
+
+`V1OrchestratorCompiler` runs the finder and the factory when `dws.jq.v1-enabled` is true, and returns
+the plan with the functions in it. Synthesizer and deployer read only the plan. The orchestrator is the
+caller of every v1 site, because it interprets the whole definition and v1 rejects `schedule.on`.
+- **Why**: the plan is where an operator looks for what will be deployed, and the whole path, from
+  definition to ready function, can be tried on a cluster.
+- **Why off by default**: the v1 orchestrator evaluates jq itself until 5.3b. Switched on, every
+  expression costs one always-on pod that nothing calls, a function that cannot start fails a workflow
+  that deploys today, and some definitions v1 accepts stop compiling (2m.1 design, resolved question 2).
+- **`$secrets` sites are refused** when it is on, which enforces ADR 0016's rule in code.
+- **Left to 5.3a**: turning it on by default, which is the tightening that needs its own hand-off.
+- **Alternative rejected**: leave such sites out of the plan and deploy the rest. A version with some of
+  its functions missing would look complete until 5.3b calls one.
 
 ### D2: A separate synthesizer and deployer
 
@@ -132,7 +147,10 @@ the same Service.
 ## Migration Plan
 
 Release the controller and the chart in any order: an old controller ignores the new env, and a new
-controller has defaults for all of it. Rollback needs no cleanup, because no workflow has functions.
+controller has defaults for all of it. Rollback needs no cleanup while `dws.jq.v1-enabled` is off.
+
+The switch takes effect for a workflow when it is posted again. Switching it off removes nothing by
+itself: a version's functions stay until the version is collected or the workflow is deleted.
 
 ## Open Questions
 

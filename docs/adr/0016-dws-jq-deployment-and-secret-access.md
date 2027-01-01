@@ -74,5 +74,6 @@ Dapr 1.19): the direct call returned the value.
 - The fix belongs in `dws-jq`: require Dapr's app API token (`dapr.io/app-token-secret`), as
   `dws-admin` does.
 
-**No caller may plan a site that reads `$secrets` until `dws-jq` checks that token.** No compiler plans
-functions yet, so nothing is exposed today.
+**No caller may plan a site that reads `$secrets` until `dws-jq` checks that token.** The v1 compiler,
+which plans functions only when `dws.jq.v1-enabled` is on, refuses such sites, so nothing is exposed
+today.

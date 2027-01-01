@@ -27,8 +27,12 @@ Phase 4 all wait on it.
   controller settings. The chart sets the image and creates the account. An operator lists the Secret
   names `dws-jq` may read; the default is none.
 
-**No existing workflow changes.** Neither compiler calls the finder or the factory yet, so every
-compiled plan has an empty function list.
+- **The v1 compiler can fill the plan.** With `dws.jq.v1-enabled` (chart: `controller.jq.v1Enabled`) it
+  puts one function per expression site into `DeploymentPlan`, called by the version's orchestrator. A
+  site that reads `$secrets` is refused for now (ADR 0016).
+
+**No existing workflow changes.** The switch is off by default, and then every compiled plan has an
+empty function list.
 
 ## Capabilities
 
@@ -48,12 +52,12 @@ None. `jq-expression-sites` and `jq-expression-function` are consumed as they ar
   - `charts/dws`: `controller.images.jq`, `controller.jq.secretNames`, the `<fullname>-jq`
     ServiceAccount and its optional Role. Gate: the chart commands in `AGENTS.md`.
   - `dws-jq`: no change. Its `testdata/contract/` fixtures are read by a controller test.
-- **DSL behavior**: none. The undeclared-secret error exists but no compiler raises it yet.
+- **DSL behavior**: none by default. With the switch on, v1 rejects expressions `dws-jq` cannot run.
 - **Deployed resources**: none for existing workflows. A chart upgrade adds one ServiceAccount.
 - **Runtime interpretation**: none.
 - **Contracts**: the controller side of the `dws-jq` configuration contract (`RULES.md`) is now pinned
   by a test.
 - **Compatibility**: `/plan` and dry-run JSON are unchanged for plans without expression functions.
-- **Non-goals**: calling the finder from the v1 or v2 compiler or from triggers; writing site app IDs
+- **Non-goals**: planning functions by default in v1 (5.3a), in the v2 compiler or for triggers; writing site app IDs
   into node definitions or trigger ConfigMaps; changing `dws-jq` or a runtime caller; deciding which
   sites are busy or where `$secrets` is allowed (2.0d).
