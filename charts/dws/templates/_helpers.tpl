@@ -115,10 +115,12 @@ DWS_TASK_OVERRIDE_SERVICE_ACCOUNT.
 {{/*
 Dedicated ServiceAccount for dws-jq expression functions (ADR 0016). The controller is handed
 this name through DWS_JQ_SERVICE_ACCOUNT. Its only grant is the optional get on the Secrets named
-in controller.jq.secretNames, so it is never shared with steps.
+in controller.jq.secretNames, so it is never shared with steps. Not truncated to 63 characters like
+the names above: that would cut the suffix off a long fullname and make it the steps' and the
+controller's account. ServiceAccount, Role and RoleBinding names may have 253.
 */}}
 {{- define "dws.jq.serviceAccountName" -}}
-{{- printf "%s-jq" (include "dws.fullname" .) | trunc 63 | trimSuffix "-" }}
+{{- printf "%s-jq" (include "dws.fullname" .) }}
 {{- end }}
 
 {{/*
