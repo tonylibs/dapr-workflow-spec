@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.2.1](https://github.com/tonylibs/dapr-workflow-spec/compare/dws-controller-v2.2.0...dws-controller-v2.2.1) (2027-01-01)
+
+
+### Bug Fixes
+
+* **controller:** refuse a step whose Service another workflow owns ([3e7d1e6](https://github.com/tonylibs/dapr-workflow-spec/commit/3e7d1e6529f19724fd35d877e761dd8927af99b6))
+
 ## [2.2.0](https://github.com/tonylibs/dapr-workflow-spec/compare/dws-controller-v2.1.1...dws-controller-v2.2.0) (2027-01-01)
 
 
