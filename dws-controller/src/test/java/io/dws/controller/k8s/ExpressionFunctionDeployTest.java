@@ -454,7 +454,7 @@ class ExpressionFunctionDeployTest {
     DeploymentPlan plan = order("/api/charge", changed(".x"));
 
     assertThatThrownBy(() -> applier.apply(plan))
-        .isInstanceOf(ExpressionFunctionConflictException.class)
+        .isInstanceOf(ServiceConflictException.class)
         .hasMessageContaining("superseded")
         .hasMessageContaining("vnewer");
 
@@ -489,7 +489,7 @@ class ExpressionFunctionDeployTest {
     DeploymentPlan plan = order("/api/charge", changed(".x"), secret);
 
     assertThatThrownBy(() -> applier.apply(plan))
-        .isInstanceOf(ExpressionFunctionConflictException.class)
+        .isInstanceOf(ServiceConflictException.class)
         .hasMessage(
             "Expression functions cannot be deployed: expression site 'chargePayment.jq.from'"
                 + " (owner 'chargePayment', site 'from'): Service 'chargepayment-jq-from' belongs"
@@ -511,7 +511,7 @@ class ExpressionFunctionDeployTest {
     existingService("checkstock-jq-if", Map.of("app", "someone-else"));
 
     assertThatThrownBy(() -> applier.apply(order("/api/charge", changed(".x"))))
-        .isInstanceOf(ExpressionFunctionConflictException.class)
+        .isInstanceOf(ServiceConflictException.class)
         .hasMessageContaining("Service 'checkstock-jq-if' is not managed by dws-controller");
 
     assertThat(service("checkstock-jq-if").getMetadata().getLabels()).containsOnlyKeys("app");
@@ -576,7 +576,7 @@ class ExpressionFunctionDeployTest {
     DeploymentPlan plan = order("/api/charge", changed(".x"));
 
     assertThatThrownBy(() -> applier.apply(plan))
-        .isInstanceOf(ExpressionFunctionConflictException.class)
+        .isInstanceOf(ServiceConflictException.class)
         .hasMessageEndingWith("Service 'checkstock-jq-if' is a step of workflow 'order'");
 
     assertThat(service("checkstock-jq-if").getMetadata().getLabels())
@@ -593,7 +593,7 @@ class ExpressionFunctionDeployTest {
         List.of(order("/api/charge"), order("/api/charge-v2", changed(".x")))) {
 
       assertThatThrownBy(() -> applier.apply(plan))
-          .isInstanceOf(ExpressionFunctionConflictException.class)
+          .isInstanceOf(ServiceConflictException.class)
           .hasMessage(
               "Step services cannot be deployed: Service 'check-inventory' is an expression"
                   + " function of workflow 'billing'");
@@ -617,11 +617,31 @@ class ExpressionFunctionDeployTest {
         });
 
     assertThatThrownBy(() -> applier.apply(order("/api/charge", changed(".x"))))
-        .isInstanceOf(ExpressionFunctionConflictException.class)
+        .isInstanceOf(ServiceConflictException.class)
         .hasMessageContaining("'check-inventory' is an expression function of workflow 'billing'");
 
     assertThat(service("check-inventory").getMetadata().getLabels())
         .containsEntry(Labels.WORKFLOW, "billing");
+    delete("check-inventory");
+  }
+
+  @Test
+  @DisplayName("a step another workflow deploys while this deploy waits is not replaced")
+  void refusesAStepThatAppearsLater() {
+    knative(
+        service -> {
+          report(service, "True", "");
+          if (service("check-inventory") == null) {
+            existingService("check-inventory", Labels.of("billing", "v1"));
+          }
+        });
+
+    assertThatThrownBy(() -> applier.apply(order("/api/charge", changed(".x"))))
+        .isInstanceOf(ServiceConflictException.class)
+        .hasMessageEndingWith("Service 'check-inventory' belongs to workflow 'billing'");
+
+    assertThat(service("check-inventory").getMetadata().getLabels())
+        .isEqualTo(Labels.of("billing", "v1"));
     delete("check-inventory");
   }
 
@@ -641,7 +661,7 @@ class ExpressionFunctionDeployTest {
 
     assertThatThrownBy(
             () -> new ExpressionFunctionDeployer(client, overtaken, clock, config).deploy(plan))
-        .isInstanceOf(ExpressionFunctionConflictException.class)
+        .isInstanceOf(ServiceConflictException.class)
         .hasMessageEndingWith("Service 'checkstock-jq-if' belongs to workflow 'billing'");
 
     assertThat(service("checkstock-jq-if").getMetadata().getLabels())
