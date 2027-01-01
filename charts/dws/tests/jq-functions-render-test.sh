@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Render contract for the dws-jq expression functions (ADR 0016): the controller env naming the
 # image and the dedicated <fullname>-jq ServiceAccount, that account's pull Secrets, and the
-# optional get-only Secret grant from controller.jq.secretNames.
+# optional get-only Secret grant from controller.jq.secretNames, and the controller.jq.v1Enabled switch.
 #
 # Run: bash charts/dws/tests/jq-functions-render-test.sh [chart_dir]
 set -euo pipefail
@@ -97,6 +97,14 @@ assert_equals "$(env_value default DWS_JQ_SERVICE_ACCOUNT)" dws-jq "DWS_JQ_SERVI
 image="$(env_value default DWS_IMAGES_JQ)"
 [[ "$image" == ghcr.io/tonylibs/dws-jq:?* ]] || fail "DWS_IMAGES_JQ is '$image'"
 
+assert_equals "$(env_value default DWS_JQ_V1_ENABLED)" "" "DWS_JQ_V1_ENABLED by default"
+
+# --- Planning switch -----------------------------------------------------------------------------
+render v1_on dws --set controller.jq.v1Enabled=true
+assert_equals "$(env_value v1_on DWS_JQ_V1_ENABLED)" true "DWS_JQ_V1_ENABLED when enabled"
+render v1_off dws --set controller.jq.v1Enabled=false
+assert_equals "$(env_value v1_off DWS_JQ_V1_ENABLED)" "" "DWS_JQ_V1_ENABLED when disabled"
+
 render empty dws --set-json 'controller.jq.secretNames=[]'
 assert_equals "$(rbac_mentioning empty dws-jq)" "" "empty secretNames grants RBAC to dws-jq"
 
@@ -150,6 +158,7 @@ render_fails empty_name --set-json 'controller.jq.secretNames=[""]'
 render_fails trailing_dot --set-json 'controller.jq.secretNames=["api."]'
 render_fails duplicate --set-json 'controller.jq.secretNames=["a","a"]'
 render_fails scalar --set-string controller.jq.secretNames=api-token
+render_fails v1_enabled_string --set-string controller.jq.v1Enabled=true
 render_fails unknown_key --set 'controller.jq.secretName[0]=api-token'
 
 # --- Pull Secrets: inherit the global list, or replace it ----------------------------------------

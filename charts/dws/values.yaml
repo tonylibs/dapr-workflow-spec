@@ -113,6 +113,11 @@ controller:
   # dws-jq expression functions (ADR 0016). They run as the dedicated <fullname>-jq
   # ServiceAccount, which has no permissions by default.
   jq:
+    # Plan and deploy one dws-jq function per jq expression of a v1 workflow (DWS_JQ_V1_ENABLED). Off
+    # by default: the orchestrator still evaluates jq itself, so each function is an always-on pod
+    # that nothing calls, and definitions dws-jq cannot serve (any `$secrets` expression, for now)
+    # are rejected. Applies to a workflow when it is posted again.
+    v1Enabled: false
     # Names of Kubernetes Secrets, in the workload namespace, that jq expressions read through
     # `$secrets`. Each name listed here becomes readable (`get` only) by the account every dws-jq
     # function runs as; Dapr secret scopes then narrow each function to the names its own

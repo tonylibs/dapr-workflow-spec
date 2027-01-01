@@ -94,6 +94,10 @@ spec:
               value: {{ include "dws.task.overrideServiceAccountName" . | quote }}
             - name: DWS_JQ_SERVICE_ACCOUNT
               value: {{ include "dws.jq.serviceAccountName" . | quote }}
+            {{- if dig "v1Enabled" false (.Values.controller.jq | default dict) }}
+            - name: DWS_JQ_V1_ENABLED
+              value: "true"
+            {{- end }}
             {{- with (include "dws.controller.pullSecretOverrideEnv" .) }}
             {{- . | nindent 12 }}
             {{- end }}

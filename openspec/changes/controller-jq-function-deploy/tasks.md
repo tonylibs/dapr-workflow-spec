@@ -5,6 +5,10 @@
 - [x] 1.2 Add `expressionFunctions` to `DeploymentPlan`, empty by default and absent from JSON when
   empty; test that existing plan JSON is unchanged
 
+- [x] 1.3 Fill `expressionFunctions` in the v1 compiler behind `dws.jq.v1-enabled`, off by default, with
+  the orchestrator as caller and `$secrets` sites refused; test the plan with the switch on and off, and
+  one workflow from definition to applied function
+
 ## 2. dws-controller: settings
 
 - [x] 2.1 Add the `dws-jq` image (`DWS_IMAGES_JQ`), ServiceAccount (`DWS_JQ_SERVICE_ACCOUNT`) and
@@ -39,6 +43,7 @@
 - [x] 5.2 Add `dws-jq` to `chart_release.py` and to the image overrides in `helm.yml`
 - [x] 5.3 Render tests for the default and the `secretNames` case; regenerate the default-render baseline
 - [x] 5.4 Run the chart gate from `AGENTS.md`
+- [x] 5.5 Add `controller.jq.v1Enabled`, its schema entry and render tests
 
 ## 6. Live check
 

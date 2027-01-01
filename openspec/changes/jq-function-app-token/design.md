@@ -83,8 +83,8 @@ The chart renders `<release>-jq-app-api-token` under the same rules as the four 
 ## Migration Plan
 
 Release `dws-jq`, then the controller, then the chart with both pins raised. Any other order is safe: an old
-`dws-jq` ignores the variable, an old controller does not set it, and no compiler plans functions yet. To
-roll back, unset the setting or use the previous chart.
+`dws-jq` ignores the variable, an old controller does not set it, and no compiler plans a
+`$secrets` site yet. To roll back, unset the setting or use the previous chart.
 
 ## Open Questions
 

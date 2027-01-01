@@ -57,7 +57,7 @@ Windows: use `mvnw.cmd`; POSIX shells (Git Bash): use `./mvnw`.
 |---------|------|
 | `api` | JAX-RS resource (`/workflows`) + exception mappers |
 | `compile` | **Pure** compile pass — no Kubernetes calls. Holds the strategy family (`WorkflowCompiler` + both concretes, selected by `CompilerProducer`) and what both share: `SpecParser` (parse), `SpecDigest` (content-addressed version), `Names` (naming rules), `AppIds` (shared DNS-1123 app-ID derivation), `CompilationException`. |
-| `compile.jq` | Pure compile-time expression-site finder (`ExpressionSiteFinder`, `ExpressionSite`, `ClaimedAppIds`, plus package-private walker, per-field detection rules, template rewriter, jq lexer, `$secrets` scanner and variable collector). Shared by v1, v2 and OWS 6b; `ExpressionFunctions.plan` turns its sites into `ExpressionFunction`s. Neither is called from `compile()` yet (roadmap 5.3a, OWS 6b and v2 Phase 4 will). |
+| `compile.jq` | Pure compile-time expression-site finder (`ExpressionSiteFinder`, `ExpressionSite`, `ClaimedAppIds`, plus package-private walker, per-field detection rules, template rewriter, jq lexer, `$secrets` scanner and variable collector). Shared by v1, v2 and OWS 6b; `ExpressionFunctions.plan` turns its sites into `ExpressionFunction`s. `V1ExpressionFunctions` calls both from v1's `compile()` when `dws.jq.v1-enabled` is on (off by default); v2 and OWS 6b do not yet. |
 | `compile.v1` | v1-only machinery: `OpenApiDocumentFetcher` and its HTTP implementation. |
 | `compile.v2` | v2-only machinery: `NodeClassifier` (recursive descent), `RawTaskList`/`RawTaskItem` (the raw-JSON half of the lockstep walk), `NodeNaming`, `SingleNodeDefinition`, `FlowScope`, `ChildIndex`, `AppIdRegistry`. Only `NodeClassifier`, `SingleNodeDefinition` and `AppIdRegistry` are public — the rest are sealed inside the package. |
 | `k8s` | Apply pass. `ExpressionFunctionSynthesizer`/`ExpressionFunctionDeployer` render, apply and wait for a plan's `dws-jq` functions (ADR 0016). `StackSynthesizer` renders the plan (cdk8s for Knative/Dapr, fabric8 models for ConfigMap/Deployment); `StackApplier` mutates + rolls out + GCs; `StackReader` answers all GETs from the cluster. |
@@ -93,8 +93,8 @@ Windows: use `mvnw.cmd`; POSIX shells (Git Bash): use `./mvnw`.
   for `dws-schedule-time`. Its shape, the label and the drain annotation are a cross-package
   contract pinned by `SchedulerContractTest` against `../dws-schedule-time/test/fixtures/`. The v2
   strategy rejects `schedule`.
-- **Expression functions** (`DeploymentPlan.expressionFunctions`, empty for every compiled plan
-  today): deployed and waited for *before* binding components, steps and the orchestrator. They are
+- **Expression functions** (`DeploymentPlan.expressionFunctions`, the only source the apply pass
+  reads; filled by v1 with `dws.jq.v1-enabled`, else empty): deployed and waited for *before* binding components, steps and the orchestrator. They are
   labelled `dws.io/step-type: jq` and are not steps (`StackReader` skips them).
   - A failed `deploy` is **undone** (`RevertibleApply`): Dapr's `<app-id>-dapr` points at the newest
     revision's pods, not at Knative's routed one, so leaving a broken Service would break the active
@@ -102,6 +102,8 @@ Windows: use `mvnw.cmd`; POSIX shells (Git Bash): use `./mvnw`.
     failure *after* `deploy` returns (steps, orchestrator) does not undo them.
   - A Service name is not version- or workflow-scoped: another owner, or another version taking it
     over mid-wait, is a `409`.
+  - v1 refuses every `$secrets` site, token or not, until the chart pins a `dws-jq` release that checks
+    the app token (ADR 0016). Its caller is always the orchestrator.
   - The access policy covers **Dapr invocation only**, and `cluster-local` only stops external
     exposure. What stops an in-cluster client calling the pod or Knative route directly is the app API
     token (`dws.jq.app-token-secret`): it is stamped on every function when set, and a `$secrets` site

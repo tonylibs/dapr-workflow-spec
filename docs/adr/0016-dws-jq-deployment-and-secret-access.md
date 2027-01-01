@@ -86,3 +86,5 @@ without a forged header. The allowed caller got `200` through Dapr, and another 
 **A site that reads `$secrets` may be planned only for a `dws-jq` image that contains this check.**
 `dws-jq` 0.1.0, which the chart pins today, ignores the token. The chart's pin must move to the next
 release first.
+The v1 compiler, which plans functions only when `dws.jq.v1-enabled` is on, refuses such sites until then.
+Lifting that refusal is a separate decision.

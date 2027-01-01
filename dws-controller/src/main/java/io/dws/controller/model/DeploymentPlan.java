@@ -24,8 +24,9 @@ import java.util.List;
  * @param trigger the version's normalized time trigger ({@code schedule}), or {@code null} when the
  *     definition has none. Rendered as the version's trigger ConfigMap for {@code
  *     dws-schedule-time}. Only the v1 compiler sets it; v2 rejects {@code schedule}.
- * @param expressionFunctions the version's {@code dws-jq} functions; left out of the JSON when
- *     empty. No compiler sets it yet (roadmap rows 5.3a, OWS 6b and v2 Phase 4 will).
+ * @param expressionFunctions the version's {@code dws-jq} functions, which the apply pass renders
+ *     and deploys; left out of the JSON when empty. Only the v1 compiler sets it, and only with
+ *     {@code dws.jq.v1-enabled}.
  */
 public record DeploymentPlan(
     String workflow,

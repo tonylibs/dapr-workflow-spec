@@ -77,6 +77,14 @@ public interface DwsConfig {
   /** Settings of the {@code dws-jq} expression functions (ADR 0016). */
   interface Jq {
     /**
+     * Whether the v1 compiler plans one function per expression site ({@code DWS_JQ_V1_ENABLED}).
+     * Off until the v1 orchestrator calls them (roadmap 5.3b): on, a version gets functions nothing
+     * calls, and definitions {@code dws-jq} cannot serve stop compiling.
+     */
+    @WithDefault("false")
+    boolean v1Enabled();
+
+    /**
      * ServiceAccount expression functions run as ({@code DWS_JQ_SERVICE_ACCOUNT}). The controller
      * grants it nothing: an operator grants {@code get} on the Secrets {@code $secrets} may read.
      */

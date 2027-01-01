@@ -45,6 +45,10 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
+            "v1Enabled": {
+              "description": "Plan and deploy one dws-jq function per jq expression of a v1 workflow.",
+              "type": "boolean"
+            },
             "secretNames": {
               "description": "Secrets the <fullname>-jq ServiceAccount may get. Empty renders no Role or RoleBinding.",
               "type": "array",

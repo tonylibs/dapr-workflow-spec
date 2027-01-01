@@ -37,7 +37,8 @@ spec:
             - name: DWS_TASK_OVERRIDE_SERVICE_ACCOUNT
               value: dws-task-override
             # Expression functions (dws-jq): image and account. DWS_JQ_READY_TIMEOUT (default 90s)
-            # bounds how long a deploy waits for them.
+            # bounds how long a deploy waits for them. They are planned only with
+            # DWS_JQ_V1_ENABLED=true (default false).
             - name: DWS_JQ_SERVICE_ACCOUNT
               value: dws-jq
             - name: DWS_IMAGES_JQ

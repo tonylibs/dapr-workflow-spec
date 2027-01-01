@@ -45,8 +45,9 @@ None.
     `AGENTS.md`.
 - **Contracts**: the `dws-jq` configuration contract and the machine-auth token contract in `RULES.md`.
 - **DSL behavior and runtime interpretation**: none.
-- **Deployed resources**: none for existing workflows, since no compiler plans functions yet. A chart
-  upgrade with auth on adds one Secret.
+- **Deployed resources**: none for existing workflows, since the v1 compiler plans functions only with
+  `dws.jq.v1-enabled`, off by default. It keeps refusing `$secrets` sites; lifting that is a separate
+  change, after the chart pins a `dws-jq` release with this check. A chart upgrade with auth on adds one Secret.
 - **Compatibility**: `dws-jq` without `APP_API_TOKEN` behaves as before for expressions without
   `$secrets`. `dws-jq` 0.1.0 ignores the token, so the `$secrets` rule is lifted only for a `dws-jq`
   release that contains this change.
