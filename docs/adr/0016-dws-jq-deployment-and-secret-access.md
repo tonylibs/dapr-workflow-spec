@@ -28,8 +28,10 @@ the owner path. Each function's Dapr Configuration denies by default and allows 
 that caller. This relies on Dapr mTLS for the caller's identity; without mTLS every call is denied.
 
 The policy covers Dapr invocation only, because it runs in the function's sidecar. A client inside the
-cluster that calls the pod or the Knative route directly is stopped by `dws-jq` itself, which requires
-Dapr's app API token. The Knative Service is labelled `cluster-local`, which closes the external route.
+cluster that calls the pod or the Knative route directly is not checked by it. `dws-jq` itself stops such a
+call, but only when the controller has an app API token to give it (in the chart, `auth.enabled=true`, off
+by default) and the `dws-jq` image is later than 0.1.0. Otherwise a direct call succeeds, which is
+accepted only for sites that read no `$secrets`. The Knative Service is labelled `cluster-local`, which closes the external route.
 See [Direct calls inside the cluster](#direct-calls-inside-the-cluster).
 
 ## Decision 2: Secret access has two layers
@@ -76,8 +78,9 @@ OpenSpec change `jq-function-app-token` closed it on 2026-12-30:
   sidecar as `dapr-api-token`). daprd overwrites that header, so a caller cannot forge it.
 - The controller puts the token on every function as `dapr.io/app-token-secret` and a `secretKeyRef`. It
   knows the Secret's name only.
-- Without a token, a site that reads `$secrets` is refused by the controller before anything is applied,
-  and by `dws-jq` at startup. Sites without `$secrets` may run without one.
+- Without a token, a site that reads `$secrets` is refused by the controller before it applies any
+  function (the version's definition and Dapr Configurations are already stored then), and by `dws-jq` at
+  startup. A token that is set but blank fails startup for every site. Sites without `$secrets` may run without one.
 
 Tested on 2026-12-30 (Knative 1.24, Dapr 1.19.1) with the controller's rendering of a function that
 returns a secret: calls to the pod IP, to the queue-proxy port and to the Knative route got `401`, with and

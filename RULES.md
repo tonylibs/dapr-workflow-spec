@@ -67,7 +67,8 @@ Types in use: `feat`, `fix`, `refactor`, `docs`, `chore`, `perf`, `ci`, `test`.
   The `dws-jq` functions share one app token (`<release>-jq-app-api-token`, override
   `auth.apiTokens.jq.appApi`). The chart passes only its Secret's **name** to the controller as
   `DWS_JQ_APP_TOKEN_SECRET` (`dws.jq.app-token-secret`), and the controller renders the annotation and
-  the `secretKeyRef`. Renamed on one side, the controller sees no token and refuses `$secrets` sites,
+  the `secretKeyRef`. `ExpressionFunctionContractTest` and `api-tokens-render-test.sh` pin that name from
+  either side. Renamed on one side, the controller sees no token and refuses `$secrets` sites,
   while other functions run unprotected. The Secret may not be shared with another component.
 - **Structured log format** ([`docs/log-format.md`](docs/log-format.md)): `dws-controller`,
   `dws-admin`, `dws-orchestrator`, `dws-flow`, `dws-step`, `dws-schedule-time` and `dws-jq` each read `DWS_LOG_FORMAT` (`json`,
@@ -130,7 +131,7 @@ Types in use: `feat`, `fix`, `refactor`, `docs`, `chore`, `perf`, `ci`, `test`.
   `$secrets` expression without `JQ_SECRET_STORE`) or silently ignores the knob (a misspelt
   `JQ_TIMEOUT` leaves the 5 s default). With `APP_API_TOKEN` set, `POST /run` answers `401` to a call
   without it in `dapr-api-token`; unset, it checks nothing, and an expression that reads `$secrets`
-  does not start. The controller refuses such a site before deploying it. `dws-jq` 0.1.0 predates the
+  does not start. Set but blank, or with whitespace around it, no expression starts. The controller refuses such a site before deploying it. `dws-jq` 0.1.0 predates the
   check: no compiler may plan a `$secrets` site until the chart pins a later release (ADR 0016). The `POST /run` shape is part of the contract for the callers
   3b/3c/3f/3g/6b will add: body exactly `{"input": any, "variables": {declared name: any}}` (any other
   key, or an undeclared variable, is `400`; both fields are optional, and `"input": null` or
