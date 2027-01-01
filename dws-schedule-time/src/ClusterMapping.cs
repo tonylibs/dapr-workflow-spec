@@ -11,11 +11,12 @@ public static class ClusterMapping
             Copy(configMap.Metadata?.Labels),
             configMap.Data is not null && configMap.Data.TryGetValue(ClusterContract.TriggerKey, out string? json) ? json : string.Empty);
 
-    /// <summary>Maps a Deployment; null when it lacks the workflow or version label and so cannot be an orchestrator of ours.</summary>
+    /// <summary>Maps a Deployment; null when it cannot be an orchestrator of ours: it lacks the workflow or version label, or belongs to a Knative revision.</summary>
     public static DeploymentInfo? ToDeployment(V1Deployment deployment)
     {
         IDictionary<string, string>? labels = deployment.Metadata?.Labels;
         if (labels is null
+            || labels.ContainsKey(ClusterContract.KnativeRevisionLabel)
             || !labels.TryGetValue(ClusterContract.WorkflowLabel, out string? workflow)
             || !labels.TryGetValue(ClusterContract.VersionLabel, out string? version))
         {

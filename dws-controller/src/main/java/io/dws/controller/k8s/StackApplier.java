@@ -18,8 +18,6 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
-import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -40,6 +38,7 @@ public class StackApplier {
   private final DwsConfig config;
   private final ObservabilityFlags observability;
   private final ExpressionFunctionDeployer expressionFunctions;
+  private final UndeployedVersionCollector undeployedVersions;
   private final String namespace;
   private final ImagePullSecretPolicy pullSecrets;
 
@@ -53,13 +52,15 @@ public class StackApplier {
       EventPublisher events,
       DwsConfig config,
       ObservabilityFlags observability,
-      ExpressionFunctionDeployer expressionFunctions) {
+      ExpressionFunctionDeployer expressionFunctions,
+      UndeployedVersionCollector undeployedVersions) {
     this.client = client;
     this.synthesizer = synthesizer;
     this.events = events;
     this.config = config;
     this.observability = observability;
     this.expressionFunctions = expressionFunctions;
+    this.undeployedVersions = undeployedVersions;
     this.namespace = config.namespace();
     this.pullSecrets = ImagePullSecretPolicy.from(config.images().pullSecrets());
   }
@@ -69,6 +70,10 @@ public class StackApplier {
    * re-posting identical content resolves to the same version and changes nothing.
    */
   public ApplyResult apply(DeploymentPlan plan) {
+    return undeployedVersions.whileDeploying(plan.workflow(), () -> deploy(plan));
+  }
+
+  private ApplyResult deploy(DeploymentPlan plan) {
     try {
       requireStepNamesFree(plan);
       // First, and waits until they are ready: a function that cannot start fails the version
@@ -123,7 +128,10 @@ public class StackApplier {
               config.task().overrideServiceAccount(),
               pullSecrets)) {
         DynamicResources.applyService(
-            client, namespace, service, live -> live.ifPresent(StackApplier::requireNoFunction));
+            client,
+            namespace,
+            service,
+            live -> live.ifPresent(found -> requireStepNameFree(found, plan.workflow())));
       }
       for (GenericKubernetesResource policy : synthesizer.workflowAccessPolicies(plan, namespace)) {
         applyDynamic(ResourceContexts.WORKFLOW_ACCESS_POLICY, policy);
@@ -163,39 +171,32 @@ public class StackApplier {
     }
   }
 
-  /** Refuses, before anything is written, a step named like a deployed expression function. */
+  /** Refuses, before anything is written, a step whose Service belongs to someone else. */
   private void requireStepNamesFree(DeploymentPlan plan) {
-    Set<String> steps =
-        plan.steps().stream().map(StepService::name).collect(Collectors.toUnmodifiableSet());
-    if (steps.isEmpty()) {
-      return;
-    }
     failIfTaken(
-        client
-            .genericKubernetesResources(ResourceContexts.KNATIVE_SERVICE)
-            .inNamespace(namespace)
-            .withLabels(Labels.expressionFunctions())
-            .list()
-            .getItems()
-            .stream()
-            .filter(service -> steps.contains(service.getMetadata().getName()))
-            .flatMap(service -> stepConflict(service).stream())
+        plan.steps().stream()
+            .map(StepService::name)
+            .flatMap(
+                name ->
+                    DynamicResources.read(client, namespace, ResourceContexts.KNATIVE_SERVICE, name)
+                        .stream())
+            .flatMap(service -> stepConflict(service, plan.workflow()).stream())
             .toList());
   }
 
-  /** The same check at the write, for a function deployed since. */
-  private static void requireNoFunction(GenericKubernetesResource live) {
-    failIfTaken(stepConflict(live).stream().toList());
+  /** The same check at the write, for a Service deployed since. */
+  private static void requireStepNameFree(GenericKubernetesResource live, String workflow) {
+    failIfTaken(stepConflict(live, workflow).stream().toList());
   }
 
-  private static Optional<String> stepConflict(GenericKubernetesResource service) {
-    return ServiceOwners.refuseStep(service)
+  private static Optional<String> stepConflict(GenericKubernetesResource service, String workflow) {
+    return ServiceOwners.refuseStep(service, workflow)
         .map(reason -> "Service '" + service.getMetadata().getName() + "' " + reason);
   }
 
   private static void failIfTaken(List<String> taken) {
     if (!taken.isEmpty()) {
-      throw new ExpressionFunctionConflictException(
+      throw new ServiceConflictException(
           "Step services cannot be deployed: " + FunctionMessages.list(taken));
     }
   }
@@ -226,7 +227,8 @@ public class StackApplier {
 
   /**
    * Periodic reconcile so drained versions are collected without waiting for the next POST. Drain
-   * handling itself belongs to the orchestrator; the controller only observes the result.
+   * handling itself belongs to the orchestrator; the controller only observes the result. Versions
+   * whose deploy failed halfway follow, as the drained ones may have been the last to use them.
    */
   public void reconcile() {
     for (Deployment deployment : orchestrators(Labels.managed())) {
@@ -236,6 +238,7 @@ public class StackApplier {
         collectIfDrained(workflow, deployment, versionId);
       }
     }
+    undeployedVersions.collect();
   }
 
   private void collectIfDrained(String workflow, Deployment deployment, String versionId) {
@@ -293,17 +296,7 @@ public class StackApplier {
   }
 
   private void deleteByLabels(Map<String, String> selector) {
-    client.configMaps().inNamespace(namespace).withLabels(selector).delete();
-    client.apps().deployments().inNamespace(namespace).withLabels(selector).delete();
-    deleteDynamic(ResourceContexts.KNATIVE_SERVICE, selector);
-    deleteDynamic(ResourceContexts.WORKFLOW_ACCESS_POLICY, selector);
-    deleteDynamic(ResourceContexts.DAPR_COMPONENT, selector);
-    deleteDynamic(ResourceContexts.DAPR_HTTP_ENDPOINT, selector);
-    deleteDynamic(ResourceContexts.DAPR_CONFIGURATION, selector);
-  }
-
-  private void deleteDynamic(ResourceDefinitionContext context, Map<String, String> selector) {
-    client.genericKubernetesResources(context).inNamespace(namespace).withLabels(selector).delete();
+    ManagedResources.delete(client, namespace, selector);
   }
 
   private void applyDynamic(ResourceDefinitionContext context, GenericKubernetesResource resource) {
@@ -311,13 +304,7 @@ public class StackApplier {
   }
 
   private List<Deployment> orchestrators(Map<String, String> selector) {
-    return client
-        .apps()
-        .deployments()
-        .inNamespace(namespace)
-        .withLabels(selector)
-        .list()
-        .getItems();
+    return ManagedResources.orchestrators(client, namespace, selector);
   }
 
   static String versionOf(Deployment deployment) {

@@ -8,23 +8,30 @@ tags: [dws, jq, expressions, runtime, go]
 # DWS jq expression service
 
 `dws-jq` evaluates **one jq expression fixed at deployment**. It is built and tested in this
-repository, including its expression conformance corpus, but it is **not yet deployed by the
-controller or included in chart 1.x workflow deployments**. It therefore does not change what a
-workflow author can deploy today.
+repository, including its expression conformance corpus. The controller can now **optionally** deploy
+one `dws-jq` Knative Service for each jq expression site in a v1 workflow. This is an experimental
+controller feature, off by default; the v1 orchestrator still evaluates expressions itself and does
+not invoke those Services, so switching it on does not change workflow results today.
 
-The controller now has the first preparation step (roadmap 2m.1): its framework-free expression-site
-finder walks a raw workflow definition, rewrites each applicable field to one jq expression, derives
-an app ID, declares its visible variables, and finds static `$secrets` names. It checks empty
-expressions, invalid or colliding app IDs, invalid bindings, and non-static secret access together.
-This preserves the current evaluator's field-specific behavior — not every string is jq — but the
-finder is deliberately **not wired into either compiler's `compile()` path yet**. It emits no
-Kubernetes resources and does not change acceptance of a workflow today.
+The controller's framework-free expression-site finder walks a raw workflow definition, rewrites
+each applicable field to one jq expression, derives an app ID, declares its visible variables, and
+finds static `$secrets` names. It checks empty expressions, invalid or colliding app IDs, invalid
+bindings, and non-static secret access together. This preserves the current evaluator's
+field-specific behavior — not every string is jq. With `dws.jq.v1-enabled=true` (environment
+`DWS_JQ_V1_ENABLED=true`), the v1 compiler adds the found sites to the deployment plan; dry runs
+and `GET /workflows/{name}/plan` list them as `expressionFunctions`. On a `POST`, the controller
+creates and waits for those Services **before** the rest of that workflow version, and rolls back
+functions it applied if one cannot become ready. A function-start failure therefore fails the
+workflow deploy. Re-post the workflow to apply a setting change; switching the option off does not
+remove functions already owned by a deployed version.
 
-The runtime-v2 design makes `dws-jq` the expression boundary for Flow controllers such as `for`,
-`try`/`catch`, and `listen`; [the Flow host](flow-host.md) will call it through a local activity so
-its result is recorded in Dapr Workflow history. Controller phase 2m.2 will turn the found site into
-one deployment per expression and version, including access policy, scoped secrets, readiness, and
-invocation; the full dependency order lives in the [OWS DSL feature roadmap](roadmap.md#phased-roadmap).
+The experimental path currently rejects every site that reads `$secrets`, even where the service
+could statically derive the name: in-cluster callers can bypass the function's access policy until
+Dapr app API-token protection is added. The runtime-v2 design makes `dws-jq` the expression boundary
+for Flow controllers such as `for`, `try`/`catch`, and `listen`; [the Flow host](flow-host.md) will
+call it through a local activity so its result is recorded in Dapr Workflow history. Invocation by
+the v1 orchestrator and the remaining access hardening are still future work in the [OWS DSL feature
+roadmap](roadmap.md#phased-roadmap).
 
 ## Contract
 
@@ -69,15 +76,19 @@ sequenceDiagram
   end
 ```
 
-This request flow never carries expression text; startup has already compiled and checked it.
+This diagram shows a fixed, precompiled expression being evaluated; the request never carries expression text.
 
-## Controller preparation (not yet deployment)
+## Optional controller deployment
 
 The finder is shared by the v1 compiler, v2 compiler, and planned `schedule.on` trigger path, so
 later migrations can keep today's expression boundaries rather than silently changing workflow
-results. It names a site `<owner>.jq.<site>` and sanitizes that into its future Knative Service and
-Dapr app ID. A site collision with another site or a resource already claimed by the workflow version
-is a compile-time error once deployment consumes the list.
+results. With the v1 switch on, it names a site `<owner>.jq.<site>` and sanitizes that into a
+Knative Service and Dapr app ID. A site collision with another site or a resource already claimed by
+the workflow version is a compile-time error. The controller creates a Dapr Configuration that
+allows the owning orchestrator app to invoke each function, and a cluster-local Knative Service with
+`min-scale: 1`; keeping a pod avoids the known Dapr-invocation wake-up failure. Each function uses
+the configured `dws-jq` image and the no-RBAC `dws-jq` ServiceAccount by default. The all-functions
+readiness deadline is 90 seconds unless `DWS_JQ_READY_TIMEOUT` changes it.
 
 Its field rules intentionally follow the evaluator that already owns each field: `for` and conditions
 use whole expressions; data-flow and most structured fields use `${...}` template parts; `set` and
@@ -99,8 +110,10 @@ secret store and keeps them in memory. Dynamic forms such as `$secrets[.key]`, i
 messages, and logs redact loaded secret values; an expression result is not redacted.
 
 This service-level policy is separate from the existing v1 workflow secret projection described in
-[Deployed workflow lifecycle](deployed-workflow.md#secrets-and-authorized-steps). Controller work
-still has to grant each planned per-expression service access to the exact static names it needs.
+[Deployed workflow lifecycle](deployed-workflow.md#secrets-and-authorized-steps). The controller can
+synthesize a version-scoped Kubernetes secret-store Component and scope it to services with static
+secret names, but v1 planning deliberately rejects those sites until the app-token boundary is in
+place. It therefore does not grant expression functions secret access today.
 
 ## Dialect and verification
 
@@ -115,13 +128,13 @@ catch, and template expressions. `dws-jq` runs all of it through the same compil
 its server; the current gojq divergence list is empty. The corpus will also expose differences while
 v1 and `dws-step` remain on jackson-jq, as tracked by the [roadmap](roadmap.md#shared-data-flow-conformance).
 
-## Watch out: scale-to-zero is not safe for direct invocation
+## Watch out: functions stay at one replica
 
 Local measurements recorded in ADR 0014 found that Dapr service invocation could not wake a
-scaled-to-zero `dws-jq` Knative revision: the first call failed before a pod started. A request
-through the Knative route did wake it in roughly one second in that environment. Until the planned
-controller deployment work settles a wake-up/retry or `min-scale` policy, do not assume a
-scale-to-zero expression service can be called reliably through Dapr invocation.
+scaled-to-zero `dws-jq` Knative revision: the first call failed before a pod started. The controller
+therefore deploys each optional expression function with `min-scale: 1`. This avoids that known
+wake-up failure, but means every detected expression site keeps a pod while its workflow version is
+deployed; leave the experimental switch off unless you are testing this deployment path.
 
 ## Under the hood
 

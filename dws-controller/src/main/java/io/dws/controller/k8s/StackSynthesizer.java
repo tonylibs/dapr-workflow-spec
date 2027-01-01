@@ -54,6 +54,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import lombok.extern.slf4j.Slf4j;
 import org.cdk8s.ApiObjectMetadata;
 import org.cdk8s.Chart;
@@ -424,10 +425,14 @@ public class StackSynthesizer {
     return policies;
   }
 
+  static String accessPolicyName(String step) {
+    return step + "-wap";
+  }
+
   private GenericKubernetesResource workflowAccessPolicy(
       DeploymentPlan plan, StepService step, String namespace) {
     Chart chart = Testing.chart();
-    String name = step.name() + "-wap";
+    String name = accessPolicyName(step.name());
     new WorkflowAccessPolicy(
         chart,
         name,
@@ -635,6 +640,7 @@ public class StackSynthesizer {
         .withName(orchestrator.name())
         .withNamespace(namespace)
         .withLabels(labels)
+        .addToAnnotations(Labels.SERVICES, String.join(",", serviceNames(plan)))
         .endMetadata()
         .withNewSpec()
         .withReplicas(orchestrator.replicas())
@@ -660,6 +666,14 @@ public class StackSynthesizer {
         .endTemplate()
         .endSpec()
         .build();
+  }
+
+  /** Every Knative Service the version invokes: its steps and its expression functions. */
+  private static List<String> serviceNames(DeploymentPlan plan) {
+    return Stream.concat(
+            plan.steps().stream().map(StepService::name),
+            plan.expressionFunctions().stream().map(function -> function.site().appId()))
+        .toList();
   }
 
   /** The orchestrator pod annotations as rendered before observability existed. */

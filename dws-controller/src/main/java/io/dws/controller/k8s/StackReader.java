@@ -154,12 +154,6 @@ public class StackReader {
   }
 
   private List<Deployment> orchestrators(Map<String, String> selector) {
-    return client
-        .apps()
-        .deployments()
-        .inNamespace(namespace)
-        .withLabels(selector)
-        .list()
-        .getItems();
+    return ManagedResources.orchestrators(client, namespace, selector);
   }
 }

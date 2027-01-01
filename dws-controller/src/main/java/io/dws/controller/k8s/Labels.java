@@ -27,6 +27,13 @@ public class Labels {
    */
   public static final String DRAIN = "dws.io/drain";
 
+  /**
+   * Annotation on an orchestrator Deployment: the Knative Services its version invokes, comma
+   * separated. Their names hold no version and a later deploy relabels them, so the labels alone do
+   * not say that this version still needs them.
+   */
+  public static final String SERVICES = "dws.io/services";
+
   /** Knative: with value {@code cluster-local}, a Service gets no external route. */
   public static final String KNATIVE_VISIBILITY = "networking.knative.dev/visibility";
 
@@ -77,11 +84,6 @@ public class Labels {
   /** Selector matching everything this controller manages. */
   public static Map<String, String> managed() {
     return Map.of(MANAGED_BY, MANAGED_BY_VALUE);
-  }
-
-  /** Selector matching every workflow's expression functions. */
-  public static Map<String, String> expressionFunctions() {
-    return Map.of(MANAGED_BY, MANAGED_BY_VALUE, STEP_TYPE, STEP_TYPE_JQ);
   }
 
   /** Selector matching one workflow's whole stack, across versions. */

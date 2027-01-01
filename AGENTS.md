@@ -214,9 +214,9 @@ codebase, so they're captured here rather than in a single component's docs.
 - **Task name → Dapr app-id (kebab-case adapter)**: `dws-orchestrator` resolves a `call` task's
   target purely from its task name — `checkInventory` → Dapr app-id `check-inventory`, invoked at
   `POST /run`. Task names are therefore **unique across the whole definition at every depth**, and
-  `dws-controller` rejects duplicates at compile time. The `with.endpoint` field in the DSL is
-  schema-required but **ignored** for
-  routing. This convention is implicit and independently relied on by both `dws-controller`
+  `dws-controller` rejects duplicates at compile time. They are also unique across the workflows of a
+  namespace: a deploy whose step another workflow already owns gets `409` (ADR 0017). The
+  `with.endpoint` field in the DSL is schema-required but **ignored** for routing. This convention is implicit and independently relied on by both `dws-controller`
   (which names the Knative Service/app-id) and `dws-orchestrator` (which derives the same name
   from the task) — keep the two in sync if this logic changes. Changing it in one without the
   other breaks routing silently (wrong app-id, 404 at runtime, not a compile-time error).

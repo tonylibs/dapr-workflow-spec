@@ -80,6 +80,10 @@ Windows: use `mvnw.cmd`; POSIX shells (Git Bash): use `./mvnw`.
   invokes, so it must be stable. A new version *updates* the same object and re-labels it to the new
   version; that is what makes label-scoped GC of the old version safe. Steps dropped in the new version
   keep the old label and get collected.
+- **A step's Service belongs to one workflow** (ADR 0017): the name holds no workflow either, so a step
+  whose Service is another workflow's, or not managed by the controller, is a `409` before the first
+  write (`StackApplier.requireStepNamesFree`) and again at the write. `ServiceOwners` decides from the
+  live labels. `<step>-wap` policies rely on this check; they have none of their own.
 - **Task mapping**: `call http`/`call openapi`/`run` → a `StepService`; `emit`/`listen` → a topic binding
   only; `switch`/`set`/`wait`/`for`/`try`/`raise` deploy nothing *themselves*. A `try` task's nested
   `try`/`catch.do` lists **are** walked, so `call`/`run`/`emit`/`listen` inside them compile exactly
@@ -117,6 +121,16 @@ Windows: use `mvnw.cmd`; POSIX shells (Git Bash): use `./mvnw`.
 - **Rollout**: the controller only annotates the superseded orchestrator `dws.io/drain=true`. Draining is
   the orchestrator's concern; the controller collects that version once its Deployment reports
   `status.replicas == 0` (a null status means "not reported yet", never "drained").
+- **Undeployed versions**: a deploy that fails before its orchestrator Deployment exists leaves labelled
+  resources. `UndeployedVersionCollector` removes them in the reconcile pass, unless the workflow is being
+  deployed (per-workflow lock; for other processes, the age of the last write) or a remaining Deployment
+  names one of the version's Services in `dws.io/services`. A failed deploy may have relabelled a Service
+  that an older version still invokes, so a `dws.io/version` label alone never proves that it is unused.
+  A new kind of managed resource goes into `ManagedResources`, which all deletion uses. Knative copies the
+  `dws.io/*` labels onto the Deployment of each step revision: a labelled Deployment is an orchestrator only
+  without `serving.knative.dev/revision`. Select orchestrators with `ManagedResources.orchestrators`, never by
+  `dws.io/*` labels alone. The CRUD mock server creates no such Deployment: seed one with
+  `RevisionDeployments` in a test.
 
 ### Framework
 

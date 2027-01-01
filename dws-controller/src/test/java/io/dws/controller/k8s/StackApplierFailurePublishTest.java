@@ -59,7 +59,8 @@ class StackApplierFailurePublishTest {
             events,
             config,
             mock(ObservabilityFlags.class),
-            mock(ExpressionFunctionDeployer.class));
+            mock(ExpressionFunctionDeployer.class),
+            new UndeployedVersionCollector(client, new DeployClock(), config));
 
     assertThatThrownBy(() -> applier.apply(plan()))
         .isInstanceOf(RuntimeException.class)

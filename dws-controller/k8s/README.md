@@ -125,7 +125,7 @@ Editing the definition and re-posting yields a new content hash, so a new stack 
 alongside the old one. Once the new version is up, the previous orchestrator is annotated:
 
 ```shell
-kubectl get deployment -l dws.io/workflow=order \
+kubectl get deployment -l 'dws.io/workflow=order,!serving.knative.dev/revision' \
         -o custom-columns=NAME:.metadata.name,DRAIN:.metadata.annotations.dws\\.io/drain
 ```
 

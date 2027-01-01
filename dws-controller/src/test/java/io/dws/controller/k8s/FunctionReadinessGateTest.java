@@ -265,7 +265,7 @@ class FunctionReadinessGateTest {
     newer.getMetadata().getLabels().put(Labels.VERSION, "vnewer");
 
     assertThatThrownBy(() -> gate.await(VERSION, List.of(first), always(newer)))
-        .isInstanceOf(ExpressionFunctionConflictException.class)
+        .isInstanceOf(ServiceConflictException.class)
         .hasMessage(
             "Expression functions were superseded: expression site 'a.jq.if' (owner 'a', site"
                 + " 'if'): Service 'a-jq-if' now belongs to version 'vnewer'");

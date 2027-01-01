@@ -521,6 +521,7 @@ class StackSynthesizerTest {
                 "dws.io/workflow", "order-fulfilment",
                 "dws.io/version", "v1a2b3c4d",
                 "dws.io/managed-by", "dws-controller"))
+        .withAnnotations(Map.of("dws.io/services", ""))
         .endMetadata()
         .withNewSpec()
         .withReplicas(1)

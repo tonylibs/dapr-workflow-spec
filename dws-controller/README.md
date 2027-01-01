@@ -22,6 +22,27 @@ cluster state selected by the `dws.io/*` labels.
 Configure the prebuilt images and target namespace in `src/main/resources/application.yaml`
 (`dws.images.call-http`, `.call-openapi`, `.run`, `.orchestrator`, `dws.namespace`).
 
+### One workflow owns a step name
+
+A step's Knative Service and Dapr app ID come from its task name alone: `checkInventory` becomes
+`check-inventory`. So one workflow per namespace can own a step name. A deploy answers `409`, before it
+writes anything, when a Service with the name of one of its steps belongs to another workflow or is not
+managed by the controller:
+
+```
+Step services cannot be deployed: Service 'check-inventory' belongs to workflow 'order'
+```
+
+Rename the task, or delete the workflow the message names. A workflow that renames or drops a task frees
+the old name once its previous version has drained and been collected. A deploy that failed halfway keeps its
+step names until the controller collects what it left behind: about seven minutes later
+(`dws.jq.ready-timeout` plus five minutes), or later while another version of that workflow still uses one of
+those steps. `?dryRun=true` and `GET /workflows/{name}/plan` do not check this.
+
+**Upgrading:** earlier versions let the second workflow replace the first one's Service without an error.
+The upgrade does not repair such a workflow: the one that did not deploy last still has no step of its own,
+and gets `409` the next time it is posted. See [ADR 0017](../docs/adr/0017-one-workflow-owns-a-step-app-id.md).
+
 ### Expression functions (`dws-jq`)
 
 A plan can carry expression functions, one `dws-jq` Knative Service per jq expression site (ADR
