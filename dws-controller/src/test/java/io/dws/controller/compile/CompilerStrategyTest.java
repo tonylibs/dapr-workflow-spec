@@ -46,6 +46,8 @@ class CompilerStrategyTest {
 
   CompilerStrategyTest() {
     when(config.catalog()).thenReturn(IMAGES);
+    DwsConfig.Jq jq = mock(DwsConfig.Jq.class);
+    when(config.jq()).thenReturn(jq);
   }
 
   @Test

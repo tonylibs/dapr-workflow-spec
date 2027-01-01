@@ -113,6 +113,17 @@ DWS_TASK_OVERRIDE_SERVICE_ACCOUNT.
 {{- end }}
 
 {{/*
+Dedicated ServiceAccount for dws-jq expression functions (ADR 0016). The controller is handed
+this name through DWS_JQ_SERVICE_ACCOUNT. Its only grant is the optional get on the Secrets named
+in controller.jq.secretNames, so it is never shared with steps. Not truncated to 63 characters like
+the names above: that would cut the suffix off a long fullname and make it the steps' and the
+controller's account. ServiceAccount, Role and RoleBinding names may have 253.
+*/}}
+{{- define "dws.jq.serviceAccountName" -}}
+{{- printf "%s-jq" (include "dws.fullname" .) }}
+{{- end }}
+
+{{/*
 DWS_IMAGES_PULL_SECRETS_<KIND> env entries for the controller container, one per generated step
 image whose imagePullSecrets is an array (including []). Each value is a JSON array of Secret names
 (an empty env value would read as unset in SmallRye Config, so [] must stay distinguishable).

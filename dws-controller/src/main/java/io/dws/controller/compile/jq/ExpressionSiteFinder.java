@@ -66,14 +66,7 @@ public class ExpressionSiteFinder {
 
     private void add(SiteWalker.Candidate candidate, TemplateRewriter.Rewritten rewritten) {
       String id = candidate.owner() + ".jq." + candidate.site();
-      String subject =
-          "expression site '"
-              + id
-              + "' (owner '"
-              + candidate.owner()
-              + "', site '"
-              + candidate.site()
-              + "')";
+      String subject = ExpressionSite.subject(id, candidate.owner(), candidate.site());
 
       Optional<String> appId = claimAppId(id, subject);
       if (rewritten.hasEmptyPart()) {

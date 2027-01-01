@@ -42,7 +42,7 @@ the package directory before running its commands.
 | [`dws-step`](dws-step) | Java 25, Spring Boot | Minimal single-node step activity host. |
 | [`dws-call-http`](dws-call-http) | Go 1.26 | Prebuilt step image for `call: http` tasks. One image serves every HTTP call step; behavior is entirely environment-configured. |
 | [`dws-call-grpc`](dws-call-grpc) | Go 1.26 | `call: grpc` step image (unary only). |
-| [`dws-jq`](dws-jq) | Go 1.26 | Per-expression jq function (ADR 0014): one compiled expression, `POST /run`; not yet called or deployed. |
+| [`dws-jq`](dws-jq) | Go 1.26 | Per-expression jq function (ADR 0014): one compiled expression, `POST /run`. `dws-controller` deploys one per expression site of a v1 workflow when `dws.jq.v1-enabled` is on (ADR 0016; off by default, and nothing calls them yet). |
 | [`dws-run`](dws-run) | Go 1.26 | Prebuilt step images for `run: shell` and `run: script` tasks. One codebase produces three images (`dws-run-shell`, `dws-run-script-js`, `dws-run-script-python`) differing only in base layer and interpreter. |
 | [`dws-call-openapi`](dws-call-openapi) | Node 24, TypeScript, Fastify | Prebuilt step image for `call: openapi` tasks. Loads an OpenAPI document, resolves an operation, executes it via `swagger-client` + `undici`. |
 | [`dws-call-asyncapi`](dws-call-asyncapi) | Node 24, TypeScript, Fastify | `call: asyncapi` step image. |
@@ -186,6 +186,7 @@ bash charts/dws/tests/auth-pipeline-placement-test.sh charts/dws
 bash charts/dws/tests/observability-render-test.sh charts/dws
 bash charts/dws/tests/orchestrator-wiring-render-test.sh charts/dws
 bash charts/dws/tests/image-pull-secrets-render-test.sh charts/dws
+bash charts/dws/tests/jq-functions-render-test.sh charts/dws
 bash charts/dws/tests/api-tokens-render-test.sh charts/dws
 bash charts/dws/tests/schedule-time-render-test.sh charts/dws
 ```

@@ -64,7 +64,7 @@ controller:
   # Step-image references the controller stamps into per-workflow resources
   # (rendered as DWS_IMAGES_* env vars on the controller container). Mirrors every
   # dws.images.* property DwsConfig/ImageCatalog require (dws-controller/src/main/java/
-  # io/dws/controller/config/DwsConfig.java) -- all nine are mandatory config on the
+  # io/dws/controller/config/DwsConfig.java) -- all ten are mandatory config on the
   # controller side, so every key here must stay populated.
   #
   # Each of the eight step images (not orchestrator) also accepts an optional
@@ -74,6 +74,10 @@ controller:
   # as the pull-secret-free <fullname>-task-override ServiceAccount and stamps exactly that list on
   # the Knative Revision (none for []). <fullname>-task is never changed, so other steps keep
   # pulling with the global list. Resubmit affected workflows (POST /workflows) to apply a change.
+  #
+  # `jq` is the dws-jq expression function, not a step (DWS_IMAGES_JQ). It accepts the same
+  # optional `imagePullSecrets` override, applied to its own <fullname>-jq ServiceAccount (an array,
+  # including [], replaces the global list), so it needs no <fullname>-task-override.
   images:
     callHttp:
       repository: ghcr.io/tonylibs/dws-call-http
@@ -103,6 +107,23 @@ controller:
     orchestrator:
       repository: ghcr.io/tonylibs/dws-orchestrator
       tag: "0.3.0"
+    jq:
+      repository: ghcr.io/tonylibs/dws-jq
+      tag: "0.1.0"
+  # dws-jq expression functions (ADR 0016). They run as the dedicated <fullname>-jq
+  # ServiceAccount, which has no permissions by default.
+  jq:
+    # Plan and deploy one dws-jq function per jq expression of a v1 workflow (DWS_JQ_V1_ENABLED). Off
+    # by default: the orchestrator still evaluates jq itself, so each function is an always-on pod
+    # that nothing calls, and definitions dws-jq cannot serve (any `$secrets` expression, for now)
+    # are rejected. Applies to a workflow when it is posted again.
+    v1Enabled: false
+    # Names of Kubernetes Secrets, in the workload namespace, that jq expressions read through
+    # `$secrets`. Each name listed here becomes readable (`get` only) by the account every dws-jq
+    # function runs as; Dapr secret scopes then narrow each function to the names its own
+    # expression uses. A Secret an expression reads but that is missing here fails the workflow's
+    # deploy. Names must be unique DNS-1123 subdomain names; wildcards are not supported.
+    secretNames: []
 
 # dws-schedule-time: fires the time triggers of the DSL `schedule` block (`every`, `cron`,
 # `after`) for v1 workflows (scheduling Phase 6a, docs/adr/0013-time-triggers-in-dws-schedule-time.md).

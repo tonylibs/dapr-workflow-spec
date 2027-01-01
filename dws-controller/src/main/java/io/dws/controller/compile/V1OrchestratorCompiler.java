@@ -102,6 +102,7 @@ public class V1OrchestratorCompiler implements WorkflowCompiler {
 
   private final ImageCatalog images;
   private final OpenApiDocumentFetcher documentFetcher;
+  private final boolean planExpressionFunctions;
   private final ObjectMapper json =
       JsonMapper.builder().configure(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS, true).build();
 
@@ -110,9 +111,22 @@ public class V1OrchestratorCompiler implements WorkflowCompiler {
   // definition's document order because dws-run renders `--key value` pairs positionally.
   private final ObjectMapper orderedJson = JsonMapper.builder().build();
 
+  /** A compiler that plans no expression functions. */
   public V1OrchestratorCompiler(ImageCatalog images, OpenApiDocumentFetcher documentFetcher) {
+    this(images, documentFetcher, false);
+  }
+
+  /**
+   * @param planExpressionFunctions whether to also plan one {@code dws-jq} function per expression
+   *     site ({@code dws.jq.v1-enabled})
+   */
+  public V1OrchestratorCompiler(
+      ImageCatalog images,
+      OpenApiDocumentFetcher documentFetcher,
+      boolean planExpressionFunctions) {
     this.images = images;
     this.documentFetcher = documentFetcher;
+    this.planExpressionFunctions = planExpressionFunctions;
   }
 
   @Override
@@ -154,19 +168,25 @@ public class V1OrchestratorCompiler implements WorkflowCompiler {
             .map(s -> new TriggerSpec(w, versionId, orchestrator.appId(), s.kind(), s.schedule()))
             .orElse(null);
 
-    return new DeploymentPlan(
-        w,
-        versionId,
-        version,
-        defResource,
-        specText,
-        steps,
-        bindings,
-        orchestrator,
-        context.oauthEndpoints(),
-        context.bindingComponents(),
-        List.of(),
-        trigger);
+    DeploymentPlan plan =
+        new DeploymentPlan(
+            w,
+            versionId,
+            version,
+            defResource,
+            specText,
+            steps,
+            bindings,
+            orchestrator,
+            context.oauthEndpoints(),
+            context.bindingComponents(),
+            List.of(),
+            trigger);
+    if (!planExpressionFunctions) {
+      return plan;
+    }
+    return V1ExpressionFunctions.addTo(
+        plan, SpecParser.readRawOrThrow(specText, format), context.secrets());
   }
 
   private static Map<String, EnvValue> orchestratorEnv(

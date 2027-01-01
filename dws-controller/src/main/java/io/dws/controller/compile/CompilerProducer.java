@@ -40,7 +40,8 @@ public class CompilerProducer {
   @ApplicationScoped
   public WorkflowCompiler workflowCompiler(
       DwsConfig config, OpenApiDocumentFetcher documentFetcher, DaprClient daprClient) {
-    V1OrchestratorCompiler v1 = new V1OrchestratorCompiler(config.catalog(), documentFetcher);
+    V1OrchestratorCompiler v1 =
+        new V1OrchestratorCompiler(config.catalog(), documentFetcher, config.jq().v1Enabled());
     if (selectsV2(daprClient)) {
       log.info(
           "Compiler strategy: v2 (structural) selected via " + CONFIG_STORE + '/' + VERSION_KEY);

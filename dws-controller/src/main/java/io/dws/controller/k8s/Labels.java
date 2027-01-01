@@ -27,7 +27,13 @@ public class Labels {
    */
   public static final String DRAIN = "dws.io/drain";
 
+  /** Knative: with value {@code cluster-local}, a Service gets no external route. */
+  public static final String KNATIVE_VISIBILITY = "networking.knative.dev/visibility";
+
   public static final String STEP_TYPE = "dws.io/step-type";
+
+  /** {@link #STEP_TYPE} of an expression function, which is not a workflow step. */
+  public static final String STEP_TYPE_JQ = "jq";
 
   /**
    * Label on a scheduled version's trigger ConfigMap; {@code dws-schedule-time} watches ConfigMaps
@@ -71,6 +77,11 @@ public class Labels {
   /** Selector matching everything this controller manages. */
   public static Map<String, String> managed() {
     return Map.of(MANAGED_BY, MANAGED_BY_VALUE);
+  }
+
+  /** Selector matching every workflow's expression functions. */
+  public static Map<String, String> expressionFunctions() {
+    return Map.of(MANAGED_BY, MANAGED_BY_VALUE, STEP_TYPE, STEP_TYPE_JQ);
   }
 
   /** Selector matching one workflow's whole stack, across versions. */

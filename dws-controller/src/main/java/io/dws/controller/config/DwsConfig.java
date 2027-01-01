@@ -4,6 +4,7 @@ import io.dws.controller.model.ImageCatalog;
 import io.dws.controller.model.TaskKind;
 import io.smallrye.config.ConfigMapping;
 import io.smallrye.config.WithDefault;
+import java.time.Duration;
 import java.util.Optional;
 
 /** Binds {@code dws.*} from application.yaml. */
@@ -19,6 +20,8 @@ public interface DwsConfig {
   Orchestrator orchestrator();
 
   Task task();
+
+  Jq jq();
 
   Reconcile reconcile();
 
@@ -71,6 +74,28 @@ public interface DwsConfig {
     String overrideServiceAccount();
   }
 
+  /** Settings of the {@code dws-jq} expression functions (ADR 0016). */
+  interface Jq {
+    /**
+     * Whether the v1 compiler plans one function per expression site ({@code DWS_JQ_V1_ENABLED}).
+     * Off until the v1 orchestrator calls them (roadmap 5.3b): on, a version gets functions nothing
+     * calls, and definitions {@code dws-jq} cannot serve stop compiling.
+     */
+    @WithDefault("false")
+    boolean v1Enabled();
+
+    /**
+     * ServiceAccount expression functions run as ({@code DWS_JQ_SERVICE_ACCOUNT}). The controller
+     * grants it nothing: an operator grants {@code get} on the Secrets {@code $secrets} may read.
+     */
+    @WithDefault("dws-jq")
+    String serviceAccount();
+
+    /** How long one version's functions may take to become ready. */
+    @WithDefault("PT90S")
+    Duration readyTimeout();
+  }
+
   /**
    * Optional per-step-image replacement pull-secret lists, each a JSON array of Secret names
    * ({@code DWS_IMAGES_PULL_SECRETS_<KIND>}). Absent inherits the global list through {@link
@@ -115,6 +140,8 @@ public interface DwsConfig {
     String runScriptPython();
 
     String orchestrator();
+
+    String jq();
   }
 
   default ImageCatalog catalog() {

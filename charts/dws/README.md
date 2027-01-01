@@ -47,9 +47,12 @@ The pod templates keep their own `imagePullSecrets` as well.
 
 Workloads that need RBAC keep their own least-privilege ServiceAccounts in both modes:
 `<fullname>-controller`, `<fullname>-schedule-time`, `<fullname>-orchestrator` (generated
-orchestrators read their definition ConfigMap), and `<fullname>-dapr-ready`. A Pod has exactly one
+orchestrators read their definition ConfigMap), `<fullname>-jq` (its Role renders only
+when `controller.jq.secretNames` is set; see [jq expression functions](#jq-expression-functions-dws-jq)),
+and `<fullname>-dapr-ready`. A Pod has exactly one
 `serviceAccountName`, so merging them would grant their RBAC to step pods. The top-level
-`imagePullSecrets` list is rendered on each of them.
+`imagePullSecrets` list is rendered on each of them; `controller.images.jq.imagePullSecrets` replaces
+it on `<fullname>-jq`.
 
 ### Per-step-image overrides
 
@@ -78,6 +81,34 @@ override list on the step's Revision template. The chart renders this account wh
 array of Secret names) to the controller. `<fullname>-task` is never changed, so other steps keep
 pulling with the global list. Resubmit the workflows that use an overridden step kind
 (`POST /workflows`) to apply a new or removed override; the definition version does not change.
+
+## jq expression functions (`dws-jq`)
+
+The controller receives the `dws-jq` image (`controller.images.jq`, `DWS_IMAGES_JQ`) and the name of
+a dedicated ServiceAccount, `<fullname>-jq` (`DWS_JQ_SERVICE_ACCOUNT`), that expression functions
+run as ([ADR 0016](../../docs/adr/0016-dws-jq-deployment-and-secret-access.md)). The account's
+`imagePullSecrets` are `controller.images.jq.imagePullSecrets` when that is a list (`[]` means
+none), else the top-level list. It has no permissions by default. Its name keeps the `-jq` suffix
+however long `<fullname>` is, so it can be longer than 63 characters.
+
+`controller.jq.v1Enabled` (default `false`) makes the controller plan and deploy one function per jq
+expression of a v1 workflow. Leave it off unless you are trying the functions out: the orchestrator
+still evaluates jq itself, so each one is an always-on pod that nothing calls. With it on, an
+expression that reads `$secrets` is rejected for now, so `secretNames` has no use yet.
+
+A jq expression that reads `$secrets` needs its Secrets listed by name:
+
+```yaml
+controller:
+  jq:
+    secretNames: [api-token]
+```
+
+The chart then grants `<fullname>-jq` `get` on exactly those Secrets through a Role and RoleBinding.
+The grant belongs to the account, so every listed Secret is readable by the account all `dws-jq`
+functions run as; Dapr secret scopes narrow each function further to the names its own expression
+uses. An unlisted Secret that an expression reads fails the workflow's deploy. With the default
+empty list neither object is rendered.
 
 ## Upgrading to scheduling Phase 6a (time triggers)
 
@@ -783,6 +814,8 @@ bash tests/api-gateway-render-test.sh .
 bash tests/auth-pipeline-placement-test.sh .
 bash tests/observability-render-test.sh .
 bash tests/orchestrator-wiring-render-test.sh .
+bash tests/image-pull-secrets-render-test.sh .
+bash tests/jq-functions-render-test.sh .
 bash tests/api-tokens-render-test.sh .
 bash tests/schedule-time-render-test.sh .
 ```
