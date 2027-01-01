@@ -101,7 +101,7 @@ def test_case4_absent_and_card_requires_fails_boot() -> None:
 
 
 def test_declared_and_card_requires_nothing_proceeds_without_warning(caplog) -> None:
-    """Not one of the ADR's 5 tabulated rows -- see CLAUDE.md 'card
+    """Not one of the ADR's 5 tabulated rows -- see AGENTS.md 'card
     boot-table gap'. Resolved here as: apply unconditionally, no warning."""
     validate_card_auth(_card_with_no_requirement(), BearerAuth(token="t"))
     assert "does not match" not in caplog.text

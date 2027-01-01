@@ -11,7 +11,7 @@
       "components": ["dws-controller"],
       "image": "dws-code-exec-java-node:jdk25-node24",
       "dockerfile_target": "java-node",
-      "preflight": "java -version && javac -version && node --version && npm --version && npx --version",
+      "preflight": "java -version && javac -version && node --version && npm --version && npx --version && docker version",
       "example": "./mvnw test"
     },
     "java": {
@@ -22,8 +22,9 @@
     },
     "go": {
       "components": ["dws-call-http", "dws-call-grpc", "dws-run", "dws-jq", "dws-mid-basic", "dws-mid-bearer"],
-      "image": "golang:1.26-bookworm",
-      "preflight": "go version && gcc --version",
+      "image": "dws-code-exec-go:1.26",
+      "dockerfile_target": "go",
+      "preflight": "go version && gcc --version && docker version",
       "example": "go vet ./... && go test ./..."
     },
     "node": {

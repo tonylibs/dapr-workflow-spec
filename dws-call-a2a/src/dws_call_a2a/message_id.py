@@ -9,7 +9,7 @@ is genuinely, correctly *absent* (not empty-string) for a call that isn't
 nested inside a `for` loop -- the common case of a top-level `call: a2a` --
 and is only ever present as a dot-joined string of non-negative integers
 (`"0"`, `"1.0"`, ...; see `DispatchContext.iterationIndexEncoded()`), never
-empty and never anything else. See `dws-call-a2a/CLAUDE.md` "messageId
+empty and never anything else. See `dws-call-a2a/AGENTS.md` "messageId
 dedupe" for the full cross-component writeup.
 
 Because a missing iteration index means "no loop", not "unknown loop

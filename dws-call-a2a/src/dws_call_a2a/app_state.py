@@ -57,7 +57,7 @@ async def build_app_state(
         # instead defaults to the legacy (v0.3-compatible) JSON-RPC dialect --
         # the predominant convention among currently-deployed A2A agents --
         # by passing a fixed "0.3.0" sentinel rather than `None`. See
-        # CLAUDE.md "ADR gaps found" for why this default was chosen and
+        # AGENTS.md "ADR gaps found" for why this default was chosen and
         # isn't itself in the ADR.
         from a2a.client.client_factory import minimal_agent_card
 

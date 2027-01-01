@@ -236,7 +236,7 @@ exactly one attempt unless the workflow author wraps it in an explicit `try`/`ca
 still re-executes the step at that separate, higher layer. `dws-orchestrator` now also sends the
 derivation's two inputs as outbound headers (`X-Dws-Workflow-Instance-Id` always,
 `X-Dws-Iteration-Index` when the call is nested in a `for` loop) on every `CallServiceActivity`
-dispatch, closing the gap `dws-call-a2a`'s own `CLAUDE.md` used to flag: the headers it reads and
+dispatch, closing the gap `dws-call-a2a`'s own `AGENTS.md` used to flag: the headers it reads and
 falls back safely without were previously never actually sent by the orchestrator.
 
 **Open, not blocking:** agent-call concurrency. A `for` over a large collection fans out to one

@@ -4,7 +4,7 @@ a2a-sdk's modern protobuf-backed `a2a.types`/`Client` I/O contract.
 
 Why two type systems: `a2a-sdk` 1.1.2's top-level `a2a.types` is entirely
 protobuf-generated (`SendMessageRequest.message`, `Role.ROLE_USER`,
-`TaskState.TASK_STATE_WORKING`, ...) -- see `CLAUDE.md` "ADR verification
+`TaskState.TASK_STATE_WORKING`, ...) -- see `AGENTS.md` "ADR verification
 notes" for how this was confirmed and why it differs from what
 `docs/adr/0011-call-a2a-runner-design.md` reads as. The pydantic models that
 match the OWS/JSON-RPC wire vocabulary the ADR describes (`Message.messageId`,

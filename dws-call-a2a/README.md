@@ -1,7 +1,7 @@
 # dws-call-a2a
 
 Prebuilt step image for `call: a2a` tasks in the DWS platform. One image serves every `call: a2a`
-step; all behavior is defined by environment configuration (see `CLAUDE.md` "Env var contract" for
+step; all behavior is defined by environment configuration (see `AGENTS.md` "Env var contract" for
 the full table). Design authority:
 [`docs/adr/0011-call-a2a-runner-design.md`](../docs/adr/0011-call-a2a-runner-design.md).
 
@@ -59,7 +59,7 @@ client-credentials middleware injects the real token — this runner never sees 
 Card auth (`CARD_AUTH_SCHEME=none|basic|bearer`, no `oauth2` — the card fetch is plain HTTPS, not a
 Dapr service invocation) is validated against the resolved card's declared security requirements at
 boot, per a 5-case decision table (see `docs/adr/0011-call-a2a-runner-design.md` Decision 4 and
-`CLAUDE.md`'s notes on the one case the ADR's table doesn't explicitly cover). A card that requires
+`AGENTS.md`'s notes on the one case the ADR's table doesn't explicitly cover). A card that requires
 authentication the runner isn't configured to provide fails the process at boot, not on the first
 request.
 
@@ -67,7 +67,7 @@ request.
 
 The response body is the JSON-RPC result (a `Task` or a bare `Message`), normalized to the OWS/A2A
 wire vocabulary's lowercase state strings (`working`, `input-required`, `auth-required`, ...,
-including the real-but-underdocumented `unknown` state — see `CLAUDE.md`), with `history` stripped
+including the real-but-underdocumented `unknown` state — see `AGENTS.md`), with `history` stripped
 unless `INCLUDE_HISTORY=true` (a debug-only escape hatch; never set by the controller). A task in
 `input-required` or `auth-required` state is a **successful** `/run` response (HTTP 200) — the
 author's own `switch`/`then`/`listen` decides what to do next; only a genuine transport or protocol
@@ -96,7 +96,7 @@ Retries (the author's `try`/`retry`, or the step-service contract's own `502`-tr
 retry) can invoke the same logical `message/send` more than once. A deterministic `messageId` gives
 a *cooperative* agent the ability to recognize a retry as the same request rather than a second,
 independent one — see `docs/adr/0011-call-a2a-runner-design.md` Decision 8 for the full rationale,
-and `CLAUDE.md`'s "Known gap" section for why this doesn't fully work yet: the identifiers the
+and `AGENTS.md`'s "Known gap" section for why this doesn't fully work yet: the identifiers the
 derivation needs (workflow-instance-id, `for`-loop iteration index) aren't currently threaded onto
 a step service's `/run` request by `dws-orchestrator`, for any runner, not just this one. This
 runner reads them from two optional headers (`X-Dws-Workflow-Instance-Id`, `X-Dws-Iteration-Index`)
@@ -113,4 +113,4 @@ uv run pytest                 # all three test tiers
 uv run python -m dws_call_a2a # requires AGENT_CARD_URL/SERVER_URL etc. set in the environment
 ```
 
-See `CLAUDE.md` for the full toolchain rationale, gate command, and env var contract.
+See `AGENTS.md` for the full toolchain rationale, gate command, and env var contract.

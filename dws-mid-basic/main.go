@@ -2,7 +2,7 @@
 // "Authorization: Basic ..." to requests on one Dapr HTTPEndpoint's invocation path and passes
 // every other request through untouched.
 //
-// It is built with TinyGo 0.34.0 (see CLAUDE.md) and logs nothing, ever: the only text it emits
+// It is built with TinyGo 0.34.0 (see AGENTS.md) and logs nothing, ever: the only text it emits
 // is the field-and-rule message of a bad config, which names no value.
 package main
 

@@ -15,7 +15,7 @@ reasons:
    URL it resolves from the card.
 
 Dialect selection (legacy v0.3-compatible vs modern protobuf-JSON, see
-`CLAUDE.md` "ADR verification notes") still uses the SDK's own
+`AGENTS.md` "ADR verification notes") still uses the SDK's own
 `is_legacy_version` -- the exact function `ClientFactory` uses internally --
 so this runner's behavior matches what `create_client()` would have chosen.
 """

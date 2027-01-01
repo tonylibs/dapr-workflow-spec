@@ -3,7 +3,7 @@
 # --- build stage ---
 # Keep the stage name "build": `make wasm` builds `--target build` and copies /basic.wasm out.
 # TinyGo 0.34.0 is the only version http-wasm-guest-tinygo v0.4.0 works with, and its bundled
-# Go is 1.23, which is why this module is `go 1.23` (see CLAUDE.md). Do not bump either alone.
+# Go is 1.23, which is why this module is `go 1.23` (see AGENTS.md). Do not bump either alone.
 FROM tinygo/tinygo:0.34.0 AS build
 # The image defaults to a non-root user that cannot write to the module and build caches.
 USER root
