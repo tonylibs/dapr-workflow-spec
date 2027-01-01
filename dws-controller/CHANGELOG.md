@@ -1,5 +1,19 @@
 # Changelog
 
+## [2.2.0](https://github.com/tonylibs/dapr-workflow-spec/compare/dws-controller-v2.1.1...dws-controller-v2.2.0) (2027-01-01)
+
+
+### Features
+
+* **controller:** deploy one dws-jq function per expression site ([ef807cd](https://github.com/tonylibs/dapr-workflow-spec/commit/ef807cdf4a98a4600ed4db1ff220706f56143853))
+* **controller:** deploy one dws-jq function per expression site ([70ffe45](https://github.com/tonylibs/dapr-workflow-spec/commit/70ffe4570078aac36a6ed34eb0ba532c28d61c0b))
+* **controller:** plan dws-jq functions in the v1 compiler behind a switch ([9d465c5](https://github.com/tonylibs/dapr-workflow-spec/commit/9d465c5b6e19557b758b420e49a59b5d0f665fc0))
+
+
+### Bug Fixes
+
+* **controller:** guard Service ownership and the deadline of jq function deploys ([c269863](https://github.com/tonylibs/dapr-workflow-spec/commit/c2698634a5218e308d63b0f13b3506261e92cfa5))
+
 ## [2.1.1](https://github.com/tonylibs/dapr-workflow-spec/compare/dws-controller-v2.1.0...dws-controller-v2.1.1) (2026-12-29)
 
 
