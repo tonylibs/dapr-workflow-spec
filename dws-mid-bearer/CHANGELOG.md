@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0](https://github.com/tonylibs/dapr-workflow-spec/compare/dws-mid-bearer-v0.1.0...dws-mid-bearer-v0.2.0) (2027-01-01)
+
+
+### Features
+
+* **sandbox:** give code-execution sandboxes Docker Desktop's socket ([1c2b8b4](https://github.com/tonylibs/dapr-workflow-spec/commit/1c2b8b42312da436ee17e916ab152058fbcfd62d))
+
 ## 0.1.0 (2026-10-29)
 
 
