@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.3.0](https://github.com/tonylibs/dapr-workflow-spec/compare/dws-controller-v2.2.2...dws-controller-v2.3.0) (2027-01-01)
+
+
+### Features
+
+* **jq:** refuse calls that bypass the Dapr sidecar ([f5d3d5c](https://github.com/tonylibs/dapr-workflow-spec/commit/f5d3d5cf535fe0e93521dffaf073307022cb3ec2))
+
 ## [2.2.2](https://github.com/tonylibs/dapr-workflow-spec/compare/dws-controller-v2.2.1...dws-controller-v2.2.2) (2027-01-01)
 
 
