@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.2.0](https://github.com/tonylibs/dapr-workflow-spec/compare/dws-jq-v0.1.0...dws-jq-v0.2.0) (2027-01-01)
+
+
+### Features
+
+* **jq:** refuse calls that bypass the Dapr sidecar ([f5d3d5c](https://github.com/tonylibs/dapr-workflow-spec/commit/f5d3d5cf535fe0e93521dffaf073307022cb3ec2))
+* **jq:** refuse calls that bypass the Dapr sidecar ([b47ee21](https://github.com/tonylibs/dapr-workflow-spec/commit/b47ee21b5947c589985bda36f70a7e56b2a6a5c9))
+
+
+### Bug Fixes
+
+* **jq:** reject unusable app tokens and close refused connections ([42bced6](https://github.com/tonylibs/dapr-workflow-spec/commit/42bced6d71c90de771624e906b8d7bbcc7f74600))
+
 ## 0.1.0 (2026-11-26)
 
 
