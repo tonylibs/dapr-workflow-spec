@@ -125,7 +125,9 @@ Windows: use `mvnw.cmd`; POSIX shells (Git Bash): use `./mvnw`.
   that an older version still invokes, so a `dws.io/version` label alone never proves that it is unused.
   A new kind of managed resource goes into `ManagedResources`, which all deletion uses. Knative copies the
   `dws.io/*` labels onto the Deployment of each step revision: a labelled Deployment is an orchestrator only
-  without `serving.knative.dev/revision`. The CRUD mock server creates none, so seed one in such a test.
+  without `serving.knative.dev/revision`. Select orchestrators with `ManagedResources.orchestrators`, never by
+  `dws.io/*` labels alone. The CRUD mock server creates no such Deployment: seed one with
+  `RevisionDeployments` in a test.
 
 ### Framework
 

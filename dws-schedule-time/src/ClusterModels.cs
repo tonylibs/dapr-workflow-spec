@@ -21,6 +21,12 @@ public static class ClusterContract
 
     public const string VersionLabel = "dws.io/version";
 
+    /// <summary>
+    /// On the Deployment Knative creates for a revision of a step. Knative copies the labels of the revision onto it,
+    /// so it carries the workflow and version labels without being an orchestrator.
+    /// </summary>
+    public const string KnativeRevisionLabel = "serving.knative.dev/revision";
+
     public const string TriggerKey = "trigger.json";
 
     /// <summary>

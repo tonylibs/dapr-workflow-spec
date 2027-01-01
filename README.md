@@ -132,10 +132,11 @@ old one, which drains and is cleaned up automatically. Other calls: `GET /workfl
 
 ### 4. Run it
 
-Each workflow version gets its own runtime Deployment, labelled `dws.io/workflow=<name>`:
+Each workflow version gets its own runtime Deployment, labelled `dws.io/workflow=<name>`. Knative copies
+that label onto the Deployments of the step services, so leave those out:
 
 ```sh
-kubectl -n dws-system get deploy -l dws.io/workflow=order
+kubectl -n dws-system get deploy -l 'dws.io/workflow=order,!serving.knative.dev/revision'
 kubectl -n dws-system port-forward deploy/order-<versionId> 8081:8080 &
 
 curl -s -XPOST localhost:8081/workflows/order/instances -d '{"orderId": 42}'
