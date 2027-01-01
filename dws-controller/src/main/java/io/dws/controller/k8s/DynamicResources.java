@@ -34,8 +34,9 @@ class DynamicResources {
   }
 
   /**
-   * Creates or fully replaces a resource whose name includes its version, so no other workflow
-   * writes it. Knative Services go through {@link #applyService}.
+   * Creates or fully replaces a resource that no other workflow writes: its name includes its
+   * version, or, for a step's access policy, the name of a Service this deploy owns. Knative
+   * Services go through {@link #applyService}.
    */
   static void apply(
       KubernetesClient client,

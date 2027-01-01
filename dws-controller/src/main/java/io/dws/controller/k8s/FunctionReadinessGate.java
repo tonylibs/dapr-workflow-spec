@@ -60,7 +60,7 @@ class FunctionReadinessGate {
    * @param versionId the version the Services must still be labelled with
    * @throws ExpressionFunctionNotReadyException naming the functions that failed, or, at the
    *     deadline, those that are not ready
-   * @throws ExpressionFunctionConflictException when another version has taken a Service over
+   * @throws ServiceConflictException when another version has taken a Service over
    */
   void await(String versionId, List<ExpressionFunction> functions, ServiceReader reader) {
     Instant deadline = clock.now().plus(timeout);
@@ -143,7 +143,7 @@ class FunctionReadinessGate {
             .map(labels -> labels.get(Labels.VERSION))
             .orElse(null);
     if (!versionId.equals(current)) {
-      throw new ExpressionFunctionConflictException(
+      throw new ServiceConflictException(
           "Expression functions were superseded: "
               + function.site().subject()
               + ": Service '"

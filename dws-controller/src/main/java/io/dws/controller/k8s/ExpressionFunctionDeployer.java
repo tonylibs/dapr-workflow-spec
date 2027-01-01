@@ -39,7 +39,7 @@ public class ExpressionFunctionDeployer {
    * Returns once every function is ready; does nothing for a plan without functions.
    *
    * @throws ExpressionFunctionNotReadyException when a function fails or the time runs out
-   * @throws ExpressionFunctionConflictException when a Service belongs to someone else
+   * @throws ServiceConflictException when a Service belongs to someone else
    */
   public void deploy(DeploymentPlan plan) {
     if (plan.expressionFunctions().isEmpty()) {
@@ -108,7 +108,7 @@ public class ExpressionFunctionDeployer {
 
   private static void failIfTaken(List<String> taken) {
     if (!taken.isEmpty()) {
-      throw new ExpressionFunctionConflictException(
+      throw new ServiceConflictException(
           "Expression functions cannot be deployed: " + FunctionMessages.list(taken));
     }
   }

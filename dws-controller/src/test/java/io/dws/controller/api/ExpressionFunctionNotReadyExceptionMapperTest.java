@@ -2,8 +2,8 @@ package io.dws.controller.api;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.dws.controller.k8s.ExpressionFunctionConflictException;
 import io.dws.controller.k8s.ExpressionFunctionNotReadyException;
+import io.dws.controller.k8s.ServiceConflictException;
 import jakarta.ws.rs.core.Response;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -36,8 +36,7 @@ class ExpressionFunctionNotReadyExceptionMapperTest {
   @DisplayName("a conflict with another deploy or workflow is 409")
   void conflictIsConflict() {
     try (Response response =
-        new ExpressionFunctionConflictExceptionMapper()
-            .toResponse(new ExpressionFunctionConflictException("taken"))) {
+        new ServiceConflictExceptionMapper().toResponse(new ServiceConflictException("taken"))) {
       assertThat(response.getStatus()).isEqualTo(409);
       assertThat(response.getEntity()).isEqualTo(ErrorResponse.of("taken"));
     }

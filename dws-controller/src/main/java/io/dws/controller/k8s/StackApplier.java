@@ -18,8 +18,6 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
-import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -123,7 +121,10 @@ public class StackApplier {
               config.task().overrideServiceAccount(),
               pullSecrets)) {
         DynamicResources.applyService(
-            client, namespace, service, live -> live.ifPresent(StackApplier::requireNoFunction));
+            client,
+            namespace,
+            service,
+            live -> live.ifPresent(found -> requireStepNameFree(found, plan.workflow())));
       }
       for (GenericKubernetesResource policy : synthesizer.workflowAccessPolicies(plan, namespace)) {
         applyDynamic(ResourceContexts.WORKFLOW_ACCESS_POLICY, policy);
@@ -163,39 +164,32 @@ public class StackApplier {
     }
   }
 
-  /** Refuses, before anything is written, a step named like a deployed expression function. */
+  /** Refuses, before anything is written, a step whose Service belongs to someone else. */
   private void requireStepNamesFree(DeploymentPlan plan) {
-    Set<String> steps =
-        plan.steps().stream().map(StepService::name).collect(Collectors.toUnmodifiableSet());
-    if (steps.isEmpty()) {
-      return;
-    }
     failIfTaken(
-        client
-            .genericKubernetesResources(ResourceContexts.KNATIVE_SERVICE)
-            .inNamespace(namespace)
-            .withLabels(Labels.expressionFunctions())
-            .list()
-            .getItems()
-            .stream()
-            .filter(service -> steps.contains(service.getMetadata().getName()))
-            .flatMap(service -> stepConflict(service).stream())
+        plan.steps().stream()
+            .map(StepService::name)
+            .flatMap(
+                name ->
+                    DynamicResources.read(client, namespace, ResourceContexts.KNATIVE_SERVICE, name)
+                        .stream())
+            .flatMap(service -> stepConflict(service, plan.workflow()).stream())
             .toList());
   }
 
-  /** The same check at the write, for a function deployed since. */
-  private static void requireNoFunction(GenericKubernetesResource live) {
-    failIfTaken(stepConflict(live).stream().toList());
+  /** The same check at the write, for a Service deployed since. */
+  private static void requireStepNameFree(GenericKubernetesResource live, String workflow) {
+    failIfTaken(stepConflict(live, workflow).stream().toList());
   }
 
-  private static Optional<String> stepConflict(GenericKubernetesResource service) {
-    return ServiceOwners.refuseStep(service)
+  private static Optional<String> stepConflict(GenericKubernetesResource service, String workflow) {
+    return ServiceOwners.refuseStep(service, workflow)
         .map(reason -> "Service '" + service.getMetadata().getName() + "' " + reason);
   }
 
   private static void failIfTaken(List<String> taken) {
     if (!taken.isEmpty()) {
-      throw new ExpressionFunctionConflictException(
+      throw new ServiceConflictException(
           "Step services cannot be deployed: " + FunctionMessages.list(taken));
     }
   }

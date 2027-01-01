@@ -79,7 +79,7 @@ class DynamicResourcesTest {
         .filter(owner -> !owner.equals(workflow))
         .ifPresent(
             owner -> {
-              throw new ExpressionFunctionConflictException("belongs to " + owner);
+              throw new ServiceConflictException("belongs to " + owner);
             });
   }
 
@@ -101,7 +101,7 @@ class DynamicResourcesTest {
                         create("b");
                       }
                     }))
-        .isInstanceOf(ExpressionFunctionConflictException.class)
+        .isInstanceOf(ServiceConflictException.class)
         .hasMessage("belongs to b");
 
     assertThat(seen).containsExactly(false, true);
@@ -123,7 +123,7 @@ class DynamicResourcesTest {
                       requireOwner("a", live);
                       relabel("b");
                     }))
-        .isInstanceOf(ExpressionFunctionConflictException.class);
+        .isInstanceOf(ServiceConflictException.class);
 
     assertThat(owner()).isEqualTo("b");
   }

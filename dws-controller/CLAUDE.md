@@ -80,6 +80,10 @@ Windows: use `mvnw.cmd`; POSIX shells (Git Bash): use `./mvnw`.
   invokes, so it must be stable. A new version *updates* the same object and re-labels it to the new
   version; that is what makes label-scoped GC of the old version safe. Steps dropped in the new version
   keep the old label and get collected.
+- **A step's Service belongs to one workflow** (ADR 0017): the name holds no workflow either, so a step
+  whose Service is another workflow's, or not managed by the controller, is a `409` before the first
+  write (`StackApplier.requireStepNamesFree`) and again at the write. `ServiceOwners` decides from the
+  live labels. `<step>-wap` policies rely on this check; they have none of their own.
 - **Task mapping**: `call http`/`call openapi`/`run` → a `StepService`; `emit`/`listen` → a topic binding
   only; `switch`/`set`/`wait`/`for`/`try`/`raise` deploy nothing *themselves*. A `try` task's nested
   `try`/`catch.do` lists **are** walked, so `call`/`run`/`emit`/`listen` inside them compile exactly
