@@ -27,6 +27,8 @@ import org.junit.jupiter.api.Test;
 class ExpressionFunctionContractTest {
 
   private static final Path FIXTURES = Path.of("..", "dws-jq", "testdata", "contract");
+  private static final Path CHART_DEPLOYMENT =
+      Path.of("..", "charts", "dws", "templates", "controller", "deployment.yaml");
   private static final ObjectMapper JSON = new ObjectMapper();
 
   private final ExpressionFunctionSynthesizer synthesizer =
@@ -65,7 +67,19 @@ class ExpressionFunctionContractTest {
   }
 
   private static boolean contractName(String name) {
-    return name.startsWith("JQ_") || name.startsWith("DWS_");
+    return name.startsWith("JQ_") || name.startsWith("DWS_") || name.equals("APP_API_TOKEN");
+  }
+
+  @Test
+  @DisplayName("the app token setting reads the variable the chart sets")
+  void appTokenSettingReadsTheChartsVariable() throws IOException {
+    assumeTrue(
+        Files.isRegularFile(CHART_DEPLOYMENT),
+        "charts/dws not alongside dws-controller; contract not checkable here");
+
+    assertThat(Files.readString(CHART_DEPLOYMENT)).contains("- name: DWS_JQ_APP_TOKEN_SECRET");
+    assertThat(Files.readString(Path.of("src", "main", "resources", "application.yaml")))
+        .contains("app-token-secret: ${DWS_JQ_APP_TOKEN_SECRET:}");
   }
 
   @Test
@@ -98,6 +112,10 @@ class ExpressionFunctionContractTest {
       if (fixture.containsKey("JQ_SITE")) {
         assertThat(rendered).containsEntry("JQ_SITE", fixture.get("JQ_SITE"));
       }
+      assertThat(rendered)
+          .containsEntry(
+              "APP_API_TOKEN",
+              "secretKeyRef:" + ExpressionFunctionFixtures.APP_TOKEN_SECRET + "/token");
       assertThat(rendered.get("JQ_TIMEOUT")).matches("\\d+(ms|s|m)");
       assertThat(rendered).doesNotContainKeys("PORT", "DAPR_HTTP_PORT", "DAPR_API_TOKEN");
     }

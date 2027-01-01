@@ -59,9 +59,9 @@ value) and its expected `Config`, to the README table and to the root `CLAUDE.md
 ### Logging: only `main.go` and `internal/server`
 
 `internal/expr`, `internal/secrets` and `internal/config` never log; they return errors. `main.go`
-logs startup, shutdown and server failures, and `internal/server` logs per-request 400/422. The
+logs startup, shutdown and server failures, and `internal/server` logs per-request 400/401/422. The
 logger comes from `logging.New`; it applies the redactor (secret values) before the contract scrubber.
-Never put a secret value, a request payload or a result in a log call. In an `ERROR` message, do not
+Never put a secret value, an API token, a request payload or a result in a log call. In an `ERROR` message, do not
 place a word containing `secret` directly before a colon: the JSON scrubber would take the next word
 for a credential and mask it.
 

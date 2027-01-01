@@ -24,6 +24,10 @@ dws:
     service-account: ${DWS_JQ_SERVICE_ACCOUNT:dws-jq}
     # One deadline for all of a version's functions to become ready. Env: DWS_JQ_READY_TIMEOUT.
     ready-timeout: ${DWS_JQ_READY_TIMEOUT:PT90S}
+    # Name of the Secret (key `token`) with the functions' Dapr app API token, which makes them refuse
+    # calls that bypass their sidecar. Unset: sites reading $secrets are refused. Only the name is
+    # used; the controller needs no access to Secrets. Env: DWS_JQ_APP_TOKEN_SECRET.
+    app-token-secret: ${DWS_JQ_APP_TOKEN_SECRET:}
   log:
     # json | text. Env: DWS_LOG_FORMAT. The controller's own logs follow the environment variable;
     # an instrumented orchestrator Deployment is stamped with DWS_LOG_FORMAT=json only when this is json.

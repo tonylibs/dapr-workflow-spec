@@ -94,6 +94,13 @@ public interface DwsConfig {
     /** How long one version's functions may take to become ready. */
     @WithDefault("PT90S")
     Duration readyTimeout();
+
+    /**
+     * Name of the Secret whose key {@code token} holds the functions' Dapr app API token ({@code
+     * DWS_JQ_APP_TOKEN_SECRET}); blank means none. Without it a site that reads {@code $secrets} is
+     * not deployed. The controller only passes the name on and never reads the Secret.
+     */
+    Optional<String> appTokenSecret();
   }
 
   /**

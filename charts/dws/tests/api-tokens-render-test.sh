@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Render matrix for the Dapr machine-auth tokens (auth roadmap Phase 10, openspec change
 # auth-phase-10-api-tokens, capability helm-dapr-api-tokens). Covers every render scenario in
-# that spec: auth off renders nothing; auth on renders four Secrets (admin x2, controller,
-# dws-schedule-time) and wires annotations and secretKeyRef env; an operator-supplied Secret replaces the chart's; the controller has no app
+# that spec: auth off renders nothing; auth on renders five Secrets (admin x2, controller,
+# dws-schedule-time, dws-jq functions) and wires annotations and secretKeyRef env; an operator-supplied Secret replaces the chart's; the controller has no app
 # token; the admin route (and only it) sets the dapr-api-token header from an $env:// reference;
 # the bundled APISIX receives the variable through an `optional: true` reference; and the three
 # bundled-gateway wiring guards fail render with actionable messages, optional flag or not.
@@ -151,7 +151,7 @@ token_value() { sed -n 's/^  token: "\(.*\)"$/\1/p' "$1"; }
 # --- 1. Auth off: no token objects of any kind ------------------------------------------------
 render auth_off "${base_args[@]}" --set console.enabled=true
 render default_values
-for pattern in '-dapr-api-token' '-app-api-token' 'dapr\.io/api-token-secret' 'dapr\.io/app-token-secret' \
+for pattern in '-dapr-api-token' '-app-api-token' 'DWS_JQ_APP_TOKEN_SECRET' 'dapr\.io/api-token-secret' 'dapr\.io/app-token-secret' \
   'DAPR_API_TOKEN' 'APP_API_TOKEN' 'dapr-api-token' 'RequestHeaderModifier'; do
   for scenario in auth_off default_values; do
     if grep -Eq -- "$pattern" "$work/$scenario.yaml"; then
@@ -186,10 +186,10 @@ fi
 env_entry "$apisix_dep" TZ | grep -qE '^ +value: "?UTC"?$' || die "auth off + bundled APISIX lost an unrelated env entry (TZ)"
 ok
 
-# --- 2. Auth on, defaults: exactly four Secrets, strong, distinct -----------------------------
+# --- 2. Auth on, defaults: exactly five Secrets, strong, distinct -----------------------------
 render auth_on "${auth_args[@]}"
 names="$(token_secret_names auth_on | tr '\n' ' ')"
-expected="$release-admin-app-api-token $release-admin-dapr-api-token $release-controller-dapr-api-token $release-schedule-time-dapr-api-token "
+expected="$release-admin-app-api-token $release-admin-dapr-api-token $release-controller-dapr-api-token $release-jq-app-api-token $release-schedule-time-dapr-api-token "
 [ "$names" = "$expected" ] || die "auth.enabled=true rendered token Secrets [$names], expected [$expected]"
 ok
 
@@ -197,7 +197,8 @@ secret_admin_dapr="$(require_doc auth_on Secret "$release-admin-dapr-api-token")
 secret_admin_app="$(require_doc auth_on Secret "$release-admin-app-api-token")"
 secret_ctrl_dapr="$(require_doc auth_on Secret "$release-controller-dapr-api-token")"
 secret_sched_dapr="$(require_doc auth_on Secret "$release-schedule-time-dapr-api-token")"
-for s in "$secret_admin_dapr" "$secret_admin_app" "$secret_ctrl_dapr" "$secret_sched_dapr"; do
+secret_jq_app="$(require_doc auth_on Secret "$release-jq-app-api-token")"
+for s in "$secret_admin_dapr" "$secret_admin_app" "$secret_ctrl_dapr" "$secret_sched_dapr" "$secret_jq_app"; do
   grep -Eq '^  token: "[A-Za-z0-9]{48}"$' "$s" || die "a token Secret does not hold a 48-character alphanumeric value under key 'token'"
   # >= 32 characters is the spec floor; 48 is the chart's choice.
   [ "$(token_value "$s" | tr -d '\n' | wc -c)" -ge 32 ] || die "a generated token is shorter than 32 characters"
@@ -206,12 +207,13 @@ t_admin_dapr="$(token_value "$secret_admin_dapr")"
 t_admin_app="$(token_value "$secret_admin_app")"
 t_ctrl_dapr="$(token_value "$secret_ctrl_dapr")"
 t_sched_dapr="$(token_value "$secret_sched_dapr")"
-[ "$(printf '%s\n' "$t_admin_dapr" "$t_admin_app" "$t_ctrl_dapr" "$t_sched_dapr" | sort -u | wc -l)" = 4 ] \
+t_jq_app="$(token_value "$secret_jq_app")"
+[ "$(printf '%s\n' "$t_admin_dapr" "$t_admin_app" "$t_ctrl_dapr" "$t_sched_dapr" "$t_jq_app" | sort -u | wc -l)" = 5 ] \
   || die "two token Secrets share the same value (each component/kind MUST have its own token)"
 ok
 # Each token value must appear exactly once in the whole render: only in its own Secret, never
 # inlined into a Deployment env, annotation or route.
-for t in "$t_admin_dapr" "$t_admin_app" "$t_ctrl_dapr" "$t_sched_dapr"; do
+for t in "$t_admin_dapr" "$t_admin_app" "$t_ctrl_dapr" "$t_sched_dapr" "$t_jq_app"; do
   [ "$(grep -cF -- "$t" "$work/auth_on.yaml")" = 1 ] || die "a token value appears outside its own Secret in the auth-on render"
 done
 ok
@@ -295,9 +297,25 @@ ok
   || die "admin, controller and dws-schedule-time do not each have their own dapr.io/api-token-secret"
 ok
 
-# Controller: no app-token anything (follow-up change).
-if grep -Eq 'app-token|APP_API_TOKEN|app-api-token' "$ctrl_dep"; then
-  die "controller Deployment references an app token (deferred to the follow-up change)"
+# dws-jq functions: the controller gets the Secret's name and no way to the token itself. A literal
+# value, no reference to that Secret anywhere in its pod, and no Secret rule in its Role.
+jq_app_ref="$(env_entry "$ctrl_dep" DWS_JQ_APP_TOKEN_SECRET)"
+grep -qx " *value: \"$release-jq-app-api-token\"" <<<"$jq_app_ref" \
+  || die "controller DWS_JQ_APP_TOKEN_SECRET does not name $release-jq-app-api-token"
+[ "$(grep -cF "$release-jq-app-api-token" "$ctrl_dep")" = 1 ] \
+  || die "controller Deployment uses the dws-jq app token Secret beyond passing its name on"
+# A renamed variable is not an error on either side, so check that the controller reads this one.
+ctrl_config="$chart_dir/../../dws-controller/src/main/resources/application.yaml"
+if [ -f "$ctrl_config" ] && ! grep -qF 'app-token-secret: ${DWS_JQ_APP_TOKEN_SECRET:}' "$ctrl_config"; then
+  die "dws-controller does not read DWS_JQ_APP_TOKEN_SECRET"
+fi
+ctrl_role="$(require_doc auth_on Role "$fullname-controller")"
+if grep -Eqi 'secrets|resources: *\[ *"\*"' "$ctrl_role"; then die "controller Role grants access to Secrets"; fi
+ok
+
+# Controller: no app token of its own (follow-up change).
+if grep -Eq 'app-token|APP_API_TOKEN|controller-app-api-token' "$ctrl_dep"; then
+  die "controller Deployment references an app token of its own (deferred to the follow-up change)"
 fi
 render ctrl_app_reserved "${auth_args[@]}" --set auth.apiTokens.controller.appApi.existingSecret=reserved-secret
 if grep -q 'reserved-secret' "$work/ctrl_app_reserved.yaml"; then
@@ -308,7 +326,7 @@ ok
 # --- 4. Operator-supplied Secrets replace the chart's ------------------------------------------
 render existing_one "${auth_args[@]}" --set auth.apiTokens.admin.daprApi.existingSecret=my-admin-dapr
 names="$(token_secret_names existing_one | tr '\n' ' ')"
-[ "$names" = "$release-admin-app-api-token $release-controller-dapr-api-token $release-schedule-time-dapr-api-token " ] \
+[ "$names" = "$release-admin-app-api-token $release-controller-dapr-api-token $release-jq-app-api-token $release-schedule-time-dapr-api-token " ] \
   || die "with an admin Dapr API existingSecret the chart still renders [$names]"
 admin_dep="$(require_doc existing_one Deployment "$fullname-admin")"
 grep -qx '        dapr.io/api-token-secret: "my-admin-dapr"' "$admin_dep" || die "annotation does not name the supplied Secret"
@@ -319,14 +337,16 @@ render existing_all "${auth_args[@]}" \
   --set auth.apiTokens.admin.daprApi.existingSecret=s-admin-dapr \
   --set auth.apiTokens.admin.appApi.existingSecret=s-admin-app \
   --set auth.apiTokens.controller.daprApi.existingSecret=s-ctrl-dapr \
-  --set auth.apiTokens.scheduleTime.daprApi.existingSecret=s-sched-dapr
-[ -z "$(token_secret_names existing_all)" ] || die "chart still renders a token Secret although all four were supplied"
+  --set auth.apiTokens.scheduleTime.daprApi.existingSecret=s-sched-dapr \
+  --set auth.apiTokens.jq.appApi.existingSecret=s-jq-app
+[ -z "$(token_secret_names existing_all)" ] || die "chart still renders a token Secret although all five were supplied"
 admin_dep="$(require_doc existing_all Deployment "$fullname-admin")"
 ctrl_dep="$(require_doc existing_all Deployment "$fullname-controller")"
 grep -qx '        dapr.io/app-token-secret: "s-admin-app"' "$admin_dep" || die "app-token annotation does not name the supplied Secret"
 env_entry "$admin_dep" APP_API_TOKEN | grep -qF 'name: "s-admin-app"' || die "APP_API_TOKEN does not read the supplied Secret"
 grep -qx '        dapr.io/api-token-secret: "s-ctrl-dapr"' "$ctrl_dep" || die "controller annotation does not name the supplied Secret"
 env_entry "$ctrl_dep" DAPR_API_TOKEN | grep -qF 'name: "s-ctrl-dapr"' || die "controller DAPR_API_TOKEN does not read the supplied Secret"
+env_entry "$ctrl_dep" DWS_JQ_APP_TOKEN_SECRET | grep -qx ' *value: "s-jq-app"' || die "DWS_JQ_APP_TOKEN_SECRET does not name the supplied Secret"
 sched_dep="$(require_doc existing_all Deployment "$fullname-schedule-time")"
 grep -qx '        dapr.io/api-token-secret: "s-sched-dapr"' "$sched_dep" || die "dws-schedule-time annotation does not name the supplied Secret"
 env_entry "$sched_dep" DAPR_API_TOKEN | grep -qF 'name: "s-sched-dapr"' || die "dws-schedule-time DAPR_API_TOKEN does not read the supplied Secret"
@@ -340,14 +360,22 @@ render_fails shared_sched_secret "auth.apiTokens.scheduleTime.daprApi.existingSe
   --set auth.apiTokens.controller.daprApi.existingSecret=shared-token \
   --set auth.apiTokens.scheduleTime.daprApi.existingSecret=shared-token
 
+# The functions' token is on every function pod, so it may not be anyone else's credential.
+for other in admin.daprApi admin.appApi controller.daprApi scheduleTime.daprApi; do
+  render_fails "shared_jq_$other" \
+    "auth.apiTokens.jq.appApi.existingSecret and auth.apiTokens.$other.existingSecret" "${auth_args[@]}" \
+    --set auth.apiTokens.jq.appApi.existingSecret=shared-token \
+    --set "auth.apiTokens.$other.existingSecret=shared-token"
+done
+
 render admin_off "${auth_args[@]}" --set admin.enabled=false
-[ "$(token_secret_names admin_off | tr '\n' ' ')" = "$release-controller-dapr-api-token $release-schedule-time-dapr-api-token " ] \
+[ "$(token_secret_names admin_off | tr '\n' ' ')" = "$release-controller-dapr-api-token $release-jq-app-api-token $release-schedule-time-dapr-api-token " ] \
   || die "admin.enabled=false still renders admin token Secrets"
 render controller_off "${auth_args[@]}" --set controller.enabled=false
 [ "$(token_secret_names controller_off | tr '\n' ' ')" = "$release-admin-app-api-token $release-admin-dapr-api-token $release-schedule-time-dapr-api-token " ] \
-  || die "controller.enabled=false still renders the controller token Secret"
+  || die "controller.enabled=false still renders the controller or dws-jq token Secret"
 render sched_off "${auth_args[@]}" --set scheduleTime.enabled=false
-[ "$(token_secret_names sched_off | tr '\n' ' ')" = "$release-admin-app-api-token $release-admin-dapr-api-token $release-controller-dapr-api-token " ] \
+[ "$(token_secret_names sched_off | tr '\n' ' ')" = "$release-admin-app-api-token $release-admin-dapr-api-token $release-controller-dapr-api-token $release-jq-app-api-token " ] \
   || die "scheduleTime.enabled=false still renders the dws-schedule-time token Secret"
 ok
 
@@ -356,7 +384,7 @@ ok
 render admin_off_apisix "${auth_args[@]}" \
   --api-versions gateway.networking.k8s.io/v1 --api-versions apisix.apache.org/v1alpha1 \
   --set admin.enabled=false --set apisix.enabled=true
-[ "$(token_secret_names admin_off_apisix | tr '\n' ' ')" = "$release-controller-dapr-api-token $release-schedule-time-dapr-api-token " ] \
+[ "$(token_secret_names admin_off_apisix | tr '\n' ' ')" = "$release-controller-dapr-api-token $release-jq-app-api-token $release-schedule-time-dapr-api-token " ] \
   || die "admin.enabled=false + bundled APISIX renders admin token Secrets"
 unresolved="$(unresolved_token_refs admin_off_apisix)"
 [ -z "$unresolved" ] || die "admin off + bundled APISIX has a required reference to absent Secret(s): $unresolved"
@@ -380,7 +408,7 @@ fi
 ok
 
 # The token is never a cleartext value anywhere but its Secret (route, APISIX env, annotations).
-for s_name in admin-dapr-api-token admin-app-api-token controller-dapr-api-token schedule-time-dapr-api-token; do
+for s_name in admin-dapr-api-token admin-app-api-token controller-dapr-api-token schedule-time-dapr-api-token jq-app-api-token; do
   t="$(token_value "$(require_doc gw_bundled Secret "$release-$s_name")")"
   [ "$(grep -cF -- "$t" "$work/gw_bundled.yaml")" = 1 ] || die "a token value appears outside its own Secret in the gateway render"
 done
@@ -478,14 +506,17 @@ notes_args=(--api-versions dapr.io/v1alpha1 --set dapr.enabled=false --set postg
   --set auth.audience=dws-admin --set apiGateway.enabled=true --set apisix.enabled=true)
 notes_of notes_on "${notes_args[@]}"
 [ -s "$work/notes_on.notes" ] || die "could not extract NOTES text from the scratch render"
-[ "$(wc -l <"$work/notes_on.tokens")" -ge 4 ] || die "NOTES scenario rendered fewer than four token Secrets"
-for secret in admin-dapr-api-token admin-app-api-token controller-dapr-api-token schedule-time-dapr-api-token; do
+[ "$(wc -l <"$work/notes_on.tokens")" -ge 5 ] || die "NOTES scenario rendered fewer than five token Secrets"
+for secret in admin-dapr-api-token admin-app-api-token controller-dapr-api-token schedule-time-dapr-api-token jq-app-api-token; do
   grep -qF -- "$release-$secret" "$work/notes_on.notes" || die "NOTES does not name Secret $release-$secret"
 done
 grep -qF 'kubectl rollout restart' "$work/notes_on.notes" || die "NOTES has no kubectl rollout restart command"
 for target in "deployment/$fullname-admin" "deployment/$fullname-controller" "deployment/$fullname-schedule-time" "deployment/$release-apisix"; do
   grep -qF -- "$target" "$work/notes_on.notes" || die "NOTES restart command does not cover $target"
 done
+# The pod label is the same in every release, so the account has to narrow it to this one.
+grep -qF -- "-l dws.io/step-type=jq --field-selector spec.serviceAccountName=$fullname-jq" "$work/notes_on.notes" \
+  || die "NOTES does not say how to restart this release's dws-jq functions only"
 # No token value in NOTES, and no command that could print a Secret (dex is off in this
 # scenario, so any such command in the NOTES would be ours).
 while IFS= read -r t; do

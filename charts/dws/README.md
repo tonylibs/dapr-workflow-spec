@@ -110,6 +110,13 @@ functions run as; Dapr secret scopes narrow each function further to the names i
 uses. An unlisted Secret that an expression reads fails the workflow's deploy. With the default
 empty list neither object is rendered.
 
+Expressions that read `$secrets` also need `auth.enabled=true`. The chart then provides the functions'
+[app API token](#machine-auth-tokens), without which any pod in the cluster could call a function
+directly and read what it computes. The token works only with a `dws-jq` image later than 0.1.0. With auth off the controller refuses to deploy such a workflow;
+expressions without `$secrets` deploy either way. After turning auth on, deploy existing workflows again
+to give their functions the token. Turning auth off removes a chart-generated token Secret, so
+functions that use it no longer start.
+
 ## Upgrading to scheduling Phase 6a (time triggers)
 
 This chart version adds `dws-schedule-time` (`scheduleTime.enabled`, default `true`; see
@@ -658,6 +665,7 @@ below exist. There is no separate switch; `auth.enabled=false` is the kill switc
 | admin app API token | `<release>-admin-app-api-token` | Dapr attaches it to every call from the `dws-admin` sidecar into the app port; `dws-admin` (`APP_API_TOKEN`) rejects any other caller, which closes the `<pod-ip>:3000` bypass. `GET /health` stays open for kubelet probes. |
 | controller Dapr API token | `<release>-controller-dapr-api-token` | Same as the admin Dapr API token, for the `dws-controller` sidecar. The controller container receives it as `DAPR_API_TOKEN` so its own event publishing keeps working. |
 | scheduler Dapr API token | `<release>-schedule-time-dapr-api-token` | Same, for the `dws-schedule-time` sidecar (rendered while `scheduleTime.enabled=true`). The scheduler receives it as `DAPR_API_TOKEN` and sends it on its jobs, state-store and service-invocation calls (it passes it explicitly to the invocation client, which does not read the variable itself). No app token: its only inbound caller is its own sidecar delivering job callbacks. |
+| expression function app API token | `<release>-jq-app-api-token` | Dapr attaches it to every call from a `dws-jq` function's sidecar into the function, which answers `401` to any other `POST /run`: a direct call to the pod or to the Knative route. **Needs a `dws-jq` image later than 0.1.0**: 0.1.0, the current default of `controller.images.jq.tag`, ignores the token, so direct calls still succeed. One token for all functions (rendered while `controller.enabled=true`). The controller gets only the Secret's **name** (`DWS_JQ_APP_TOKEN_SECRET`) and puts it on the function pods; it has no access to Secrets. |
 
 Each component gets its own token, so a leak from one pod does not unlock another sidecar. Names
 come from the bare release name (`.Release.Name`), not the chart fullname, and every Secret holds
@@ -690,11 +698,13 @@ helm upgrade --install dws charts/dws --namespace dws-system \
   --set auth.apiTokens.admin.daprApi.existingSecret=my-admin-dapr-token
 ```
 
-The four values are `auth.apiTokens.admin.daprApi.existingSecret`,
+The five values are `auth.apiTokens.admin.daprApi.existingSecret`,
 `auth.apiTokens.admin.appApi.existingSecret`,
-`auth.apiTokens.controller.daprApi.existingSecret` and
-`auth.apiTokens.scheduleTime.daprApi.existingSecret`. The three sidecar API tokens must name
-three different Secrets; rendering fails otherwise. Each Secret must live in the release namespace
+`auth.apiTokens.controller.daprApi.existingSecret`,
+`auth.apiTokens.scheduleTime.daprApi.existingSecret` and
+`auth.apiTokens.jq.appApi.existingSecret`. The three sidecar API tokens must name
+three different Secrets, and the expression functions' Secret must differ from all the others;
+rendering fails otherwise. Each Secret must live in the release namespace
 and carry the key `token`; a named Secret is never created, modified or deleted by the chart.
 
 ### Restart after every change (daprd reads the token at startup)
@@ -728,6 +738,14 @@ removed on uninstall, supplied ones are never touched.
 2. Restart the pods that use it **and** APISIX if it is the admin Dapr API token (command
    above). Rotating the admin Dapr API token without restarting APISIX leaves the Gateway
    injecting the old value, and every `/dws-admin` request returns 401.
+   The controller creates the `dws-jq` function pods, so the command above does not cover them.
+   Replace them after rotating their token; a function answers `401` while its two containers
+   hold different tokens. The account (`<fullname>-jq`) limits this to the release's own functions;
+   `NOTES.txt` prints the command with the real name:
+   ```bash
+   kubectl delete pod --namespace dws-system -l dws.io/step-type=jq \
+     --field-selector spec.serviceAccountName=<fullname>-jq
+   ```
 3. Check without revealing anything — with the Gateway on, the admin Service fronts the sidecar,
    which must answer 401 to a call with no token (`<release>-dws-admin` is the admin fullname;
    `NOTES.txt` and `kubectl get deploy` show yours):
